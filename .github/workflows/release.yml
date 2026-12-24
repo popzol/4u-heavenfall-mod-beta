@@ -265,7 +265,9 @@ jobs:
             draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)
             [ "$draft" = "true" ] || { echo "$GITHUB_REF_NAME is already published: to attach again, turn it back into a draft first"; exit 1; }
           else
-            python3 tools/release/changelog_section.py CHANGELOG.md "${GITHUB_REF_NAME#v}" > "$RUNNER_TEMP/notes.md"
+            # the table of downloads first (the page lists the zip last, after the apps' data), then what is new
+            sed "s/@TAG@/$GITHUB_REF_NAME/g" .github/release_downloads.md > "$RUNNER_TEMP/notes.md"
+            python3 tools/release/changelog_section.py CHANGELOG.md "${GITHUB_REF_NAME#v}" >> "$RUNNER_TEMP/notes.md"
             gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Heavenfall Single-Screen Mod $GITHUB_REF_NAME" \
               --notes-file "$RUNNER_TEMP/notes.md"
           fi

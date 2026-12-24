@@ -57,7 +57,9 @@ git push origin v0.5.0
 
 The workflow in `.github/workflows/release.yml` lints the code, builds `HeavenfallBeta-Installer-windows.zip` on Windows and the 3DS
 launcher, checks and packs the sets for Android, and, once all three jobs succeed, attaches their files to the release
-of that tag. The release is made as a draft
+of that tag. Its text is the table of downloads in `.github/release_downloads.md` and the version's section of
+`CHANGELOG.md`. The apps look for their data by name in the latest release, so those files stay attached to it.
+The release is made as a draft
 and published, as the latest, only once every file is attached, so the program and the launcher never meet a release
 with files missing; a release already published is not attached to again (make it a draft first). The builds run with a read-only token that is not kept on disk; only the small job `attach`, which runs no
 package or build tool, can write the release. Running the workflow by hand (Actions >
