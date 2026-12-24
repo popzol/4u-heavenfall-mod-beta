@@ -4,6 +4,11 @@
  * extra ratio is on (its value in mod_options_state, which mod_options.c writes each frame; 0 in a mod without the
  * row), that ratio, which no list has, is the one in use.
  *
+ * With ASPECT_APP (the block `aspect_app_code`, cheats/aspect_app.py) this is the placement alone, for the app, which
+ * draws the wider picture itself: the groups' sides, the
+ * grounds' growth, the sub-views' and the shared variables. The width is then the app's (mod_mailbox.h struct hud_view),
+ * any number of pixels and never narrower than the game's, and the files are the game's own frame's.
+ *
  * Build: tools/build/build_code_space.py (arm-none-eabi-gcc, linked with aspect_ratio.ld where it places the block).
  */
 
@@ -12,6 +17,14 @@ typedef unsigned short u16;
 typedef unsigned char u8;
 
 #include "../game/executable/save_layout.h"       /* SAVE_DATA: where the save object's data starts */
+#ifdef ASPECT_APP
+#include "../interface/mod_settings/mod_mailbox.h"  /* struct hud_view: what the app shows of the top screen */
+
+/* The names of this block's own (another block's code finds a label by its name: only one may define it) */
+#define aspect_group_x app_group_x
+#define aspect_draw app_draw
+#define aspect_rect app_rect
+#endif
 
 #define MAX_RATIOS 8            /* aspect_ratio.py MAX_RATIOS: the list's and, after them, the Cheats group's */
 #define NO_OPTION 0xFF          /* no row of the extra ratio */
@@ -108,6 +121,10 @@ extern u32 gui_draw_group(u8 *group, u8 *context, u32 state);
 extern void gui_group_changed(u8 *group);
 extern const volatile u8 mod_options_state[];   /* interface/mod_settings/mod_options.c: values[] first, a byte each */
 
+#ifdef ASPECT_APP
+/* The picture in use: the game's height, and the width app_picture wrote to the variables */
+#define in_use() (&(const struct ratio){1.0f, 1.0f + aspect_side_way / (float)CENTRE_X, 1.0f})
+#else
 /* The save zone of the character in play, 0 without a save */
 static u8 *save_zone(void)
 {
@@ -181,6 +198,7 @@ static const struct ratio *in_use(void)
 {
     return &aspect_data.ratios[cheat_on() ? aspect_data.count : aspect_selected()];
 }
+#endif
 
 static const struct ratio *installed(void)
 {
@@ -336,6 +354,11 @@ u32 aspect_draw(u8 *group, u8 *ctx, u32 state)
 {
     if (((*(u32 *)(ctx + CONTEXT_VIEW) >> 1) & 31) == TOP_SCREEN_VIEW) {
         const struct ratio *r = in_use();
+#ifdef ASPECT_APP
+        /* The game's projection of the world's points is of the view's own rectangle, which the app widens: they stand
+         * where they should, and its table names none of them (hud/anchors.py) */
+        if (r->gui_width != 1.0f) {
+#else
         if (r->gui_width != 1.0f || r->gui_height != 1.0f) {
             const struct anchor *anchor = find_anchor(*(u32 *)group);
             if (anchor && anchor->low == anchor->high && anchor->low == WORLD_NULLS &&
@@ -346,6 +369,7 @@ u32 aspect_draw(u8 *group, u8 *ctx, u32 state)
             }
         }
         if (r != installed()) {
+#endif
             const struct fits *table = (const struct fits *)(aspect_anchors.entries + aspect_anchors.count);
             const struct fit *first = first_fit(table, *(u32 *)group);
             const struct fit *end = first;
@@ -358,6 +382,19 @@ u32 aspect_draw(u8 *group, u8 *ctx, u32 state)
     return gui_draw_group(group, ctx, state);
 }
 
+#ifdef ASPECT_APP
+/* Before FUN_00af3db0 builds a view's 2D projection, each frame: the ways of the picture the app shows now, half the
+ * pixels past the game's 400 on each side (0 until the app writes it, and on a picture no wider). Its height is always
+ * the game's, so aspect_rise and aspect_side_rise stay 0. An app that does not say it can (hud_request.wide_menus: one
+ * older than 1.3.0, which takes this mod by itself) cuts what is past the 400 in a shop's list and leaves a preview
+ * out of its frame: there the menus stay where the game has them. */
+void app_picture(void)
+{
+    float way = (float)(hud_view.screen[2] - hud_view.screen[0]) * 0.5f - CENTRE_X;
+
+    aspect_way = aspect_side_way = hud_request.wide_menus && way > 0.0f ? way : 0.0f;
+}
+#else
 /* FUN_00aeee7c's store of a view's aspect */
 void aspect_store(float aspect, int view, char *camera)
 {
@@ -405,6 +442,7 @@ void aspect_minimap_icon(float *place)
     place[0] += CENTRE_X * (ratio->gui_width - 1.0f);
     place[1] -= CENTRE_Y * (ratio->gui_height - 1.0f);
 }
+#endif
 
 /* The side a box from `low` to `high` pixels of the 400 wide frame keeps to: the rule of interface/hud/anchors.py side_of */
 static int side_of(float low, float high)
@@ -472,10 +510,12 @@ static float fitted_width(int code)
     return code >= CORNER_CODES ? 1.0f : installed()->gui_width;
 }
 
+#ifndef ASPECT_APP
 static float fitted_height(int code)
 {
     return code >= CORNER_CODES ? 1.0f : installed()->gui_height;
 }
+#endif
 
 /* FUN_00ae65f8's load of a group's second translate, which it adds to the group's place as it draws the group: that
  * translate, with the group's way to its side of the wider interface. A layout's x grows to the left, a pixel's to the
@@ -509,6 +549,21 @@ float aspect_group_x(const char *group, const char *context)
     return second - (float)side * CENTRE_X * (in_use()->gui_width - 1.0f);
 }
 
+#ifdef ASPECT_APP
+/* The rectangle FUN_00aee0f0 is to read, in the game's frame, which the app centres in its picture (viewport_region.h in
+ * the app): a sub-view at a side goes with its frame, by the same way. The game's own stays as it is. */
+const struct rect *aspect_rect(const struct rect *rect)
+{
+    int left = (float)rect->left <= aspect_data.sub_view_margin;
+    int right = (float)rect->right >= FRAME_WIDTH - aspect_data.sub_view_margin;
+    int shift = (right - left) * (int)(aspect_side_way + 0.5f);
+
+    aspect_state = *rect;
+    aspect_state.left += shift;
+    aspect_state.right += shift;
+    return &aspect_state;
+}
+#else
 /* The same load of the second translate's y: only the HUD and the corners keep to the top and the bottom of a taller
  * interface. A layout's y grows upwards. */
 float aspect_group_y(const char *group, const char *context)
@@ -545,3 +600,4 @@ const struct rect *aspect_rect(const struct rect *rect)
     aspect_state.bottom = moved((float)rect->bottom, CENTRE_Y, ratio->gui_height);
     return &aspect_state;
 }
+#endif

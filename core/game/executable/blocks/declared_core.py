@@ -515,6 +515,7 @@ def core_blocks(ctx: dict) -> tuple[BlockSpec, ...]:
     # values
     # (wrapper nulls' places, priorities), and the draw's view test draws a group in the screen its place names
     BlockSpec("game_gui_engine", GAME_GUI, "interface/game_gui/game_gui_engine.c", region="ext",
+              units=("interface/game_gui/awards.c",),
               scene=RESIDENT, resident="the GUI engine's frame hook (sMhMain's move) in every scene"),
     BlockSpec("game_gui_table", GAME_GUI, size=GAME_GUI_TABLE_SIZE, region="ext",
               scene=RESIDENT, resident="the GUI engine's frame hook (sMhMain's move) in every scene"),

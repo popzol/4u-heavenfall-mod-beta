@@ -137,7 +137,7 @@ def parked_nulls() -> dict[str, tuple[str, float]]:
     return {"ui409_list": ("ui409_list_all", QUEST_LIST_OPEN - quest_list_slide()[0])}
 
 
-def _quest_list_words() -> dict[int, tuple[int, int]]:
+def quest_list_words() -> dict[int, tuple[int, int]]:
     """Address -> (the game's word, the mod's) of the quest list's slide."""
     parked, step = quest_list_slide()
     return {**{at: (_float_bits(QUEST_LIST_GAME_PARKED), _float_bits(parked)) for at in QUEST_LIST_PARKED},
@@ -152,7 +152,7 @@ def supports_aspect_ratio(code: bytes, menu: bool = True) -> bool:
     return word(VIEW_SITE) == VIEW_WORD and word(RECT_SITE) == RECT_WORD and word(PANEL_SITE) == PANEL_WORD and \
         word(GROUP_SITE) == GROUP_WORD and word(GROUP_Y_SITE) == GROUP_Y_WORD and word(MARKER_SITE) == MARKER_WORD and \
         all(bl_target(code, at) == GUI_PROJECTION for at in GUI_CALLS) and \
-        all(word(at) == game for at, (game, _mod) in _quest_list_words().items()) and \
+        all(word(at) == game for at, (game, _mod) in quest_list_words().items()) and \
         bl_target(code, DRAW_SITE) == DRAW_GROUP and bl_target(code, ICON_SITE) == ICON_PLACE and \
         (supports_mod_settings(code) or not menu)
 
@@ -185,6 +185,6 @@ def patch_aspect_ratio(code: bytes, name: str, layout: Layout | None = None, anc
     layout.hook(out, ICON_SITE, layout.symbol(STUB, "aspect_icon"))
     out[MARKER_SITE - BASE_ADDRESS:MARKER_SITE - BASE_ADDRESS + 4] = struct.pack("<I", MARKER_WORD & ~0xFF |
                                                                                     marker_priority())
-    for at, (_game, mod) in _quest_list_words().items():
+    for at, (_game, mod) in quest_list_words().items():
         struct.pack_into("<I", out, at - BASE_ADDRESS, mod)
     return patch_scope_ammo(bytes(out), layout)

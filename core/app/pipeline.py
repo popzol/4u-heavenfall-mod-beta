@@ -51,6 +51,8 @@ from core.interface.mh4g_english import run as mh4g_english
 from core.game.executable.code_bin import is_container
 from core.game.executable.containers import kept_reads
 from core.game.executable import pack_loader, packs as code_packs, session, titles
+from core.cheats.aspect_app import patch_aspect_app
+from core.cheats.aspect_ratio import supports_aspect_ratio
 from core.cheats.cheats import patch_cheats, supports_cheats, wants_cheats
 from core.game.files.text.common_texts import remove_common_text_files
 from core.interface.mod_settings.mod_options import (
@@ -85,7 +87,7 @@ from core.gameplay.wyporium.rare_exchange import patch_rare_exchange, supports_r
 from core.gameplay.wyporium.trade_icons import patch_trade_icons, supports_trade_icons
 from core.gameplay.wyporium.trades import patch_trades
 from core.interface.font.blank_glyphs import font_files
-from core.interface.hud.anchors import interface_anchors, remove_backdrop_files
+from core.interface.hud.anchors import interface_anchors, load_anchor_rules, remove_backdrop_files
 from core.interface.hud.build import hud_files, record_map_files, remove_hud_files
 from core.interface.hud.build import hint_files
 from core.interface.hud.code_patch import patch_interface, supports_target_face
@@ -204,7 +206,8 @@ def write_interface_files(result: RunResult, rom: RomFS | None, settings: Settin
                           key_marks: bool = False,
                           story_notices: bool = False,
                           button_icons: bool = False,
-                          jukebox_row: bool = False) -> tuple[dict[int, int], bytes | None, bytes | None]:
+                          jukebox_row: bool = False,
+                          app_wide: bool = False) -> tuple[dict[int, int], bytes | None, bytes | None]:
     """The HUD size's, the START menu page's (`menu_texts`), the new items' names (`gear_texts`: the rare materials of
     MH XX's monsters), Layered Gear's (with MH XX's looks: `gen_looks`; the Felynes': `felynes`), the Rare Materials
     Exchange's, the Smithy's weapon tree's (`weapon_tree`: its messages and its panes in the facility menu's layout),
@@ -224,7 +227,8 @@ def write_interface_files(result: RunResult, rom: RomFS | None, settings: Settin
     loaded). `target_switch`: the lock-on with L is in the mod, so the item selector shows its hint. Returns the
     single-screen mode's draw order offsets and the game GUI engine's table
     (interface/single_screen/executable/single_screen.patch_single_screen; empty and None without it), and the aspect
-    ratio's table of the interface's groups (interface/hud/anchors.py; None without it)."""
+    ratio's table of the interface's groups (interface/hud/anchors.py; None without it). `app_wide`: that table for the
+    app's own wider picture (cheats/aspect_app.py)."""
     output_dir = result.output_dir
     # the aspect ratio moves the HUD only with the game's files; it needs no more than the executable to work
     edge = settings.hud_edge if rom is not None else NO_EDGE
@@ -235,7 +239,7 @@ def write_interface_files(result: RunResult, rom: RomFS | None, settings: Settin
                              hud_minimap=hud_minimap))
     else:
         hud = dict(hint_files(rom)) if target_hint else {}
-    anchored = settings.aspect_on and rom is not None
+    anchored = (settings.aspect_on or app_wide) and rom is not None
     names = gear_texts.files(lambda path: hud.get(path) or rom.read(path)) if gear_texts else {}
     if menu_texts and rom is not None:      # the START menu's third page: its texts, ui020's panes, Edit Slots' picture
         names |= menu_page_files(rom, {**hud, **names}, wheel=radial_wheel)
@@ -292,7 +296,8 @@ def write_interface_files(result: RunResult, rom: RomFS | None, settings: Settin
     if rom is not None:     # always: the font's blank characters away from its glyphs (interface/font/blank_glyphs.py)
         written |= font_files(lambda path: written.get(path) or rom.read(path))
     # after all of them: the backdrops of the files as they are, and the table of each layout's final places
-    backdrops, anchors = interface_anchors(rom, written, edge, engine_groups) if anchored else ({}, None)
+    backdrops, anchors = interface_anchors(rom, written, edge, engine_groups,
+                                           app=app_wide) if anchored else ({}, None)
     written |= backdrops
     remove_hud_files(output_dir, written)
     remove_layered_text_files(output_dir)
@@ -460,6 +465,9 @@ def run(game: Path, output_dir: Path, settings: Settings, progress: Callable | N
     # answer (Layered Gear with what is its: the XX trades, the Meownster scraps, the looks by rank, the Rare Materials
     # Exchange; the Jukebox and its MH XX songs; the quality-of-life module's rows, the item wheel and the intro skip)
     launcher = android and readers and in_menu
+    # the app draws the wider picture itself: the menus' places on it (cheats/aspect_app.py), never with the aspect
+    # ratio's own hooks
+    app_wide = launcher and not settings.aspect_on and supports_aspect_ratio(code, menu=False)
     # a new character starts at the arrival in Val Habar, without the prologue on the sand ship: the Caravaneer's
     # first talk, the registration and the caravan's tutorial stay the game's (gameplay/new_game_skip/new_game_skip.py;
     # gui_presets.json install.intro_skip_stop). An Android build has it always, with the quality-of-life module:
@@ -551,7 +559,7 @@ def run(game: Path, output_dir: Path, settings: Settings, progress: Callable | N
         gen_looks, added.texts if added else None, felynes, damage, horn, tree, wheel, item_marks, box_appearance,
         appearance_peek, "minimap" in hud, caravan, expedition_layouts, key_marks,
         caravan or in_menu and "seamless_coop" in menu_options,
-        button_icons=in_menu and "button_icons" in menu_options, jukebox_row=jukebox_row)
+        button_icons=in_menu and "button_icons" in menu_options, jukebox_row=jukebox_row, app_wide=app_wide)
     jukebox_plan = battle_plan = None
     if with_jukebox:    # on what the interface left in the lobby's ARCs; the game's own songs and the shipped ones
         game_files = RomFS(game)
@@ -661,6 +669,8 @@ def run(game: Path, output_dir: Path, settings: Settings, progress: Callable | N
                 patched = patch_weapon_tree(patched, message_base=tree_base, gated=True)
             if cheats:
                 patched = patch_cheats(patched, settings, anchors=anchors)
+            if app_wide:
+                patched = patch_aspect_app(patched, anchors, load_anchor_rules().for_mode(single_screen))
             if patch_interface_code:
                 face = target_switch and supports_target_face(patched)
                 if target_switch and not face:  # the version loads the stage map another way: the switch stays

@@ -8,7 +8,7 @@ base game with the layout."""
 
 from core.interface.game_gui import engine
 from core.game.executable.blocks import GAME_GUI_TABLE_SIZE
-from core.game.executable.code_space import Layout, load_layout
+from core.game.executable.code_space import Layout, bl_target, load_layout
 
 
 def patch_game_gui(code: bytes, table: bytes, layout: Layout | None = None, pad_hook: int | None = None) -> bytes:
@@ -20,4 +20,15 @@ def patch_game_gui(code: bytes, table: bytes, layout: Layout | None = None, pad_
     assert block.end - block.address == GAME_GUI_TABLE_SIZE, (
         "game/executable/blocks.py and the layout disagree: rebuild it"
     )
-    return engine.patch_engine(code, table, layout, pad_hook)
+    patched = engine.patch_engine(code, table, layout, pad_hook)
+    if pad_hook is None or len(table) < engine.HEADER.size or not engine.HEADER.unpack_from(table)[-1]:
+        return patched
+    # FUN_005b8284 calls the raw pad read directly or through the optional wheel. Keep the wheel's
+    # ZR handling after that read and give the game the selected touch before it builds the GUI input.
+    from core.interface.radial_menu.radial_menu import PAD_HOOK, PAD_HOOK_CALLEE, PAD_STUB
+    site = PAD_HOOK
+    if bl_target(patched, site) == layout.address(PAD_STUB):
+        site = layout.symbol(PAD_STUB, "radial_raw_call")
+    out = bytearray(patched)
+    layout.hook(out, site, layout.symbol(engine.BLOCK, "awards_read"), calls=PAD_HOOK_CALLEE)
+    return bytes(out)

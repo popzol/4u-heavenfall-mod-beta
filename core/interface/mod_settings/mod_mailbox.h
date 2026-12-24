@@ -88,7 +88,8 @@ struct hud_request {
     unsigned char serial;               /* 0: a new request while it is not `applied` (1-255; 0: none) */
     unsigned char element;              /* 1: the element (hud_elements.h HUD_MINIMAP), | HUD_REQUEST_EXACT */
     unsigned char percent;              /* 2: its size in percent: 0 the installed one, else the nearest of the sizes */
-    unsigned char pad;
+    unsigned char wide_menus;           /* 3: 1 the app shows menus at the sides of its wider picture (B900): written
+                                           each frame, whatever the request; an app older than 1.3.0 leaves 0 */
     short dx, dy;                       /* 4: its move, top-screen pixels right and down (struct hud_choice) */
     /* written by the game, each frame */
     unsigned char applied;              /* 8: the last serial seen (applied, or dropped: out of a quest, or while the

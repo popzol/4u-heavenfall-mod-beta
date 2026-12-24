@@ -25,6 +25,7 @@ from core.game.executable.blocks.constants import (  # noqa: F401
     ASPECT_ANCHORS_SIZE,
     ASPECT_DATA_SIZE,
     ASPECT_LIST_DATA_SIZE,
+    ASPECT_APP,
     ASPECT_RATIO,
     AUTOTARGET,
     AUTOTARGET_DATA_SIZE,

@@ -40,6 +40,8 @@ With an emulator (Azahar or Citra, through the program or the web installer), **
 ## What the mod adds
 
 - **Single Screen Mode** (emulators): every menu of the bottom screen on the top screen.
+  In Guild Card Awards, use the D-pad to select a category and press A to open it.
+  When a medal shows the A prompt, press A to view its scroll and B to return to the medal.
   In chat, press Right from the second column, then Up or Down and A to choose a command.
 - **Lock-on with L**, **Kick on Select**, **holding A** to keep gathering, **faster text**, a **faster camera** and a **closer or farther camera**.
 - The START menu's third page opens **Hunters for Hire**, **Players** and **Hunter Search** without the touch screen; Hunters for Hire opens as a menu (the D-pad and A choose, B closes it), and in Hunter Search, X turns the search on or off.

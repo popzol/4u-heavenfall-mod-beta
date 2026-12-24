@@ -13,6 +13,7 @@ from core.game.executable.blocks.constants import (
     ASPECT_ANCHORS_SIZE,
     ASPECT_DATA_SIZE,
     ASPECT_LIST_DATA_SIZE,
+    ASPECT_APP,
     ASPECT_RATIO,
     AUTOTARGET,
     AUTOTARGET_DATA_SIZE,
@@ -391,6 +392,12 @@ def _port_and_extra_blocks(ctx: dict) -> tuple[BlockSpec, ...]:
               scene=RESIDENT, resident="every scene"),
     BlockSpec("aspect_data", ASPECT_RATIO, size=ASPECT_DATA_SIZE, region="ext", scene=RESIDENT, resident="every scene"),
     BlockSpec("aspect_anchors", ASPECT_RATIO, size=ASPECT_ANCHORS_SIZE, region="ext",
+              scene=RESIDENT, resident="every scene"),
+    # The menus' placement in the PC and Android app (cheats/aspect_app.py): the stubs, and aspect_ratio.c without what
+    # the app does itself
+    BlockSpec("aspect_app_stub", ASPECT_APP, "cheats/aspect_app_stub.s", region="ext",
+              scene=RESIDENT, resident="every scene"),
+    BlockSpec("aspect_app_code", ASPECT_APP, "cheats/aspect_ratio.c", region="ext", defines=("ASPECT_APP=1",),
               scene=RESIDENT, resident="every scene"),
     BlockSpec("damage_numbers_stub", DAMAGE_NUMBERS, "interface/damage_numbers/damage_numbers_stub.s", region="ext",
               scene=RESIDENT, resident="entry stub"),
@@ -793,7 +800,7 @@ def _declared() -> tuple[tuple[str, ...], tuple[BlockSpec, ...]]:
                    MH4G_LAYOUTS, SMITHY_SKIP, RAGE_EXIT, DIFFICULTY, SEND_ALL_BOX, INSTANT_GATHER, TRADE_ICONS,
                    ULTIMATE, ULTIMATE_HEART, LAYERED_SETS, ULTIMATE_DEBUG, EAT_FAST, SCENE_SKIP, SEAMLESS_COOP,
                    CARAVAN_NET, STORY_CUTSCENES, STORY_NOTICES, ANTI_FLINCH, BUTTON_ICONS,
-                   CUSTOM_SONGS, BATTLE_MUSIC,
+                   CUSTOM_SONGS, BATTLE_MUSIC, ASPECT_APP,
                    TRIO_DIAG, SYNC_DIAG, SOUND_LATCH, MEMORY_DIAG)
     from core.gameplay.difficulty.data import DATA_SIZE as DIFFICULTY_DATA_SIZE, FLOOR_MAX as DIFFICULTY_FLOOR_MAX  # noqa: F401
     ctx = locals().copy()

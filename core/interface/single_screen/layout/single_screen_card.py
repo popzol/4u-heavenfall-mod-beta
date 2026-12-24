@@ -23,6 +23,7 @@ from core.game.files import game_layout
 from core.game.files.arc import parse_arc, write_arc
 from core.interface.hud.build import GameFiles
 from core.game.files.gui.lyt import LYT_TYPE_HASH, parse_lyt
+from core.game.files.text.lmd import LMD_TYPE_HASH, parse_lmd, write_lmd
 from core.interface.single_screen.layout.single_screen import SETTINGS_FILE
 from core.interface.single_screen.layout.single_screen_minimap import (
     ARC_NAME, MinimapHint, _hint, _keys, _name, add_minimap_hint,
@@ -77,7 +78,7 @@ def card_info_settings(path: Path = SETTINGS_FILE) -> CardInfo:
 
 
 def card_info_arc(raw: bytes, card: CardInfo) -> bytes:
-    """The ARC with the hint in the host layout. An ARC without the host is returned as it was."""
+    """Add the photo hint and Awards help. The grid uses the original emblems without changing its layout."""
     arc = parse_arc(raw)
     entries = {e.name.split("\\")[-1]: e for e in arc.entries if e.type_hash == LYT_TYPE_HASH}
     if card.hint.layout not in entries:
@@ -86,6 +87,14 @@ def card_info_arc(raw: bytes, card: CardInfo) -> bytes:
     host = parse_lyt(entries[card.hint.layout].data)
     add_minimap_hint(host, others, card.hint)
     entries[card.hint.layout].data = host.to_bytes()
+    if "ui502" in others:
+        settings = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))["awards"]
+        for entry in arc.entries:
+            if entry.type_hash == LMD_TYPE_HASH and entry.name.split("\\")[-1].startswith("GuildCard_"):
+                language = game_layout.current().text_key(entry.name.rsplit("_", 1)[1])
+                messages = parse_lmd(entry.data)
+                messages.set_message(settings["message"], settings["help"][language])
+                entry.data = write_lmd(messages)
     return write_arc(arc)
 
 

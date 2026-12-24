@@ -13,9 +13,11 @@
     .arch armv6k
     .arm
     .global _start
+    .global radial_raw_call
 
 _start:
     push    {r1, lr}
+radial_raw_call:                    @ Single-screen Awards can feed the raw read a touch sample here.
     bl      pad_raw_read            @ FUN_005b8460(pad object, pad + 0x2C, status)
     pop     {r0, lr}                @ r0: pad + 0x2C, the raw words' base
     b       radial_pad

@@ -34,7 +34,7 @@ from core.game.files.arc import parse_arc, write_arc
 from core.game.files.gui.lyt import (
     LYT_TYPE_HASH, MAX_DEPTH, Layout, LytFormatError, Pane, PaneKind, name_hash, parse_lyt,
 )
-from core.interface.game_gui import geometry
+from core.interface.game_gui import awards, geometry
 from core.interface.game_gui.config import RAW_BUTTONS, Arrangement, Placement, Screen
 from core.interface.hud.anchors import (
     CENTRE, LEFT, RIGHT, AnchorRules, blocks_side, edge_move, hud_owned_layouts, load_anchor_rules,
@@ -60,8 +60,8 @@ MAX_NAMES = 4096                      # game_gui_engine.c MAX_NAMES (the shown n
 MATCH_LIMIT = 256                     # game_gui_engine.c MATCH_LIMIT (the groups of a block one walk keeps to place)
 NO_INDEX = 0xFFFF
 # ... the watched hash, then the photo section's offset and count, the photo mode's two pad masks, the name index's
-# offset and size (2 ** bits slots)
-HEADER = struct.Struct("<15I2fI6I")
+# offset and size (2 ** bits slots), then the optional Awards section offset
+HEADER = struct.Struct("<15I2fI7I")
 INDEX_AT_FIELD, INDEX_BITS_FIELD = 22, 23
 # The name index (game_gui_engine.c find): a u16 per slot, the name's index or INDEX_EMPTY; a hash's home slot is the
 # top `bits` bits of hash * INDEX_MULTIPLIER, a name sits in the first free slot from its home on; at most half the
@@ -506,10 +506,14 @@ def engine_table(arrangement: Arrangement, mode: str, targets: Mapping[str, tupl
         own = toggle if screen.photo_toggle is None else RAW_BUTTONS[screen.photo_toggle]
         photo_records += PHOTO.pack(number, len(photo_hashes), len(screen.photo), own)
         photo_hashes += [name_hash(name) for name in screen.photo]
+    card = next((i for i, screen in enumerate(screens, 1) if screen.id == "guild_card"), 0)
+    grid = b""
+    if mode == "single_screen" and card and awards.GRID in index and awards.DETAIL in index and "ui502" in layouts:
+        grid = awards.awards_table(layouts["ui502"], card, index)
     index, index_bits = name_index([name_hash(name) for name in ordered])
     sections = [names_bytes, target_bytes, direct_bytes, screen_records, struct.pack(f"<{len(terms)}H", *terms),
                 defaults, bytes(entries), bytes(photo_records) + struct.pack(f"<{len(photo_hashes)}I", *photo_hashes),
-                index]
+                grid, index]
     offsets, at = [], HEADER.size
     for section in sections:
         at = -(-at // 4) * 4
@@ -518,7 +522,7 @@ def engine_table(arrangement: Arrangement, mode: str, targets: Mapping[str, tupl
     header = HEADER.pack(MAGIC, len(ordered), target_count, direct_count, len(screens), len(terms), len(block_ids),
                          count, *offsets[:7], *(geometry.screen_centre(s)[0] for s in OWN_SCREENS),
                          name_hash(watch) if watch else 0, offsets[7], len(photo_screens), toggle, dismiss,
-                         offsets[8], index_bits)
+                         offsets[9], index_bits, offsets[8] if grid else 0)
     out = bytearray(header)
     for offset, section in zip(offsets, sections):
         out += bytes(offset - len(out)) + section
@@ -540,6 +544,8 @@ def patch_engine(code: bytes, table: bytes, layout, pad_hook: int | None = None)
         raise ValueError(f"the engine's table takes {len(table)} bytes, its block holds {room}")
     out = bytearray(code)
     layout.place(out, TABLE, table + bytes(room - len(table)))
+    if len(table) >= HEADER.size and HEADER.unpack_from(table)[-1]:
+        layout.reserve(out, "game_gui_awards")
     layout.place(out, BLOCK)
     layout.hook(out, FRAME_HOOK, layout.symbol(BLOCK, FRAME_ENTRY), original=FRAME_WORD)
     layout.hook(out, VIEW_HOOK, layout.symbol(BLOCK, VIEW_ENTRY), original=VIEW_WORD)

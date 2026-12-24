@@ -96,6 +96,10 @@ TRADE_ICONS = "trade_icons"
 # The aspect ratios (cheats/aspect_ratio.py): the ratio's 3 factors. A mod without the
 # option carries none of its pages.
 ASPECT_RATIO = "cheat_aspect_ratio"
+# The menus' placement on the wider picture the PC and Android app draws (cheats/aspect_app.py): only an app's build has
+# it, with aspect_data, aspect_anchors and the aspect ratio's variables, never beside the aspect ratio's own hooks.
+# Packed after every other block of the product, so it moves none of them.
+ASPECT_APP = "aspect_app"
 # The START menu's Mod Settings (interface/mod_settings/mod_settings.py), which every
 # mod made from the executable carries: the options a player changes during play and the aspect ratio's list. Its
 # data block (settings_data) holds the curated table, the list's (aspect_list_data) its texts, mod_options_data the

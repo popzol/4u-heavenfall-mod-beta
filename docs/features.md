@@ -14,6 +14,8 @@
 - In single-screen chat, press Right from the second column. Choose a command with Up or Down and press A.
   Left returns to the messages. On the keyboard, use the D-pad and A to type, B to delete and START to confirm.
   Mouse input requires an emulator layout that sends clicks to the touch screen.
+- In Guild Card Awards, use the D-pad to select a category and press A to open it.
+  When a medal shows the A prompt, press A to view its scroll and B to return to the medal.
 - On the Guild Card, Y hides the menus surrounding the hunters so you can take pictures (press X while editing the card).
 - The touchscreen remains fully functional whenever the bottom screen is visible.
 

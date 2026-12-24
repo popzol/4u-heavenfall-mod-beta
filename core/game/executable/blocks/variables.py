@@ -211,6 +211,7 @@ VARIABLES = (
     # The photo mode (interface/game_gui/game_gui_engine.c, struct photo): on (+0, the Guild Card's GUI hidden but the
     # characters, the sky and the greeting), and the raw pad bits it hid from the game last frame (+4)
     VariableSpec("game_gui_photo", GAME_GUI, 8),
+    VariableSpec("game_gui_awards", GAME_GUI, 8, region="ext_vars"),
     # The name keyboard is open (interface/game_gui/game_gui_engine.c, gui_engine_frame): u32, its line + 1 while a
     # keyboard's group is shown on the top screen, when the draw's hook leaves out the earlier lines' groups there
     VariableSpec("game_gui_keyboard", GAME_GUI, 4),

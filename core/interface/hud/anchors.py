@@ -88,6 +88,7 @@ class AnchorRules:
     world_nulls: tuple[str, ...] = ()  # root groups whose first-level panes hold points of the world (patterns)
     engine_corners: Mapping[str, Anchor] = field(default_factory=dict)  # and of the groups the engine places
     sub_view_margin_two_screens: float = 0.0    # sub_view_margin in two-screen mode, if wider: the Arena's hunter too
+    grow_with: Mapping[str, str] = field(default_factory=dict)  # root group -> the ground of its layout it grows as
 
     def for_mode(self, single_screen: bool) -> "AnchorRules":
         """The rules of a run in that mode: with two screens a sub-view further from the side goes to it too (the
@@ -120,6 +121,13 @@ def _sides(raw: dict, key: str) -> dict[str, int]:
     return {pane: SIDES[side] for pane, side in sides.items()}
 
 
+def _partners(raw: dict, key: str) -> dict[str, str]:
+    pairs = raw.get(key, {})
+    if not isinstance(pairs, dict) or not all(isinstance(name, str) and name for name in pairs.values()):
+        raise ValueError(f"aspect_ratio.json: anchors: {key} must map root groups to a root group of their layout")
+    return dict(pairs)
+
+
 def _corners(raw: dict, key: str, allowed: Mapping[str, Anchor] = CORNERS) -> dict[str, Anchor]:
     corners = raw.get(key)
     if not isinstance(corners, dict):
@@ -141,7 +149,8 @@ def load_anchor_rules(path: Path = SETTINGS_FILE) -> AnchorRules:
                        _number(raw, "window_width"), _number(raw, "window_margin"), _sides(raw, "child_sides"),
                        _patterns(raw, "follow_nulls"), _corners(raw, "corners"),
                        _patterns(raw, "world_nulls"),
-                       _corners(raw, "engine_corners", ENGINE_CORNERS), _number(raw, "sub_view_margin_two_screens"))
+                       _corners(raw, "engine_corners", ENGINE_CORNERS), _number(raw, "sub_view_margin_two_screens"),
+                       _partners(raw, "grow_with"))
 
 
 def side_of(low: float, high: float, rules: AnchorRules) -> int:
@@ -382,10 +391,14 @@ def _growths(box: geometry.Box, edge: tuple[float, float], rules: AnchorRules) -
             _growth(box[1], box[3], FRAME_HEIGHT, edge[1]) if tall else 1.0)
 
 
-def _backdrops(root: Pane, rules: AnchorRules) -> Iterator[tuple[Pane, geometry.Frame, geometry.Box]]:
+def _backdrops(root: Pane, rules: AnchorRules, layout: Layout) -> Iterator[tuple[Pane, geometry.Frame, geometry.Box]]:
     sprites = list(_sprites(root, geometry.Frame().child(root.position)))
     together = None
-    if sprites and any(fnmatchcase(root.name, pattern) for pattern in rules.stretch_groups):
+    partner = next((other for other in layout.roots if other.name == rules.grow_with.get(root.name)), None)
+    if partner is not None:     # narrower than the frame, but the ground around it grows: as much as that one
+        together = geometry.union([_box(*sprite) for sprite in
+                                   _sprites(partner, geometry.Frame().child(partner.position))])
+    elif sprites and any(fnmatchcase(root.name, pattern) for pattern in rules.stretch_groups):
         boxes = [_box(*sprite) for sprite in sprites]
         together = geometry.union(boxes)
         # what covers the frame by itself must still cover the picture, however far its ornaments reach past it
@@ -423,7 +436,7 @@ def _draw_fits(layouts: Iterable[Layout], rules: AnchorRules) -> bytes:
             for child, side in _child_sides(root, rules):
                 records[group, name_hash(child.name)] = (0, 0, side, 0)
                 count += 1
-            for pane, frame, box in _backdrops(root, rules):
+            for pane, frame, box in _backdrops(root, rules, layout):
                 if box[0] > rules.edge_margin or box[2] < FRAME_WIDTH - rules.edge_margin:
                     continue
                 half_x = min(FRAME_WIDTH / 2 - box[0], box[2] - FRAME_WIDTH / 2)
@@ -453,7 +466,7 @@ def stretch_backdrops(layout: Layout, skip_groups: Collection[str], edge: tuple[
     for root in layout.roots:
         if root.name in skip_groups:
             continue
-        for pane, frame, box in _backdrops(root, rules):
+        for pane, frame, box in _backdrops(root, rules, layout):
             grow_x, grow_y = _growths(box, edge, rules)
             if grow_x == 1.0 and grow_y == 1.0:
                 continue
@@ -563,10 +576,18 @@ def backdrop_files(rom: GameFiles, files: Mapping[str, bytes], edge: tuple[float
 
 # ---- in a run -----------------------------------------------------------------------------------------------------
 
+def app_entries(entries: Mapping[str, tuple[int, int]]) -> dict[str, tuple[int, int]]:
+    """Of `entries` (anchor_entries'), the table of a mod for the PC and Android app (cheats/aspect_app.py): no points
+    of the world, which the game's own projection places on the app's wider picture. The HUD's groups are not there
+    either (hud_entries): the app moves them (hud/app_groups.h)."""
+    return {name: entry for name, entry in entries.items() if entry != (WORLD_NULLS, WORLD_NULLS)}
+
+
 def run_anchor_table(rom: GameFiles, files: Mapping[str, bytes], rules: AnchorRules,
-                     skip_groups: Collection[str] = (), hud_layouts: Mapping | None = None) -> bytes:
+                     skip_groups: Collection[str] = (), hud_layouts: Mapping | None = None, app: bool = False) -> bytes:
     """The block `aspect_anchors` of a run: `files`, the run's copies, taken first, so a layout single-screen mode
-    placed in its file is read where it placed it; `hud_layouts`: hud_entries'."""
+    placed in its file is read where it placed it; `hud_layouts`: hud_entries'; `app`: for the PC and Android app
+    (app_entries)."""
     layouts: dict[str, Layout] = {}
     adjustable = []
     owned = hud_owned_layouts()
@@ -587,19 +608,21 @@ def run_anchor_table(rom: GameFiles, files: Mapping[str, bytes], rules: AnchorRu
                 layouts[key] = parse_lyt(entry.data)
                 if (BACKDROP_ARC.fullmatch(name) or path in COMBINED_ROOMS) and key not in owned:
                     adjustable.append(layouts[key])
-    groups = {**anchor_entries(layouts, rules, skip_groups), **hud_entries(layouts, hud_layouts)}
+    groups = anchor_entries(layouts, rules, skip_groups)
+    groups = app_entries(groups) if app else {**groups, **hud_entries(layouts, hud_layouts)}
     return anchor_table(groups, _draw_fits(adjustable, rules))
 
 
 def interface_anchors(rom: GameFiles, files: Mapping[str, bytes], edge: tuple[float, float],
                       skip_groups: Collection[str] = (),
-                      hud_layouts: Mapping | None = None) -> tuple[dict[str, bytes], bytes | None]:
+                      hud_layouts: Mapping | None = None, app: bool = False) -> tuple[dict[str, bytes], bytes | None]:
     """What a run's interface takes from a picture of another shape: (RomFS path -> ARC with its backdrops grown, over
     `files`, the run's copies so far; the block `aspect_anchors`). At the game's own shape only the scope's extra mask
-    and the block, for later switches. `skip_groups`: the game GUI engine's root groups; `hud_layouts`: hud_entries'."""
+    and the block, for later switches. `skip_groups`: the game GUI engine's root groups; `hud_layouts`: hud_entries';
+    `app`: run_anchor_table's."""
     rules = load_anchor_rules()
     grown = dict(backdrop_files(rom, files, edge, rules))
-    return grown, run_anchor_table(rom, files, rules, skip_groups, hud_layouts)
+    return grown, run_anchor_table(rom, files, rules, skip_groups, hud_layouts, app)
 
 
 def blocks_side(groups: Iterable[str], low: float, high: float, rules: AnchorRules) -> int:

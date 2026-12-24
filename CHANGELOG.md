@@ -7,6 +7,7 @@ What Heavenfall Beta gives you. The program's own changes are under "The program
 ### Interface
 - The button pictures can be an Xbox, PlayStation, Steam Deck or Switch controller's, in colour or white.
 - In single-screen chat, press Right from the second column to reach the commands (emulator only).
+- In single-screen mode, use the D-pad and A to browse Guild Card Awards and view medal scrolls (emulator only).
 - Each hunter can turn the quest stars on or off.
 - Holding L in Change Appearance hides the menus only in single-screen mode now (emulator only).
 
@@ -35,7 +36,9 @@ What Heavenfall Beta gives you. The program's own changes are under "The program
 - Felynes show basic gear when your game lacks their Monster Hunter 4G equipment.
 - Map markers follow the resized map and retain their original scale on the touch screen (emulator only).
 - Health and stamina bars keep their frames aligned at 150 points (emulator only).
+- On wide screens, the PC and Android app's menus reach both sides instead of staying in the middle.
 - Changing aspect ratio keeps the gauges and item selector in their corners, including in MH4G (emulator only).
+- At wide aspect ratios, the loading screen's curtain fills its frame with no black strips (emulator only).
 - Japanese World Map and ingredient hints leave room for the last character (emulator only).
 - Widescreen title backgrounds reach both edges (emulator only).
 - Hunter names and dialogue icons follow the camera in widescreen (emulator only).
