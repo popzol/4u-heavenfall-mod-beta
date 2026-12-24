@@ -5,9 +5,11 @@
  * poster's ticket and could join a quest it cannot set up. Here:
  *   * every modded console tells each member, in a message of its own (type 0x4D, which a game without the mod drops at
  *     its type switch), which of the bits it has (caravan_net.h): CARAVAN_NET_VISIBLE (the Caravan's quests are on and
- *     its quest list holds them), CARAVAN_NET_SEAMLESS (Multijugador total on) and CARAVAN_NET_STORY (story cutscenes
- *     together: gameplay/story_cutscenes/ reads it per quest player). It sends it after the session's
- *     join request or answer to a member, to every member when its bits change, and to a member that asks for it;
+ *     its quest list holds them), CARAVAN_NET_SEAMLESS (Multijugador total on), CARAVAN_NET_STORY (story cutscenes
+ *     together: gameplay/story_cutscenes/ reads it per quest player) and CARAVAN_NET_EXPEDITIONS (the posted
+ *     expeditions' current payload, which a post of their quests needs beside SEAMLESS: B709). It sends it after the
+ *     session's join request or answer to a member, to every member when its bits change, and to a member that asks
+ *     for it;
  *   * the board's sends that can carry this console's own record (the 17 `bl FUN_00bb4a44` below) go, while that
  *     record holds a quest some bits are needed for (caravan_net.py QUEST_FILTERS: the Caravan's quests need
  *     VISIBLE), member by member to the members with those bits; the others get nothing, but a state-0 kind 4 (10
@@ -318,8 +320,9 @@ static int row_on(u32 id)
 }
 
 /* The bits of the quests the holder's list holds (caravan_net_quest_bits of each): VISIBLE with the Caravan's (the
-   combined list in the Hall, the Caravan's own in a village), SEAMLESS with the posted expeditions' (the Hall's list
-   loaded with Multijugador total on, a village's). Scanned again only when the holder's list changes. */
+   combined list in the Hall, the Caravan's own in a village), SEAMLESS and EXPEDITIONS with the posted expeditions'
+   (the Hall's list loaded with Multijugador total on, a village's). Scanned again only when the holder's list
+   changes. */
 static u32 listed(void)
 {
     const struct caravan_net_data *d = &caravan_net_data;
@@ -397,6 +400,9 @@ static u32 local_bits(void)
        loaded without them until the next load; a post of one would be a quest the list lacks: B589) */
     if (seamless && (!part(PART_EXPEDITIONS) || (listed() & CARAVAN_NET_SEAMLESS)))
         bits |= CARAVAN_NET_SEAMLESS;
+    /* ... and this build's payload of their posts (B709): a build without the posts, or an older one, never has it */
+    if (seamless && part(PART_EXPEDITIONS) && (listed() & CARAVAN_NET_EXPEDITIONS))
+        bits |= CARAVAN_NET_EXPEDITIONS;
     if (part(PART_CARAVAN) && (seamless || row_on(caravan_hall_data.option)) && (listed() & CARAVAN_NET_VISIBLE))
         bits |= CARAVAN_NET_VISIBLE;
     if (part(PART_STORY) && (seamless || (part(PART_CARAVAN) && row_on(caravan_hall_data.option))))

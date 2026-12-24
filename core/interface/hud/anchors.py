@@ -27,11 +27,11 @@ import math
 import re
 import struct
 from collections.abc import Collection, Iterable, Iterator, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from fnmatch import fnmatchcase
 from pathlib import Path
 
-from core.cheats.aspect_table import SETTINGS_FILE
+from core.cheats.aspect_table import SETTINGS_FILE, cheat_ratio, menu_ratios
 from core.game.files import game_layout
 from core.game.files.arc import parse_arc, write_arc
 from core.game.files.gui.lanl import LANL_TYPE_HASH, Animations, Property, parse_lanl
@@ -42,19 +42,32 @@ from core.interface.hud.code_patch import FACE_ANCHOR, FACE_LAYOUT
 from core.interface.horn_songs.layout import ANCHOR as HORN_ANCHOR
 from core.interface.horn_songs.layout import NAME as HORN_LAYOUT
 from core.interface.hud.scale import NO_EDGE, SCREEN_HALF_WIDTH, Anchor, anchor_all
+from core.interface.single_screen.layout.single_screen import ARCS, FILL_NAME, WEAPON_ARCS
 
 LEFT, CENTRE, RIGHT = -1, 0, 1
+WORLD_NULLS = 2             # aspect_ratio.c: the group's first-level panes, nulls or sprites, are points of the world
 SIDES = {"left": LEFT, "centre": CENTRE, "right": RIGHT}
 FRAME_WIDTH, FRAME_HEIGHT = geometry.SCREEN_SIZES["top"]
-TABLE_LANGUAGE = "eng"      # the groups' names and places are the same in every language
 TABLE_HEADER = struct.Struct("<I")          # the count
 TABLE_ENTRY = struct.Struct("<I2h")         # struct anchor in aspect_ratio.c: name hash, the box's left and right
+_FIT = struct.Struct("<II4f")              # struct fit: group, pane, half extents and origin in local units
+#                                            (a half width below 0: a sprite on its side, geometry.on_its_side)
+_DRAW_CAPACITY = 16                        # aspect_ratio.c: largest tiled background uses 15 sprites
 HUD_CODES = 16              # aspect_ratio.c: an entry from here on is a HUD group's anchor (`hud_code`)
 CORNER_CODES = 32           # aspect_ratio.c: from here on, a corner the data names (`corner_code`)
 CORNERS = {anchor.name.lower(): anchor for anchor in Anchor if anchor is not Anchor.IN_PLACE}
+# What two equal numbers of an entry may say: a side, the world's points, or an anchor's signs after either base
+TABLE_CODES = frozenset({LEFT, RIGHT, WORLD_NULLS}
+                        | {base + ((x + 1) << 2 | y + 1) for base in (HUD_CODES, CORNER_CODES)
+                           for x in (-1, 0, 1) for y in (-1, 0, 1)})
+ENGINE_CORNERS = {"top": Anchor.TOP, "bottom": Anchor.BOTTOM}
 # The ARCs under <language>/data/ that hold a sprite across the whole frame (the game's 28 of them); the weapon guide's
 # and the monsters' pages hold none, and the minimap's are moved by the executable
 BACKDROP_ARC = re.compile(r"(core_\w+|loading_\w+|monnyan_core|v\d\da\d\d_map)\.arc")
+MONNYAN_ARC = re.compile(r"monnyan_em\d\d\.arc")
+# MH4G combines a room's layouts with its stage. Match only the rooms the interface owns.
+COMBINED_ROOMS = frozenset(game_layout.MH4G.lang_arc(game_layout.JPN, name)
+                           for name in ARCS if name.endswith("_map.arc"))
 
 
 @dataclass(frozen=True)
@@ -72,6 +85,15 @@ class AnchorRules:
     child_sides: Mapping[str, int] = field(default_factory=dict)  # children of a root group, which move in the file
     follow_nulls: tuple[str, ...] = ()  # root groups the code moves by writing their first nulls (patterns)
     corners: Mapping[str, Anchor] = field(default_factory=dict)  # root groups that keep to a corner of the picture
+    world_nulls: tuple[str, ...] = ()  # root groups whose first-level panes hold points of the world (patterns)
+    engine_corners: Mapping[str, Anchor] = field(default_factory=dict)  # and of the groups the engine places
+    sub_view_margin_two_screens: float = 0.0    # sub_view_margin in two-screen mode, if wider: the Arena's hunter too
+
+    def for_mode(self, single_screen: bool) -> "AnchorRules":
+        """The rules of a run in that mode: with two screens a sub-view further from the side goes to it too (the
+        Arena's hunter, with the curtain single-screen mode hides)."""
+        margin = max(self.sub_view_margin, 0.0 if single_screen else self.sub_view_margin_two_screens)
+        return replace(self, sub_view_margin=margin)
 
 
 def _number(raw: dict, key: str) -> float:
@@ -98,14 +120,14 @@ def _sides(raw: dict, key: str) -> dict[str, int]:
     return {pane: SIDES[side] for pane, side in sides.items()}
 
 
-def _corners(raw: dict, key: str) -> dict[str, Anchor]:
+def _corners(raw: dict, key: str, allowed: Mapping[str, Anchor] = CORNERS) -> dict[str, Anchor]:
     corners = raw.get(key)
     if not isinstance(corners, dict):
         raise ValueError(f"aspect_ratio.json: anchors: {key} must map root groups to a corner or an edge")
     for group, corner in corners.items():
-        if corner not in CORNERS:
-            raise ValueError(f"aspect_ratio.json: anchors: {key}: {group} must be one of {', '.join(CORNERS)}")
-    return {group: CORNERS[corner] for group, corner in corners.items()}
+        if corner not in allowed:
+            raise ValueError(f"aspect_ratio.json: anchors: {key}: {group} must be one of {', '.join(allowed)}")
+    return {group: allowed[corner] for group, corner in corners.items()}
 
 
 def load_anchor_rules(path: Path = SETTINGS_FILE) -> AnchorRules:
@@ -117,7 +139,9 @@ def load_anchor_rules(path: Path = SETTINGS_FILE) -> AnchorRules:
                        _patterns(raw, "keep_centred"), _sides(raw, "sides"),
                        _patterns(raw, "keep_width"), _patterns(raw, "stretch_groups"), _number(raw, "sub_view_margin"),
                        _number(raw, "window_width"), _number(raw, "window_margin"), _sides(raw, "child_sides"),
-                       _patterns(raw, "follow_nulls"), _corners(raw, "corners"))
+                       _patterns(raw, "follow_nulls"), _corners(raw, "corners"),
+                       _patterns(raw, "world_nulls"),
+                       _corners(raw, "engine_corners", ENGINE_CORNERS), _number(raw, "sub_view_margin_two_screens"))
 
 
 def side_of(low: float, high: float, rules: AnchorRules) -> int:
@@ -149,9 +173,13 @@ def forced_side(group: str, rules: AnchorRules) -> int | None:
 
 def group_span(layout: Layout, root: Pane) -> tuple[float, float] | None:
     """(left, right) in the frame's pixels of what the root group shows as its layout loads, at a translate of 0: the
-    executable adds the game's. None when it shows nothing."""
+    executable adds the game's. A group whose panes all start hidden is measured whole, since the code shows them later.
+    None when it never shows anything, or nothing with a width: sprites the code sizes as it shows them (Damage
+    Numbers') say nothing of the side, and an empty box is a code to the executable (anchor_table)."""
     box = geometry.union(found for _, found in geometry.file_boxes(layout, [root.name], "top", cut=False))
-    if box is None:
+    if box is None and not _clear(root):
+        box = _whole_box(root)
+    if box is None or box[2] <= box[0]:
         return None
     return box[0] + root.position[0], box[2] + root.position[0]
 
@@ -179,10 +207,17 @@ def _box_under_first_nulls(root: Pane) -> geometry.Box | None:
     return geometry.union(_box(*sprite) for sprite in sprites) if sprites else None
 
 
+def _clear(root: Pane) -> bool:
+    """True when every sprite and text of a root group is clear, as single-screen mode's `hide` leaves one: it draws
+    nothing whatever the code shows. A window that starts hidden (a flag) keeps its colours."""
+    return all(color[3] == 0 for pane in root.walk() if pane.kind in (PaneKind.SPRITE, PaneKind.TEXT)
+               for color in pane.colors)
+
+
 def _windows(layout: Layout, rules: AnchorRules, skip_groups: Collection[str]) -> list[tuple[Pane, geometry.Box]]:
     """The root groups the rule keeps in the middle, wide enough to hold others: what is drawn on them must stay on
     them. Not a ground across the whole frame, which holds a menu's columns; nor a group the data names or the engine
-    moves."""
+    moves, nor one that is all clear."""
     windows = []
     for root in layout.roots:
         if root.name in skip_groups or forced_side(root.name, rules) is not None:
@@ -191,7 +226,7 @@ def _windows(layout: Layout, rules: AnchorRules, skip_groups: Collection[str]) -
         if box is None or box[2] - box[0] < rules.window_width \
                 or (box[0] <= rules.edge_margin and box[2] >= FRAME_WIDTH - rules.edge_margin):
             continue
-        if side_of(box[0], box[2], rules) == CENTRE:
+        if side_of(box[0], box[2], rules) == CENTRE and not _clear(root):
             windows.append((root, box))
     return windows
 
@@ -213,14 +248,20 @@ def anchor_entries(layouts: Mapping[str, Layout], rules: AnchorRules,
     owned = hud_owned_layouts()
     out: dict[str, tuple[int, int]] = {}
     for name, layout in layouts.items():
-        if name in owned:
-            continue
-        windows = _windows(layout, rules, skip_groups)
+        windows = () if name in owned else _windows(layout, rules, skip_groups)
         for root in layout.roots:
-            if root.name in skip_groups:
+            if any(fnmatchcase(root.name, pattern) for pattern in rules.world_nulls):
+                out[root.name] = (WORLD_NULLS, WORLD_NULLS)
                 continue
-            if root.name in rules.corners:
-                out[root.name] = (corner_code(rules.corners[root.name]),) * 2
+            if name in owned:
+                continue
+            # The GUI engine owns the horizontal placement of its groups: the table only moves them up or down.
+            engine = root.name in skip_groups
+            corner = (rules.engine_corners if engine else rules.corners).get(root.name)
+            if engine and corner is None:
+                continue
+            if corner is not None:
+                out[root.name] = (corner_code(corner),) * 2
                 continue
             forced = forced_side(root.name, rules)
             if forced is not None:
@@ -269,22 +310,26 @@ def hud_entries(layouts: Mapping[str, Layout], hud_layouts: Mapping | None = Non
     return out
 
 
-def anchor_table(entries: Mapping[str, tuple[int, int]]) -> bytes:
+def anchor_table(entries: Mapping[str, tuple[int, int]], fits: bytes = b"") -> bytes:
     """The block `aspect_anchors` (struct anchors in aspect_ratio.c): the entries sorted by name hash. Refuses more than
-    the block holds and two names with one hash."""
+    the block holds, two names with one hash, and an entry of two equal numbers that is no code of the executable's:
+    it would take an empty box for a corner and move the group off the picture."""
     from core.game.executable.blocks import ASPECT_ANCHORS_SIZE
     hashes: dict[int, str] = {}
-    for name in entries:
+    for name, (low, high) in entries.items():
+        if low == high and low not in TABLE_CODES:
+            raise ValueError(f"{name}: ({low}, {high}) is neither a box nor a code of the anchors' table")
         other = hashes.setdefault(name_hash(name), name)
         if other != name:
             raise ValueError(f"{name} and {other} have one name hash")
-    size = TABLE_HEADER.size + TABLE_ENTRY.size * len(entries)
+    # With no pane records the first word of the block's zero padding is their count.
+    size = TABLE_HEADER.size + TABLE_ENTRY.size * len(entries) + (len(fits) or TABLE_HEADER.size)
     if size > ASPECT_ANCHORS_SIZE:
         raise ValueError(f"too many groups for the anchors' table: {size} bytes, its block holds {ASPECT_ANCHORS_SIZE}")
     table = bytearray(TABLE_HEADER.pack(len(entries)))
     for key in sorted(hashes):
         table += TABLE_ENTRY.pack(key, *entries[hashes[key]])
-    return bytes(table)
+    return bytes(table) + fits
 
 
 # ---- the backdrops ------------------------------------------------------------------------------------------------
@@ -308,14 +353,15 @@ def _grow_tracks(animations: Iterable[Animations], group: Pane, pane: Pane, fram
                  grow_x: float, grow_y: float) -> None:
     """What an animation writes to a grown sprite, in the same units as the sprite."""
     group_hash, pane_hash = name_hash(group.name), name_hash(pane.name)
+    grow_width, grow_height = (grow_y, grow_x) if geometry.on_its_side(pane) else (grow_x, grow_y)
     for file in animations:
         for track in file.tracks:
             if (track.group_hash, track.pane_hash) != (group_hash, pane_hash) or not track.is_float:
                 continue
             if track.prop == Property.WIDTH:
-                track.transform(grow_x)
+                track.transform(grow_width)
             elif track.prop == Property.HEIGHT:
-                track.transform(grow_y)
+                track.transform(grow_height)
             elif track.prop == Property.X:
                 track.transform(grow_x, frame.x * (grow_x - 1) / frame.scale_x)
             elif track.prop == Property.Y:
@@ -336,29 +382,92 @@ def _growths(box: geometry.Box, edge: tuple[float, float], rules: AnchorRules) -
             _growth(box[1], box[3], FRAME_HEIGHT, edge[1]) if tall else 1.0)
 
 
+def _backdrops(root: Pane, rules: AnchorRules) -> Iterator[tuple[Pane, geometry.Frame, geometry.Box]]:
+    sprites = list(_sprites(root, geometry.Frame().child(root.position)))
+    together = None
+    if sprites and any(fnmatchcase(root.name, pattern) for pattern in rules.stretch_groups):
+        boxes = [_box(*sprite) for sprite in sprites]
+        together = geometry.union(boxes)
+        # what covers the frame by itself must still cover the picture, however far its ornaments reach past it
+        half = min((min(FRAME_WIDTH / 2 - box[0], box[2] - FRAME_WIDTH / 2) for box in boxes
+                    if box[0] <= rules.edge_margin and box[2] >= FRAME_WIDTH - rules.edge_margin), default=None)
+        if half is not None:
+            together = (FRAME_WIDTH / 2 - half, together[1], FRAME_WIDTH / 2 + half, together[3])
+    for pane, frame in sprites:
+        if together is None and any(fnmatchcase(pane.name, pattern) for pattern in rules.keep_width):
+            continue
+        box = together or _box(pane, frame)
+        if pane.name == FILL_NAME:
+            # The quest preview goes right, taking its full-screen fill with it. Grow that fill about the
+            # preview's edge so its extra travel cancels the group shift, at install and on a live switch.
+            side = forced_side(root.name, rules) or CENTRE
+            frame = replace(frame, x=frame.x + side * SCREEN_HALF_WIDTH)
+        yield pane, frame, box
+
+
+def _child_sides(root: Pane, rules: AnchorRules) -> Iterator[tuple[Pane, int]]:
+    group_side = forced_side(root.name, rules) or CENTRE
+    for child in root.children:
+        side = next((side for name, side in rules.child_sides.items() if fnmatchcase(child.name, name)), None)
+        if side is not None and side != group_side:
+            yield child, side - group_side
+
+
+def _draw_fits(layouts: Iterable[Layout], rules: AnchorRules) -> bytes:
+    """Measure before stretching. The draw takes the ratio of the two growths, preserving animation and overscan."""
+    records = {}
+    for layout in layouts:
+        for root in layout.roots:
+            group = name_hash(root.name)
+            count = 0
+            for child, side in _child_sides(root, rules):
+                records[group, name_hash(child.name)] = (0, 0, side, 0)
+                count += 1
+            for pane, frame, box in _backdrops(root, rules):
+                if box[0] > rules.edge_margin or box[2] < FRAME_WIDTH - rules.edge_margin:
+                    continue
+                half_x = min(FRAME_WIDTH / 2 - box[0], box[2] - FRAME_WIDTH / 2)
+                half_y = min(FRAME_HEIGHT / 2 - box[1], box[3] - FRAME_HEIGHT / 2)
+                if half_y < FRAME_HEIGHT / 2 - rules.edge_margin:
+                    half_y = 0
+                origin = frame.x / frame.scale_x, frame.y / frame.scale_y
+                if geometry.on_its_side(pane):
+                    half_x = -half_x
+                records[group, name_hash(pane.name)] = (half_x, half_y, *origin)
+                count += 1
+            if count > _DRAW_CAPACITY:
+                raise ValueError(f"{root.name} needs {count} simultaneous aspect adjustments (max {_DRAW_CAPACITY})")
+    if not records:
+        return b""
+    return TABLE_HEADER.pack(len(records)) + b"".join(_FIT.pack(*key, *records[key]) for key in sorted(records))
+
+
 def stretch_backdrops(layout: Layout, skip_groups: Collection[str], edge: tuple[float, float], rules: AnchorRules,
                       animations: Iterable[Animations] = ()) -> int:
     """Each sprite of `layout` that crosses the whole width of the frame (and is no pane of `keep_width`), and every
     sprite of a group of `stretch_groups` by what the whole group needs, grown to cover an interface `edge` times the
-    game's, in place, with its animation tracks. Returns how many grew. A touch screen's ground, 320 wide, is not one; a
-    sprite of the frame's width that is not as tall keeps its height."""
+    game's, in place, with its animation tracks (a sprite on its side: geometry.grown_size). Returns
+    how many grew. A touch screen's ground, 320 wide, is not one; a sprite of the frame's width that is not as tall
+    keeps its height."""
     grown = 0
     for root in layout.roots:
         if root.name in skip_groups:
             continue
-        sprites = list(_sprites(root, geometry.Frame().child(root.position)))
-        together = None
-        if sprites and any(fnmatchcase(root.name, pattern) for pattern in rules.stretch_groups):
-            together = _growths(geometry.union(_box(*sprite) for sprite in sprites), edge, rules)
-        for pane, frame in sprites:
-            if together is None and any(fnmatchcase(pane.name, pattern) for pattern in rules.keep_width):
-                continue
-            grow_x, grow_y = together or _growths(_box(pane, frame), edge, rules)
+        for pane, frame, box in _backdrops(root, rules):
+            grow_x, grow_y = _growths(box, edge, rules)
             if grow_x == 1.0 and grow_y == 1.0:
                 continue
+            if root.name == "ui705_nunoback":
+                # The trip sets each tile's x and scale by hash after load (single_screen.md, "The black bands").
+                # Scale the cloth around the frame centre above those writes. Single-screen bands already cover it.
+                grown += len(root.children)
+                wrapper = layout.wrap_children(root, root.name + "_aspect", layout.plain_null())
+                wrapper.scale = (grow_x, grow_y)
+                wrapper.position = (root.position[0] * (grow_x - 1), root.position[1] * (grow_y - 1))
+                break
             x, y = frame.point(pane.position)
             pane.position = ((x * grow_x - frame.x) / frame.scale_x, (y * grow_y - frame.y) / frame.scale_y)
-            pane.size = (pane.size[0] * grow_x, pane.size[1] * grow_y)
+            pane.size = geometry.grown_size(pane, grow_x, grow_y)
             _grow_tracks(animations, root, pane, frame, grow_x, grow_y)
             grown += 1
     return grown
@@ -369,15 +478,33 @@ def move_child_sides(layout: Layout, edge: tuple[float, float], rules: AnchorRul
     in place, from the side the data gives the group, which the executable moves whole. Returns how many moved. The
     game's code writes these rows' text and visibility, never their place."""
     moved = 0
+    if edge[0] == 1.0:
+        return 0
     for root in layout.roots:
-        group_side = forced_side(root.name, rules) or CENTRE
-        for child in root.children:
-            side = next((side for name, side in rules.child_sides.items() if fnmatchcase(child.name, name)), None)
-            if side is not None and side != group_side and edge[0] != 1.0:
-                way = edge_move(side, edge) - edge_move(group_side, edge)
-                child.position = (child.position[0] + way, child.position[1])
-                moved += 1
+        for child, side in _child_sides(root, rules):
+            child.position = (child.position[0] + edge_move(side, edge), child.position[1])
+            moved += 1
     return moved
+
+
+def _extend_scope(layout: Layout) -> bool:
+    """Keep the scope circle and arrows at their original size. Its two solid side panels continue beyond
+    the frame and two copies close the top and bottom, all under the same visibility and tint as the circle.
+    Pad to the largest switchable frame, even when starting at 5:3. Nothing moves inside the original frame."""
+    if not any(root.name == "ui200_scope01" for root in layout.roots):
+        return False
+    sizes = [ratio.factors() for ratio in (*menu_ratios(), cheat_ratio())]
+    x = math.ceil(FRAME_WIDTH / 2 * max(w for _, w, _ in sizes))
+    y = math.ceil(FRAME_HEIGHT / 2 * max(h for _, _, h in sizes))
+    left, right = layout.find("ui200_ita00"), layout.find("ui200_ita01")
+    inner_x = -right.position[0]
+    inner_y = left.position[1]
+    left.position, right.position = (x, y), (-inner_x, y)
+    left.size = right.size = (x - inner_x, 2 * y)
+    for name, top in (("top", y), ("bottom", -inner_y)):
+        strip = layout.insert_sprite(left.parent, left, f"hf_scope_{name}", (inner_x, top))
+        strip.size = (2 * inner_x, y - inner_y)
+    return True
 
 
 def stretch_arc(raw: bytes, edge: tuple[float, float], rules: AnchorRules) -> bytes:
@@ -392,8 +519,9 @@ def stretch_arc(raw: bytes, edge: tuple[float, float], rules: AnchorRules) -> by
     changed = False
     for entry in entries:
         layout = parse_lyt(entry.data)
-        grown = stretch_backdrops(layout, (), edge, rules, animations)
-        if move_child_sides(layout, edge, rules) or grown:
+        scope = short_name(entry.name) == "ui200" and _extend_scope(layout)
+        grown = edge != NO_EDGE and stretch_backdrops(layout, (), edge, rules, animations)
+        if move_child_sides(layout, edge, rules) or grown or scope:
             entry.data = layout.to_bytes()
             changed = True
     if not changed:
@@ -404,7 +532,7 @@ def stretch_arc(raw: bytes, edge: tuple[float, float], rules: AnchorRules) -> by
 
 
 def backdrop_paths(mod_dir: Path) -> list[Path]:
-    """Every file `backdrop_files` can leave in a mod folder."""
+    """Files owned by the backdrop pass. The single-screen cleanup already handles the combined room stages."""
     paths = []
     for language in game_layout.languages():
         folder = Path(mod_dir) / "romfs" / game_layout.current().lang_dir(language)
@@ -422,11 +550,11 @@ def backdrop_files(rom: GameFiles, files: Mapping[str, bytes], edge: tuple[float
                    rules: AnchorRules) -> Iterator[tuple[str, bytes]]:
     """(RomFS path, new ARC) of every ARC whose backdrops grow on an interface `edge` times the game's. `files`: the
     run's copies so far, taken first."""
-    if edge == NO_EDGE:
-        return
     for path in rom.walk():
         found = game_layout.split_lang_arc(path)
-        if found and BACKDROP_ARC.fullmatch(found[1]):
+        if edge == NO_EDGE and (not found or found[1] != "core_quest.arc"):
+            continue
+        if found and (BACKDROP_ARC.fullmatch(found[1]) or path in COMBINED_ROOMS):
             raw = files.get(path) or rom.read(path)
             stretched = stretch_arc(raw, edge, rules)
             if stretched is not raw:
@@ -440,26 +568,38 @@ def run_anchor_table(rom: GameFiles, files: Mapping[str, bytes], rules: AnchorRu
     """The block `aspect_anchors` of a run: `files`, the run's copies, taken first, so a layout single-screen mode
     placed in its file is read where it placed it; `hud_layouts`: hud_entries'."""
     layouts: dict[str, Layout] = {}
+    adjustable = []
+    owned = hud_owned_layouts()
+    game = game_layout.current()
     for path in rom.walk():
-        parts = path.split("/")
-        if len(parts) != 3 or parts[:2] != [TABLE_LANGUAGE, "data"] or not parts[2].endswith(".arc") \
-                or MAP_ARC.fullmatch(parts[2]):
+        found = game.split_lang_arc(path)
+        if not found or found[0] != game.languages[0]:
+            continue
+        name = found[1]
+        if not name.endswith(".arc") or MAP_ARC.fullmatch(name):
+            continue
+        # MH4G's data/ also holds thousands of archives unrelated to the interface.
+        if not game.western and not (BACKDROP_ARC.fullmatch(name) or path in COMBINED_ROOMS
+                                     or name in WEAPON_ARCS or MONNYAN_ARC.fullmatch(name)):
             continue
         for entry in parse_arc(files.get(path) or rom.read(path)).entries:
-            if entry.type_hash == LYT_TYPE_HASH:
-                layouts.setdefault(short_name(entry.name), parse_lyt(entry.data))
-    return anchor_table({**anchor_entries(layouts, rules, skip_groups), **hud_entries(layouts, hud_layouts)})
+            if entry.type_hash == LYT_TYPE_HASH and (key := short_name(entry.name)) not in layouts:
+                layouts[key] = parse_lyt(entry.data)
+                if (BACKDROP_ARC.fullmatch(name) or path in COMBINED_ROOMS) and key not in owned:
+                    adjustable.append(layouts[key])
+    groups = {**anchor_entries(layouts, rules, skip_groups), **hud_entries(layouts, hud_layouts)}
+    return anchor_table(groups, _draw_fits(adjustable, rules))
 
 
 def interface_anchors(rom: GameFiles, files: Mapping[str, bytes], edge: tuple[float, float],
                       skip_groups: Collection[str] = (),
                       hud_layouts: Mapping | None = None) -> tuple[dict[str, bytes], bytes | None]:
     """What a run's interface takes from a picture of another shape: (RomFS path -> ARC with its backdrops grown, over
-    `files`, the run's copies so far; the block `aspect_anchors`). At the game's own shape only the block: the list in
-    the game can choose another. `skip_groups`: the game GUI engine's root groups; `hud_layouts`: hud_entries'."""
+    `files`, the run's copies so far; the block `aspect_anchors`). At the game's own shape only the scope's extra mask
+    and the block, for later switches. `skip_groups`: the game GUI engine's root groups; `hud_layouts`: hud_entries'."""
     rules = load_anchor_rules()
     grown = dict(backdrop_files(rom, files, edge, rules))
-    return grown, run_anchor_table(rom, {**files, **grown}, rules, skip_groups, hud_layouts)
+    return grown, run_anchor_table(rom, files, rules, skip_groups, hud_layouts)
 
 
 def blocks_side(groups: Iterable[str], low: float, high: float, rules: AnchorRules) -> int:

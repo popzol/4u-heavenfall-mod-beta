@@ -15,6 +15,8 @@
  *   tried in hfls_order (the one whose tag is the sets just loaded, else the newer), the first whose CRC holds read
  *   into the image; none: the image empty (all zero).
  * * layered_sets_now(), for the screens (the town block calls it): the image, or 0 while it cannot be used.
+ * * battle_block_now() and battle_block_edit(), the battle music's block in the image (core/save/c/battle_block.h): the
+ * first for the fights, read-only in any frame; the second for the town's menu.
  *
  * Rules:
  * * A read that fails other than "not found" leaves the image unread: layered_sets_now answers 0, and every store
@@ -24,6 +26,8 @@
  *   empty an image of another hunter first. A load whose card was missing, had a bad sum or another hunter's id never
  *   reaches the load. Not knowing what is on disk then, the store first reads the two headers (never writing over this
  *   hunter's newest file).
+ * * layered_sets_now empties the image in a load's frames, while the loaded slot's byte still names the hunter before
+ *   (B562): code that runs there uses battle_block_now, which never writes.
  * * Nothing runs in a transfer of hunters (MH4G: save_layout.transfer), with the extdata off for the session, or with
  *   no extdata mounted; a store with no card buffer (the builder wrote nothing) writes nothing.
  * * The files are read and written at once on the calling thread (an inline request: the manager's + 0x155 = 0, as
@@ -178,11 +182,18 @@ static const u8 *identity_of(u32 slot)
     return save_control + SAVE_OWN_IDS + slot * SLOT_STRIDE;
 }
 
+/* Whether the image is that hunter's (read or not) */
+static int is_owner(const u8 *identity, u32 slot)
+{
+    return S->magic == STATE_MAGIC && S->status != NONE && S->slot == slot &&
+           same(S->owner, identity, HFLS_IDENTITY_SIZE);
+}
+
 /* The image made the hunter's: one of another hunter (or of none) is emptied first, and the files' generations are
  * then not known */
 static void own(const u8 *identity, u32 slot)
 {
-    if (S->magic == STATE_MAGIC && S->status != NONE && S->slot == slot && same(S->owner, identity, HFLS_IDENTITY_SIZE))
+    if (is_owner(identity, slot))
         return;
     zero((u8 *)S, sizeof *S);
     S->magic = STATE_MAGIC;
@@ -478,4 +489,38 @@ ARM struct hfls_image *layered_sets_now(void)
         return 0;
     own(identity_of(slot), slot);
     return S->status == READY ? &layered_sets_image : 0;
+}
+
+/* ---- the battle music's block ------------------------------------------------------------------------------------ */
+
+/* The image's block when this build can use it: never written (its magic and version 0) or of its version; else 0 */
+static struct hfbm_block *battle_block(void)
+{
+    struct hfbm_block *b = &layered_sets_image.battle;
+    if ((b->magic == 0 && b->version == 0) || (b->magic == HFBM_MAGIC && b->version == HFBM_VERSION))
+        return b;
+    return 0;
+}
+
+/* The fights' (battle_block.h): writes nothing, so that a call in a load's frames loses nothing */
+ARM const struct hfbm_block *battle_block_now(void)
+{
+    u32 slot;
+    if (!layered_sets_data[0] || save_control == 0 || game_control == 0)
+        return 0;
+    slot = (u32)(int)(signed char)game_control[LOADED_SLOT];
+    if (slot >= SLOTS || !is_owner(identity_of(slot), slot) || S->status != READY)
+        return 0;
+    return battle_block();
+}
+
+/* The town menu's (battle_block.h) */
+ARM struct hfbm_block *battle_block_edit(void)
+{
+    struct hfbm_block *b = layered_sets_now() != 0 ? battle_block() : 0;
+    if (b != 0 && b->magic == 0) {
+        b->magic = HFBM_MAGIC;
+        b->version = HFBM_VERSION;
+    }
+    return b;
 }

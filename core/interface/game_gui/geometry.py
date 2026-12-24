@@ -26,7 +26,8 @@ construction.
   the same map as the values of a null wrapped around a root group's children (`wrapper_null`)."""
 
 import math
-from collections.abc import Iterable
+import struct
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 from core.game.files.gui.lyt import Layout, Pane, PaneKind
@@ -36,6 +37,7 @@ RUNTIME_SCREENS = {0: "top", 7: "bottom"}       # a root group's screen bits -> 
 ANGLE_UNITS = 65536                             # a full turn in the game's angle units
 ORIGIN_GRID = 3                                 # an origin: a cell of a 3 x 3 grid, column by column
 GLYPH_ORIGIN = 4                                # a text's glyphs (the game's sprites under its null): their centre
+TURN_AT = 0x48                                  # a sprite's record: its rotation in angle units, a float
 ORIGIN_MASK = 0xFF                              # the origin's byte of a sprite's word at 0x50
 
 Box = tuple[float, float, float, float]          # (left, top, right, bottom) in a screen's pixels
@@ -185,6 +187,57 @@ def file_boxes(layout: Layout, groups: Iterable[str], screen: str, cut: bool = T
     for root in layout.roots:
         if root.name in wanted:
             walk(root, Frame().child(root.position), only is None)
+    return out
+
+
+def sprite_turn(pane: Pane) -> float:
+    """A sprite's rotation as its layout loads, in angle units."""
+    return struct.unpack_from("<f", pane.layout.data, pane.offset + TURN_AT)[0]
+
+
+def on_its_side(pane: Pane) -> bool:
+    """A sprite its layout turns past 45 degrees, either way: its width lies along the screen's height."""
+    angle = 2 * math.pi * sprite_turn(pane) / ANGLE_UNITS
+    return abs(math.sin(angle)) > abs(math.cos(angle))
+
+
+def grown_size(pane: Pane, grow_x: float, grow_y: float) -> tuple[float, float]:
+    """The size of a sprite or text that grows `grow_x` times along the screen's width and `grow_y` along its height:
+    a sprite on its side takes each on its other side. One in between grows by its nearer axes."""
+    if pane.kind == PaneKind.SPRITE and on_its_side(pane):
+        grow_x, grow_y = grow_y, grow_x
+    return pane.size[0] * grow_x, pane.size[1] * grow_y
+
+
+def root_boxes(root: Pane, screen: str, position, drawn: Callable[[Pane], tuple], every: bool = False
+               ) -> list[tuple[Pane, Box]]:
+    """(pane, uncut box in `screen`'s pixels) of what one root group shows at `position` where the code writes some of
+    its panes as it draws: `drawn(pane)` gives each null's and sprite's (position, size, scale) (aspect.py). The panes
+    are `file_boxes`'; `every`: also the hidden and the clear ones (a window or a fade the game shows later). A turned
+    sprite's box is the one it is drawn in, which `file_boxes` does not say: the anchors' table (hud/anchors.py)
+    decides its sides by those."""
+    out: list[tuple[Pane, Box]] = []
+
+    def walk(pane: Pane, frame: Frame) -> None:
+        for child in pane.children:
+            if child.kind == PaneKind.BOUNDARY or (child.visible is False and not every):
+                continue
+            if child.kind == PaneKind.NULL:
+                place, _size, scale = drawn(child)
+                walk(child, frame.child(place, scale))
+                continue
+            if child.kind not in (PaneKind.SPRITE, PaneKind.TEXT) or (
+                    not every and all(c[3] == 0 for c in child.colors)):
+                continue
+            if child.kind == PaneKind.SPRITE:
+                place, size, scale = drawn(child)
+                box = bounds(quad(screen, frame, place, size, scale, sprite_turn(child), child.origin))
+            else:
+                box = bounds(quad(screen, frame, child.position, child.size, (1.0, 1.0), 0.0, child.text_origin))
+            if box[0] != box[2] and box[1] != box[3]:
+                out.append((child, box))
+
+    walk(root, Frame().child(position))
     return out
 
 

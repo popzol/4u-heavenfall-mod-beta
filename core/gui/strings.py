@@ -186,6 +186,9 @@ EXTRACT_ERRORS = {
     "no_executable": T("este archivo no tiene ejecutable (ExeFS)", "this file has no executable (ExeFS)"),
     "no_romfs": T("este archivo no tiene RomFS", "this file has no RomFS"),
     "invalid_romfs": T("RomFS no válido (sin cabecera IVFC)", "invalid RomFS (no IVFC header)"),
+    "damaged_romfs": T("el archivo está dañado (no se puede leer su lista de archivos); vuelve a copiar o a volcar el "
+                       "juego",
+                       "the file is damaged (its list of files cannot be read); copy or dump the game again"),
 }
 # Why a game file was refused for the game it was picked for (install/build.py GAME_PROBLEMS, by the same keys: the
 # English texts are the same, a test checks it). The install page translates them inside the problems it lists.
@@ -227,6 +230,21 @@ INSTALL_ERRORS = [
      T("ruta no válida en el registro de la instalación: {rel}", "bad path in the marker: {rel}")),
     (r"(?P<rel>.+) leads outside (?P<folder>.+)",
      T("{rel} sale de {folder}", "{rel} leads outside {folder}")),
+    # The player's songs (install/songs.py, music/custom/library.py)
+    (r"the files of these songs are gone: (?P<titles>.+)",
+     T("faltan los archivos de estas canciones: {titles}", "the files of these songs are gone: {titles}")),
+    (r"(?P<folder>.+) holds other songs in the places of yours: (?P<names>.+)",
+     T("ahí hay otras canciones en los sitios de las tuyas ({names}). No se ha borrado ninguna; si no las quieres, "
+       "borra la carpeta {folder}",
+       "there are other songs there in the places of yours ({names}). None was deleted; if you do not want them, "
+       "delete the folder {folder}")),
+    (r"(?P<folder>.+) holds songs without a list that names them",
+     T("ahí hay canciones sin una lista (songs.bin) que diga cuáles son. No se ha borrado ninguna; si no las quieres, "
+       "borra la carpeta {folder}",
+       "there are songs there without a list (songs.bin) that says which they are. None was deleted; if you do not "
+       "want them, delete the folder {folder}")),
+    (r"(?P<file>.+library\.json) cannot be read: (?P<detail>.+)",
+     T("no se puede leer la lista de canciones {file} ({detail})", "{file} cannot be read: {detail}")),
     (r"this update moves your hunters into the own save first: close (?P<emulators>.+) and install again",
      T("esta actualización pasa antes tus cazadores a la partida propia: cierra {emulators} y vuelve a instalar",
        "this update moves your hunters into the own save first: close {emulators} and install again")),
@@ -372,7 +390,7 @@ HUNTER_KEPT = T("La ranura {slot} se ha quedado como estaba en la partida de {ga
 
 # The install after Remove Heavenfall for now (gui/qt/jobs.py put_back_kept; core/save/kept.py)
 KEPT_BACK = T("Los datos de {name} que se guardaron al quitarlo (equipo superpuesto comprado, materiales nuevos, "
-              "ajustes, gramola) están otra vez junto a tu partida: el juego los junta al cargar a tu cazador.",
+              "ajustes, caja de música) están otra vez junto a tu partida: el juego los junta al cargar a tu cazador.",
               "{name}'s data kept when you removed it (Layered Gear bought, new materials, settings, the Jukebox) is "
               "beside your save again: the game joins it when it loads your hunter.")
 KEPT_RUNNING = T("Los datos de {name} que se guardaron al quitarlo no se han puesto porque {emulators} está abierto: "
@@ -391,6 +409,22 @@ PROBLEM_WORDS = {
     "the file was not found": T("no se encontró el archivo", "the file was not found"),
     "(title ": T("(título ", "(title "),     # after the refusal of a game the mod does not know
 }
+
+
+# Why the player's songs were not copied into an install that went well otherwise (install/songs.py export_songs)
+SONGS_NOT_COPIED = T("Tus canciones no se han podido copiar: {reason}", "Your songs could not be copied: {reason}")
+
+
+def songs_notice(reason: str | None) -> tuple:
+    """The notice of an install whose songs were not copied, in the page's language; none without a reason."""
+    if not reason:
+        return ()
+    return (lambda language: SONGS_NOT_COPIED.format(language, reason=describe_problem(reason, language)),)
+
+
+def said(notices, language: str) -> list[str]:
+    """An install's notices (a str, or a text of the language) as lines."""
+    return [notice(language) if callable(notice) else notice for notice in notices]
 
 
 def describe_problem(problem: str, language: str) -> str:

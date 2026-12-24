@@ -75,7 +75,8 @@ ID_TABLES = (
     IdTable("hunt_class", 0xE07120, 1, (0x6B464C,), "a class byte (17, 18, 20, 33, 36, 40): FUN_006b4110"),
     IdTable("quest_rewards", 0xE07708, 10, (0x6A2818, 0x6A28D4), "five u16 per monster: 0x6A2808"),
     IdTable("target_kind", 0xE0FE8C, 1, (0xC56F30,),
-            "a flag byte the target camera reads; FUN_00c564ec copies it to the stack twice and reads the table "
+            "the size of a set trap's effect on the monster it holds: 0 small and low, 1 large and high (B750); "
+            "FUN_00c564ec, the trap's update, copies it to the stack twice and reads the table "
             "instead (TABLE_INDEXES)"),
     IdTable("part_records", 0xF384D0, 4, (0x68F05C,), "an offset per monster (-1: none): FUN_0068effc"),
     IdTable("quest_monster", 0xFBF5C8, 30,
@@ -134,7 +135,7 @@ MOV_R0_SP = 0xE1A0000D                                  # mov r0, sp, the memcpy
 MOV_IMM_MASK, MOV_IMM = 0x0FFF0FFF, 0x03A0007C   # mov rX, #0x7C
 # Where a stack copy of an id table is indexed, the copy's base `add r1, sp, #0xC` becomes `ldr r1, [pc, #x]`, the
 # literal the copy was made from (the table's address, which extend_tables points at the copy in the extension):
-# every id reads the extended table, whatever the copy's size. FUN_00c564ec (the target camera) copies target_kind,
+# every id reads the extended table, whatever the copy's size. FUN_00c564ec (a set trap's update) copies target_kind,
 # 0x7C bytes to sp+0xC, at 0xC56CD0 and at 0xC56DAC, and reads `ldrb r0, [r1, r0]` with r0 the monster's id;
 # indexing the copy, a new id read stack bytes past it. Address of the `add` -> address of the literal.
 TABLE_INDEXES = {
@@ -217,7 +218,19 @@ ALIAS_SITES = {
     0x392BA0: "FUN_00392508: the monster's events (78: case 0x1C)",
     0x943998: "FUN_009431f4: command condition 0x65 (78 only)",
     0x68B39C: "FUN_0068b394: the giant monsters (24, 46, 77-79, 83, 89, 110, 111, 117)",
+    # A host's class function a port's vtable takes (VtableRoles.host), not an engine function: the Hermitaur class's
+    # leave decision (slot 66) answers 0 at once for any id but 107 / 108; the id is in r2, read two instructions before
+    # (the map read between)
+    0x90459C: "FUN_00904578: the Hermitaur class's leave decision (slot 66), Daimyo and Plum only (107, 108)",
+    # The quest camera's turn to a monster after a ride or a monster's event camera: the species listed (13, 14, 16, 23,
+    # 47) make it wait 60 frames and follow their point until 20. In OWN_SITES: a host says nothing of it
+    0xBFFE10: "FUN_00bffdac: the camera's late turn to a monster (13, 14, 16, 23, 47)",
 }
+# The ALIAS_SITES where a new id never stands for its host: only for the id its own spec gives there
+# (PortedMonster.site_aliases), the source game's rule for his species.
+LATE_CAMERA_TURN = 0xBFFE10
+LATE_CAMERA_SPECIES = 16                                # one of the species listed there
+OWN_SITES = frozenset({LATE_CAMERA_TURN})
 # Sites where a new id aliased to one of the ids given skips the comparison: it runs the instructions given, then
 # goes to the address (the other aliased ids compare as the id they stand for).
 # The music (0x3090B4): the species whose theme starts with the fight (THEME_AT_FIGHT) go to 0x30915C, which plays

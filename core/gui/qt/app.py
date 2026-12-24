@@ -29,6 +29,7 @@ from core.gui.qt.translate import translator
 WINDOW_TITLE = T(edition().window_title, edition().window_title)
 PAGE_INSTALL = T("Instalar", "Install")
 PAGE_OPTIONS = T("Opciones", "Options")
+PAGE_SONGS = T("Mis canciones", "My songs")
 PAGE_RANDOMIZER = T("Randomizer", "Randomizer")
 PAGE_SAVES = T("Partidas", "Saves")
 PAGE_DEBUG = T("Debug", "Debug")      # the main edition's page of developer options (debug_page.py)
@@ -53,6 +54,7 @@ def system_language(locale: QLocale | None = None) -> str:
 ALL_PAGES = {
     "install": ("install_page", "InstallPage", PAGE_INSTALL),
     "options": ("options_page", "OptionsPage", PAGE_OPTIONS),
+    "songs": ("songs_page", "SongsPage", PAGE_SONGS),
     "randomizer": ("randomizer_page", "RandomizerPage", PAGE_RANDOMIZER),
     "saves": ("saves_page", "SavesPage", PAGE_SAVES),
     "debug": ("debug_page", "DebugPage", PAGE_DEBUG),

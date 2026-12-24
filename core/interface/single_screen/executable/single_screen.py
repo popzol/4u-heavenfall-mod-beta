@@ -13,7 +13,8 @@ screen loaded on the top screen, and their draw order there.
   called from the pad update every frame, moves its groups to the top screen while a yes / no prompt is open, and the
   description panel alone (`help_top`) to a free strip of the top screen while a touch menu is.
 * The Canteen's pay buttons (ui006) stand in a row on the top screen with the panel (a `help_top` place's `groups`), and
-  the pay choice's cursor takes the pad's left / right (block `single_screen_pay`).
+  the pay choice's cursor takes the pad's left / right (block `single_screen_pay`); so does a question of two buttons
+  while a place sets them in a row, the Wyceum's Confirm and Cancel (block `single_screen_answer`).
 * The new game's touch-panel layout choice (A / B) is skipped and B taken
   (interface/single_screen/executable/single_screen_layout.py).
 * The name keyboard: opens on the top screen, driven with the pad by a virtual finger
@@ -67,6 +68,7 @@ from core.interface.single_screen.executable import single_screen_others as othe
 from core.interface.single_screen.executable import single_screen_facilities as facilities
 from core.interface.single_screen.executable import single_screen_palico as palico
 from core.interface.single_screen.executable.single_screen_frames import patch_frames, patch_frames_late
+from core.interface.single_screen.layout.single_screen_frames import frame_settings
 from core.interface.single_screen.executable import single_screen_multiplayer as multiplayer
 from core.interface.single_screen.executable import single_screen_monnyan as monnyan
 from core.interface.single_screen.executable.single_screen_map_hint import patch_map_hint
@@ -83,6 +85,7 @@ from core.interface.single_screen.executable.single_screen_pools import gui_pool
 from core.interface.single_screen.executable import single_screen_view_mode as view_mode
 from core.interface.game_gui import engine as game_gui_engine
 from core.interface.game_gui.game_gui import patch_game_gui
+from core.interface.stage_lists import move_in_copies
 
 SETTINGS_FILE = CURATED_DIR / "single_screen.json"
 
@@ -117,6 +120,10 @@ QUIET_KINDS = 2                      # FUN_00298560's kinds: 0 the common files,
 # right as up and down (block single_screen_pay)
 PAY_PAD_HOOK = 0x9FCDBC              # bl FUN_005e70bc(cursor, count, pressed, 1, 2)
 PAY_PAD_CALLEE = 0x5E70BC
+# Every question of two buttons (FUN_00a66e60, all its callers): the call that gives it the pad takes left and right as
+# up and down while the buttons are in a row (block single_screen_answer)
+ANSWER_PAD_HOOK = 0xA66E80           # bl FUN_009e00ac(scene, &answer, pad, 1, 2, sound)
+ANSWER_PAD_CALLEE = 0x9E00AC
 
 # the boot's choose-character scene: the hunter's and the Felyne's x, one float
 # literal each (single reader: a `vldr`); positive = screen right
@@ -458,13 +465,15 @@ def prompt_stay_mask(code: bytes, names) -> int:
 
 
 def patch_screens(code: bytes, layouts) -> bytes:
-    """`code` with each layout of `layouts` (names of SCREEN_PATCHES) loaded on the top screen."""
+    """`code` with each layout of `layouts` (names of SCREEN_PATCHES) loaded on the top screen, in the stage lists an
+    earlier patch copied too (interface/stage_lists.py)."""
     out = bytearray(code)
     for name in layouts:
         if name not in SCREEN_PATCHES:
             raise CodeSpaceError(f"no screen patch for layout {name!r}")
         for address, old, new in SCREEN_PATCHES[name]:
             versions.apply_edit(out, address, old, new, name)
+            move_in_copies(out, address, old, new)
     return bytes(out)
 
 
@@ -615,6 +624,26 @@ def patch_pay_pad(code: bytes, layout: Layout | None = None) -> bytes:
     return bytes(out)
 
 
+def supports_answer_pad(code: bytes) -> bool:
+    """True if the call that gives a question of two buttons the pad is the game's own (the canonical executable,
+    unpatched)."""
+    return code[ANSWER_PAD_HOOK - BASE_ADDRESS:ANSWER_PAD_HOOK - BASE_ADDRESS + 4] == branch_word(
+        ANSWER_PAD_HOOK, ANSWER_PAD_CALLEE, link=True)
+
+
+def patch_answer_pad(code: bytes, layout: Layout | None = None) -> bytes:
+    """`code` (extended) where a question whose two buttons stand in a row also moves between them with the pad's left
+    and right (block `single_screen_answer`): the call in FUN_00a66e60 goes through the block."""
+    layout = layout or load_layout()
+    if not supports_answer_pad(code):
+        raise CodeSpaceError(f"two-button question: the call at {ANSWER_PAD_HOOK:#x} is not the update's (another "
+                             "executable, or already patched)")
+    out = bytearray(code)
+    layout.place(out, "single_screen_answer")
+    layout.hook(out, ANSWER_PAD_HOOK, layout.symbol("single_screen_answer", "answer_pad"), calls=ANSWER_PAD_CALLEE)
+    return bytes(out)
+
+
 def supports_single_screen(code: bytes, version: str | None = None, original: bytes | None = None) -> bool:
     """True if every byte the mode changes is the game's own (the canonical executable, not yet patched). `version`
     and `original` (the player's version key and executable) let the screen bytes that a version keeps elsewhere in
@@ -631,6 +660,7 @@ def supports_single_screen(code: bytes, version: str | None = None, original: by
                 and creation.supports_creation_pad(code)
                 and supports_keyboard(code)
                 and supports_pay_pad(code)
+                and supports_answer_pad(code)
                 and world_map.supports_world_map(code)
                 and code[PRIORITY_HOOK - BASE_ADDRESS:PRIORITY_HOOK - BASE_ADDRESS + 4] == PRIORITY_ORIGINAL
                 and code[PAD_UPDATE_HOOK - BASE_ADDRESS:PAD_UPDATE_HOOK - BASE_ADDRESS + 4]
@@ -659,7 +689,7 @@ def farm_status_factor() -> float:
 
 
 def patch_single_screen(code: bytes, offsets: dict[int, int], layout: Layout | None = None,
-                        engine_table: bytes | None = None) -> bytes:
+                        engine_table: bytes | None = None, hud_size: str = "") -> bytes:
     """`code` (extended) in single-screen mode, with the curated settings: their `top_screen` layouts loaded on the
     top screen, the groups of `offsets` (name hash -> priority offset,
     interface/single_screen/layout/single_screen.priority_offsets of the placed layouts) drawn in front, ui006 on the
@@ -668,10 +698,11 @@ def patch_single_screen(code: bytes, offsets: dict[int, int], layout: Layout | N
     new game's touch-panel layout choice skipped (B: interface/single_screen/executable/single_screen_layout.py) and
     layout B in a quest whatever the save holds, the save untouched (interface/single_screen/executable/
     single_screen_panels.c), the
-    Canteen's pay choice moving with the
+    Canteen's pay choice and every question with its two buttons in a row moving with the
     pad's left / right, the name keyboard on the top screen with the pad's virtual finger, X for the world map and its
     "[X] Map" hint, the town minimap on the top screen with its button and hint, and the frames of the Palico menus
-    (interface/single_screen/executable/single_screen_frames.py), and the guild card hidden and shown with Y (its hint
+    (interface/single_screen/executable/single_screen_frames.py; `hud_size`: the installed HUD's, in percent, for the
+    frames that have one per size), and the guild card hidden and shown with Y (its hint
     included), and the GUI manager's null pool made larger for the panes the layouts add
     (interface/single_screen/executable/single_screen_pools.py). With `engine_table` (interface/game_gui/build.py: the
     arranged layouts), the game GUI engine places the arranged blocks
@@ -692,12 +723,12 @@ def patch_single_screen(code: bytes, offsets: dict[int, int], layout: Layout | N
     out = patch_farm_carts(out, farm_status_factor())
     # the Arena's select scene: ui497 is on the top screen in single-screen mode (the engine's block)
     out = arena_pad.patch_arena_pad(quests.patch_arena_choice(out), layout)
-    out = patch_pay_pad(out, layout)
+    out = patch_answer_pad(patch_pay_pad(out, layout), layout)
     out = patch_keyboard(out, layout=layout)
     out = world_map.patch_world_map(out, PAD_UPDATE_HOOK, layout)
     out = patch_map_hint(out, PAD_UPDATE_HOOK, layout)
     out = patch_minimap(out, PAD_UPDATE_HOOK, layout)
-    out = patch_frames(out, PAD_UPDATE_HOOK, layout)
+    out = patch_frames(out, PAD_UPDATE_HOOK, layout, frame_settings(hud_size=hud_size))
     out = patch_card_info(out, PAD_UPDATE_HOOK, layout)
     if engine_table is not None:
         out = patch_game_gui(out, engine_table, layout, PAD_UPDATE_HOOK)

@@ -347,13 +347,14 @@ class GenFelyneWeapon:
 
 def parse_felyne_armor(index: int, r: bytes, texts: Mapping[str, Sequence[str]],
                        head: tuple[GenMaterial, ...], body: tuple[GenMaterial, ...]) -> GenFelyneArmor:
-    """An `otArmorData` record (30 bytes): +6 model, +7 rarity - 1, +8 u32 price, +14 head defense, +16 head
-    resistances, +21 body defense, +23 body resistances; texts: 4 per piece (head name, body name, head description,
-    body one)."""
+    """An `otArmorData` record (30 bytes): +6 model, +7 rarity - 1, +8 u32 price, +14 u16 head defense, +16 head
+    resistances, +21 u16 body defense, +23 body resistances; texts: 4 per piece (head name, body name, head
+    description, body one). Both defenses are u16 (B540: read as a byte, 113 of XX's 527 records wrapped)."""
     return GenFelyneArmor(
         index, {lang: (texts[lang][4 * index], texts[lang][4 * index + 1]) for lang in texts},
         {lang: (texts[lang][4 * index + 2], texts[lang][4 * index + 3]) for lang in texts}, r[6], r[7] + 1,
-        struct.unpack_from("<I", r, 8)[0], r[14], r[21], dict(zip(RESISTANCES, struct.unpack_from("<5b", r, 16))),
+        struct.unpack_from("<I", r, 8)[0], struct.unpack_from("<H", r, 14)[0], struct.unpack_from("<H", r, 21)[0],
+        dict(zip(RESISTANCES, struct.unpack_from("<5b", r, 16))),
         dict(zip(RESISTANCES, struct.unpack_from("<5b", r, 23))), head, body)
 
 

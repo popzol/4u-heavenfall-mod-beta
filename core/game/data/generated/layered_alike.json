@@ -216,6 +216,10 @@
    "male": {"kept": "22-22", "models": {"arms": 0.0, "body": 0.0, "head": 0.0, "legs": 0.0, "waist": 0.0}, "textures": {"arms": 0.216, "body": 0.115, "head": 1.413, "legs": 0.23, "waist": 0.574}},
    "female": {"kept": "22-22", "models": {"arms": 0.0, "body": 0.0, "head": 0.0, "legs": 0.0, "waist": 0.0}, "textures": {"arms": 0.216, "body": 0.115, "head": 1.505, "legs": 0.23, "waist": 0.574}}
   },
+  "gen-123.123-119.119-81.81-62.62-81.81": {
+   "male": {"kept": "125-125", "models": {"arms": 0.0, "body": 0.0, "head": 3.282, "legs": 0.0, "waist": 0.0}, "textures": {"arms": 0.0, "body": 0.0, "head": 0.0, "legs": 0.0, "waist": 0.0}},
+   "female": {"kept": "125-125", "models": {"arms": 0.0, "body": 0.0, "head": 0.0, "legs": 0.0, "waist": 0.0}, "textures": {"arms": 0.0, "body": 0.0, "head": 0.0, "legs": 0.0, "waist": 0.0}}
+  },
   "gen-120.120-120.120-120.120-120.120-80.80": {
    "male": {"kept": "120-120", "models": {"arms": 0.0, "body": 0.0, "head": 0.0, "legs": 0.0, "waist": 0.0}, "textures": {"arms": 0.0, "body": 0.0, "head": 0.0, "legs": 0.0, "waist": 0.0}},
    "female": {"kept": "120-120", "models": {"arms": 0.0, "body": 0.0, "head": 0.0, "legs": 0.0, "waist": 0.0}, "textures": {"arms": 0.0, "body": 0.0, "head": 0.0, "legs": 0.0, "waist": 0.0}}
@@ -235,6 +239,14 @@
   "gen-204.204-586.586-204.204-204.204-204.204": {
    "male": {"kept": "204-204", "models": {"arms": 0.0, "body": 0.0, "head": 0.0, "legs": 0.0, "waist": 0.0}, "textures": {"arms": 0.0, "body": 0.0, "head": 0.0, "legs": 0.0, "waist": 0.0}},
    "female": {"kept": "204-204", "models": {"arms": 0.0, "body": 0.0, "head": 0.0, "legs": 0.0, "waist": 0.0}, "textures": {"arms": 0.0, "body": 0.0, "head": 0.0, "legs": 0.0, "waist": 0.0}}
+  },
+  "gen-689.689-274.274-567.567-274.274-274.274": {
+   "male": {"kept": "274-274", "models": {"arms": 0.0, "body": 0.0, "head": 0.0, "legs": 0.0, "waist": 0.0}, "textures": {"arms": 0.0, "body": 0.0, "head": 0.0, "legs": 0.0, "waist": 0.0}},
+   "female": {"kept": "274-274", "models": {"arms": 0.0, "body": 0.0, "head": 0.0, "legs": 0.0, "waist": 0.0}, "textures": {"arms": 0.0, "body": 0.0, "head": 0.0, "legs": 0.0, "waist": 0.0}}
+  },
+  "gen-694.694-641.641-275.275-249.249-275.275": {
+   "male": {"kept": "275-275", "models": {"arms": 0.0, "body": 0.0, "head": 0.0, "legs": 0.0, "waist": 0.0}, "textures": {"arms": 0.0, "body": 0.0, "head": 0.0, "legs": 0.0, "waist": 0.0}},
+   "female": {"kept": "275-275", "models": {"arms": 0.0, "body": 0.0, "head": 0.0, "legs": 0.0, "waist": 0.0}, "textures": {"arms": 0.0, "body": 0.0, "head": 0.0, "legs": 0.0, "waist": 0.0}}
   },
   "gen-704.704-456.456-456.456-456.456-456.456": {
    "male": {"kept": "456-456", "models": {"arms": 0.0, "body": 0.0, "head": 0.0, "legs": 0.0, "waist": 0.0}, "textures": {"arms": 0.0, "body": 0.0, "head": 0.0, "legs": 0.0, "waist": 0.0}},
@@ -422,6 +434,7 @@
     "sword_and_shield-gen219": {"kept": "sword_and_shield-96", "models": {"weapon": 2.227}, "textures": {"weapon": 0.358}},
     "sword_and_shield-gen186": {"kept": "sword_and_shield-16", "models": {"weapon": 2.418}, "textures": {"weapon": 2.157}},
     "sword_and_shield-gen197": {"kept": "sword_and_shield-27", "models": {"weapon": 11.68}, "textures": {"weapon": 1.363}},
+    "sword_and_shield-gen184": {"kept": "sword_and_shield-12", "models": {"weapon": 0.07}, "textures": {"weapon": 0.0}},
     "sword_and_shield-gen211": {"kept": "sword_and_shield-46", "models": {"weapon": 0.0}, "textures": {"weapon": 0.0}},
     "sword_and_shield-gen213": {"kept": "sword_and_shield-54", "models": {"weapon": 0.309}, "textures": {"weapon": 0.0}},
     "sword_and_shield-gen193": {"kept": "sword_and_shield-23", "models": {"weapon": 0.0}, "textures": {"weapon": 1.594}},
@@ -439,6 +452,7 @@
     "sword_and_shield-gen210": {"kept": "sword_and_shield-34", "models": {"weapon": 17.372}, "textures": {"weapon": 4.488}},
     "sword_and_shield-gen220": {"kept": "sword_and_shield-98", "models": {"weapon": 1.787}, "textures": {"weapon": 0.356}},
     "sword_and_shield-gen223": {"kept": "sword_and_shield-117", "models": {"weapon": 0.0}, "textures": {"weapon": 1.682}},
+    "sword_and_shield-gen190": {"kept": "sword_and_shield-20", "models": {"weapon": 2.337}, "textures": {"weapon": 0.0}},
     "sword_and_shield-gen208": {"kept": "sword_and_shield-43", "models": {"weapon": 0.0}, "textures": {"weapon": 0.0}},
     "sword_and_shield-gen217": {"kept": "sword_and_shield-93", "models": {"weapon": 0.0}, "textures": {"weapon": 0.0}},
     "sword_and_shield-gen236": {"kept": "sword_and_shield-116", "models": {"weapon": 0.0}, "textures": {"weapon": 3.824}},

@@ -312,10 +312,11 @@ def _etc_array(raw, width: int, height: int, with_alpha: bool):
 
 def new_tex(width: int, height: int, fmt: int = RGBA4444) -> Tex:
     """A blank (fully transparent) texture of `width` x `height` pixels, one mip, in a format `set_region` can write
-    (RGBA4444, RGBA5551 or LA4): the header the game's own "NOMIP" textures have (lby_deco_BM_MQ_NOMIP, RGBA4444).
+    (RGBA4444, RGBA5551 or LA4) or ETC1A4 (written by whole blocks): the header the game's own "NOMIP" textures have
+    (lby_deco_BM_MQ_NOMIP, RGBA4444).
     The sides are whole 8 x 8 tiles."""
-    if fmt not in (RGBA4444, RGBA5551, LA4):
-        raise TexFormatError(f"a new texture can be RGBA4444, RGBA5551 or LA4, not format {fmt}")
+    if fmt not in (RGBA4444, RGBA5551, LA4, ETC1A4):
+        raise TexFormatError(f"a new texture can be RGBA4444, RGBA5551, LA4 or ETC1A4, not format {fmt}")
     if not (0 < width <= 0x1FFF and 0 < height <= 0x1FFF) or width % TILE or height % TILE:
         raise TexFormatError(f"size {width}x{height} is not made of 8x8 tiles")
     header = MAGIC + struct.pack("<4I", 0x200000A5, 1 | width << 6 | height << 19, 1 | fmt << 8 | 1 << 16, 0)

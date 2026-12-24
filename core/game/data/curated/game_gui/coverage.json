@@ -1,5 +1,5 @@
 {
-  "description": "The screens still to record, as the recorder's window lists them. Numbers by theme: 01-09 title and creation, 10-19 town and map, 20-49 facilities, 50-59 Palico, 60-69 quests and Arena, 70-74 help, 75-89 multiplayer, 90-99 Meownster Hunters. Each entry's groups were seen shown in kept save states or belong to a layout whose screen is settled; facilities not named yet (Forja, Armeria, shops...) get their entries from the first recordings.",
+  "description": "The screens still to record, as the recorder's window lists them. Numbers by theme: 01-09 title and creation, 10-19 town and map, 20-49 facilities, 50-59 Palico, 60-69 quests and Arena, 70-74 help, 75-90 multiplayer, 91-99 Meownster Hunters; a number the arrangement uses too is the same screen. Each entry's groups were seen shown in kept save states or belong to a layout whose screen is settled; facilities not named yet (Forja, Armeria, shops...) get their entries from the first recordings.",
   "screens": [
     {"id": "01", "name": "Pulsa A (pantalla de título)", "groups": ["ui805_u_title"]},
     {"id": "02", "name": "Menú principal", "groups": ["ui803_top_menu"]},
@@ -49,6 +49,6 @@
     {"id": "80", "name": "Lista de tarjetas", "groups": ["ui504_BG"]},
     {"id": "81", "name": "Búsqueda de cazador (misión en línea)", "groups": ["ui060_bg"]},
 
-    {"id": "90", "name": "Cazamiaunstruos: expedición", "any": ["ui700_gage", "ui705_nunoback", "ui710_maku", "ui711_maku", "ui712_maku", "ui713_maku"]}
+    {"id": "91", "name": "Cazamiaunstruos: expedición", "any": ["ui700_gage", "ui705_nunoback", "ui710_maku", "ui711_maku", "ui712_maku", "ui713_maku"]}
   ]
 }

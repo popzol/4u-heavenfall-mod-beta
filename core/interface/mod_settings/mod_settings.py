@@ -218,8 +218,10 @@ def load_settings(path: Path = SETTINGS_FILE, available: Collection[str] | None 
                     raise ModSettingsError(f"mod_settings.json: {entry['name']} has no room for the Credits' row")
             if not inner:
                 return None
-            if all(made.get("launcher") for made in inner):
-                return {**texts, "entries": inner, "launcher": reduce(or_, (made["launcher"] for made in inner))}
+            # A sibling can hide an individual row, never its parent list.
+            switches = [made.get("launcher", 0) & ~ENTRY_HIDDEN for made in inner]
+            if all(switches):
+                return {**texts, "entries": inner, "launcher": reduce(or_, switches)}
             return {**texts, "entries": inner}
         if opens.get("screen") not in SCREENS:
             raise ModSettingsError(f"mod_settings.json: {entry['name']} opens the screen {opens.get('screen')!r}, "

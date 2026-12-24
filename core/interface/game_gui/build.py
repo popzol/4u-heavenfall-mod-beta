@@ -39,6 +39,8 @@ LAYOUT_SCREENS = {
     "ui511": "bottom",      # Mensajero: the StreetPass menus: index 39, no table
     "ui510": "top",         # its information panels: top by byte and binder
     "ui530": "bottom",      # Multijugador en línea: index 33, table 0xE02FD0
+    "ui531": "bottom",      # the START menu's Ignore List: index 34, table 0xE03148 (kind 0, but its opener forces it
+                            # down: FUN_00617bdc at 0x617C88)
     # the Guild Quests page of the START menu (Registered Quests / Quest Pool): the lobby list's index 31 (0xEFE01F),
     # no binder table; FUN_00600ae8 (0x600B20) binds its groups to the touch screen
     "ui532": "bottom",

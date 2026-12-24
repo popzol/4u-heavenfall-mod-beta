@@ -2,6 +2,66 @@
 
 What Heavenfall Beta gives you. The program's own changes are under "The program".
 
+## 0.5.0
+
+### Interface
+- The button pictures can be an Xbox, PlayStation, Steam Deck or Switch controller's, in colour or white.
+- In single-screen chat, press Right from the second column to reach the commands (emulator only).
+- Each hunter can turn the quest stars on or off.
+- Holding L in Change Appearance hides the menus only in single-screen mode now (emulator only).
+
+### Cheats
+- Jamo's Anti Flinch can prevent flinching during specific attacks with six weapons, without adding an icon.
+
+### Music
+- The Jukebox can choose the music of fights: for every fight, for a map or for one monster.
+- A fight's playlist can go on from quest to quest, or start over in each one.
+- You can add up to 128 songs of your own to the Jukebox, from any audio or video file (not on a 3DS).
+- Your own songs are added in the Windows program, on the web installer or in the Android app.
+- The Jukebox opens from the START menu in any town or hall.
+- Maps that had no battle music play one for monsters without a theme of their own.
+- Battle music can be left out among the installer's music options.
+
+### Fixes
+- The Jukebox's song keeps playing when you move between places that play it.
+- In posted expeditions online, every hunter sees the same later and small monsters, and Shoutouts work.
+- In posted expeditions online, a teammate's cart no longer counts as your own.
+- In posted expeditions online, a hunter who ends or completes it leaves alone; the others play on with new monsters.
+- Completing another hunter's posted expedition raises your own expedition's level and never resets or replaces it.
+- Any hunter with the rank open can join a posted expedition, also from the Gathering Hall.
+- With Seamless Co-op, an expedition can be posted from anywhere, also from the Gathering Hall.
+- Two posted expeditions of the same rank no longer mix up their monsters and areas.
+- Posted expeditions connect only hunters on this version or newer.
+- Felynes show basic gear when your game lacks their Monster Hunter 4G equipment.
+- Map markers follow the resized map and retain their original scale on the touch screen (emulator only).
+- Health and stamina bars keep their frames aligned at 150 points (emulator only).
+- Changing aspect ratio keeps the gauges and item selector in their corners, including in MH4G (emulator only).
+- Japanese World Map and ingredient hints leave room for the last character (emulator only).
+- Widescreen title backgrounds reach both edges (emulator only).
+- Hunter names and dialogue icons follow the camera in widescreen (emulator only).
+- At every screen shape, menus and the quest rewards keep their panels, buttons, sub-lists and page numbers together (emulator only).
+- The bowgun scope keeps Reload and your bullets under the crosshair at every HUD size and screen shape (emulator only).
+- Change Appearance works at the item boxes of every village and hall, not only in your house.
+- In single-screen mode, left and right move between the Wyceum's Confirm and Cancel (emulator only).
+- In single-screen mode, START's Ignore List and the full pouch's swap question are on the top screen (emulator only).
+- With a large HUD in single-screen mode, a quest's chat panel no longer covers the party list or ammunition (emulator only).
+- In single-screen mode, the talisman choice of Cathar's melding pot is on the top screen (emulator only).
+- Backgrounds fill the whole picture at every screen shape, the name keyboard's included (emulator only).
+- Changing the screen shape during play keeps the Caravan's panel, HUD Layout and the Radial Menu at their edges (emulator only).
+- Aiming reticles, villagers' talk bubbles and quest tickets stay on their targets at every screen shape (emulator only).
+- At 4:3 and 16:10 the Arena's time and loading characters reach the edges, and new hunters stay in view (emulator only).
+- On a wide picture, the hunter in the Arena's team choice stays in front of the curtain (emulator only).
+- On very wide pictures in single-screen mode, the Arena's menu and the quest counter show no stray empty list (emulator only).
+- On very wide pictures, the Arena's leaderboards keep their information on the parchment (emulator only).
+- In single-screen mode, the Melding Pot shows your three chosen talismans when it asks you to confirm (emulator only).
+- Turning off Other / QoL restores the original honing glow and removes the module's gameplay changes.
+- On PC and Android, Seamless Co-op keeps its own switch visible and Scene Skip follows the app's settings.
+- Layered Gear looks no longer ask for unobtainable Monster Hunter XX materials or retired items.
+- Grimclaw Tigrex's armor and weapon looks open with their rank, no longer waiting for Tigrex's materials.
+- With Monster Hunter XX's game, making the mod no longer takes for ever in the web installer or the program.
+- The web installer says so when making the mod stops, and never cuts short a slow device.
+- A damaged game file is refused when you choose it.
+
 ## 0.4.0
 
 ### Hunting

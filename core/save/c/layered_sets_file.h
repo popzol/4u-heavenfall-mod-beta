@@ -4,12 +4,15 @@
  * launcher read the same format (core/save/layered_sets_file.py).
  *
  * Little endian, every field at a fixed place; a later build adds fields only in the spare room and keeps the version.
+ * The spare room's first field is the battle music's block (battle_block.h), at HFLS_SPARE_AT: zeros in older files.
  * Freestanding: types and constants only. */
 
 #ifndef HEAVENFALL_LAYERED_SETS_FILE_H
 #define HEAVENFALL_LAYERED_SETS_FILE_H
 
 #include <stdint.h>
+
+#include "battle_block.h"
 
 #define HFLS_MAGIC          0x534C4648u     /* "HFLS" */
 #define HFLS_VERSION        1
@@ -22,7 +25,8 @@
 #define HFLS_LAYERED_SIZE   0x40
 #define HFLS_COMBINED_AT    0xA40
 #define HFLS_COMBINED_SIZE  0x20
-#define HFLS_SPARE_AT       0xF40
+#define HFLS_SPARE_AT       0xF40           /* the first release's spare room: a released place, never moved */
+#define HFLS_BATTLE_AT      0xF40           /* the battle music's block, HFBM_SIZE bytes */
 #define HFLS_REGISTERED     1               /* flags bit 0 */
 #define HFLS_NO_SET         0xFF            /* a combined set's index of none */
 
@@ -70,7 +74,8 @@ struct hfls_image {
     struct hfls_header header;
     struct hfls_layered layered[HFLS_SETS];
     struct hfls_combined combined[HFLS_SETS];
-    uint8_t spare[HFLS_FILE_SIZE - HFLS_SPARE_AT];
+    struct hfbm_block battle;
+    uint8_t spare[HFLS_FILE_SIZE - HFLS_BATTLE_AT - HFBM_SIZE];     /* zero */
 };
 
 _Static_assert(sizeof(struct hfls_header) == HFLS_HEADER_SIZE, "hfls_header");
@@ -79,5 +84,8 @@ _Static_assert(sizeof(struct hfls_combined) == HFLS_COMBINED_SIZE, "hfls_combine
 _Static_assert(sizeof(struct hfls_image) == HFLS_FILE_SIZE, "hfls_image");
 _Static_assert(HFLS_LAYERED_AT + HFLS_SETS * HFLS_LAYERED_SIZE == HFLS_COMBINED_AT, "layered sets' end");
 _Static_assert(HFLS_COMBINED_AT + HFLS_SETS * HFLS_COMBINED_SIZE == HFLS_SPARE_AT, "combined sets' end");
+_Static_assert(HFLS_BATTLE_AT == HFLS_SPARE_AT, "the battle block starts the spare room");
+_Static_assert(__builtin_offsetof(struct hfls_image, battle) == HFLS_BATTLE_AT, "hfls_image.battle");
+_Static_assert(__builtin_offsetof(struct hfls_image, spare) == HFLS_BATTLE_AT + HFBM_SIZE, "hfls_image.spare");
 
 #endif

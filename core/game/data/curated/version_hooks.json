@@ -1,6 +1,9 @@
 {
   "_doc": "The hooks of a version whose function differs from the update's (core/game/executable/version_hooks.py). Each site gives the canonical address of the word a patcher hooks (the update's executable), what it is, and for each version that has the function elsewhere and changed (a hole of its map: the word there is the trap word) its own address and its original word there; the rebase checks that word and writes the branch to the version's own stub. \"names\" are the coverage names of the site's constants, \"variant\" in the version's map instead of \"hole\": the feature does not need the update's word there.",
   "sites": [
+    {"site": "0xB0E73C", "what": "FUN_00b0d784, extra condition 0x3D, stamina for Demon Dodge (MH4G's FUN_00ae9798 calls FUN_00afb520)",
+     "names": ["gameplay.ultimate.dual_blades.dual_blades.DODGE_STAMINA_SITE"],
+     "versions": {"jpn_base": ["0xAEA750", "0xEB004372"]}},
     {"site": "0x696368", "what": "FUN_00696120, a cat's weapon on its back: ldr r1, =positions once the record is picked (MH4G's FUN_00672b1c, the same code eight bytes shorter)",
      "names": ["equipment.mhgen.felyne_pack.HANG_SITE"],
      "versions": {"jpn_base": ["0x672D5C", "0xE59F1058"]}},
@@ -27,7 +30,16 @@
      "versions": {"jpn_base": ["0xAA9578", "0xEBFFAE1A"]}},
     {"site": "0x9E3124", "what": "FUN_009e2b20 case 10, the Wyporium trade list's rows: bl FUN_00a7cb7c, a grey row, r0 the lobby object, r1 the row (MH4G's FUN_009bf1f8, the same instructions at +0x604, its call to MH4G's FUN_00a58ee0)",
      "names": ["gameplay.wyporium.trade_icons.SITE"],
-     "versions": {"jpn_base": ["0x9BF7FC", "0xEB0265B7"]}}
+     "versions": {"jpn_base": ["0x9BF7FC", "0xEB0265B7"]}},
+    {"site": "0x2FAB8C", "what": "FUN_002fa778, the music's quest state: bl FUN_0030982c, its first step (MH4G's frame is the same there, compiled with other registers)",
+     "names": ["gameplay.feigned_death.feigned_death.MUSIC_FRAME_CALL"],
+     "versions": {"jpn_base": ["0x2ED984", "0xEB00301E"]}},
+    {"site": "0x2FAB5C", "what": "FUN_002fa778: bl FUN_003069e8, the stop of each player as the quest state ends",
+     "names": ["gameplay.feigned_death.feigned_death.MUSIC_LEAVE_CALL"],
+     "versions": {"jpn_base": ["0x2ED954", "0xEB002499"]}},
+    {"site": "0xC04420", "what": "FUN_00c04398, the death camera's start: bl FUN_0094a2e0, the monster in r0 (MH4G's FUN_00bdd4cc, the same up to there)",
+     "names": ["gameplay.feigned_death.feigned_death.SEQUENCE_CALL"],
+     "versions": {"jpn_base": ["0xBDD554", "0xEBF525C5"]}}
   ],
   "symbols": {
     "_doc": "GAME_SYMBOLS only the update's variant of a feature names: the version's own blocks never do (coverage \"variant\").",

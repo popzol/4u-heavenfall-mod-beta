@@ -195,9 +195,9 @@ static int clamped(int value, float low, float high)
 
 /* The picture shown (`box`: left, top, right, bottom) in the element's own pixels, and where its installed top right
  * corner is drawn in them. In an Android build the app says what it shows (the minimap's rectangle: the app moves and
- * sizes the minimap); else the ratio in use (Azahar) moves the picture's sides and the element's corner with them, by
- * aspect_way and aspect_rise (aspect_ratio.c: the minimap's place, the HUD's anchor the songs keep to): 0 without the
- * aspect ratio, so the installed ratio's pixels */
+ * sizes the minimap); else the ratio in use (Azahar) moves the picture's sides, and the element with the ones it keeps
+ * to (side_x, side_y), by aspect_way and aspect_rise (aspect_ratio.c: the minimap's place, the HUD's anchors): 0
+ * without the aspect ratio, so the installed ratio's pixels */
 static void picture(int element, float *box, float *corner_x, float *corner_y)
 {
     const struct hud_element_data *e = &D->element[element];
@@ -208,8 +208,8 @@ static void picture(int element, float *box, float *corner_x, float *corner_y)
     box[1] = view ? (float)view[1] : D->top - rise;
     box[2] = view ? (float)view[2] : D->right + way;
     box[3] = view ? (float)view[3] : D->bottom + rise;
-    *corner_x = e->right + way;
-    *corner_y = e->top - rise;
+    *corner_x = e->right + (float)e->side_x * way;
+    *corner_y = e->top + (float)e->side_y * rise;
 }
 
 void hud_keep_inside(int element, float scale, short *dx, short *dy)
@@ -431,6 +431,9 @@ void hud_minimap_frame(void)
     const struct hud_element_data *e = &D->element[HUD_MINIMAP];
     float scale = 1.0f, dx = 0.0f, dy = 0.0f;
     hud_element_place(HUD_MINIMAP, &scale, &dx, &dy);
+    /* The files and projections stay at game size on both screens. Apply the installed size and the
+       editor's relative change together here, after the game has placed every hunter, sign and mask. */
+    scale *= e->scale;
     u32 slots = W(manager, GROUPS), count = W(manager, GROUP_COUNT);
     if (!slots)
         return;
@@ -456,13 +459,13 @@ void hud_minimap_frame(void)
             continue;
         u32 pane = W(group, GROUP_FIRST);
         if (!on_top(group)) {
-            place(group, pane, 0.0f, 0.0f, 1.0f);       /* the touch screen's map keeps the installed one */
+            place(group, pane, 0.0f, 0.0f, 1.0f);       /* restore native size when the panel moves below */
             continue;
         }
         /* about the corner; a layout's x grows to the left and its y upwards */
         float corner_x = e->anchor_x + (mapped ? map_x - group_x(group) : 0.0f);
         float corner_y = e->anchor_y + (mapped ? map_y - group_y(group) : 0.0f);
-        if (scale == 1.0f)                              /* the installed size: +0, never -0, when not moved */
+        if (scale == 1.0f)                              /* native size: +0, never -0, when not moved */
             place(group, pane, 0.0f - dx, 0.0f - dy, 1.0f);
         else
             place(group, pane, corner_x * (1.0f - scale) - dx, corner_y * (1.0f - scale) - dy, scale);

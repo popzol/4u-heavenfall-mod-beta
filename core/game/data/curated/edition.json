@@ -6,7 +6,7 @@
   "cli_name": "heavenfall-beta-cli",
   "zip_name": "HeavenfallBeta-Installer-windows.zip",
   "app_user_model_id": "HeavenfallBeta.MH4U.GUI",
-  "pages": ["install", "options"],
+  "pages": ["install", "options", "songs"],
   "platforms": ["emulator", "pc_port"],
   "tools_language": "en",
   "user_folder": ".heavenfall_beta",

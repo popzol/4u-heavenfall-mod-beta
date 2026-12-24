@@ -4,8 +4,8 @@ functions from the game's menu code.
  * The third page: mod_menu_page fills the page's record each frame, as FUN_005e8050 does for its own pages. Its first row
  * has our action (mod_line_action) and description (mod_menu_description); the rest of the rows stay grey.
  *
- * Under it, the touch screen's buttons the page has a row for (touch_rows.c): only the ones usable now, packed, so its
- * rows 1 on, their actions and descriptions, are touch_rows.c's; a pick that closes the menu is a sub-screen of one
+ * Under it, the Jukebox (touch_rows.c), grey where its screens cannot open, and the touch screen's buttons the page has
+ * a row for, only the ones usable now, packed, so its rows 1 on, their actions and descriptions, are touch_rows.c's; a pick that closes the menu is a sub-screen of one
  * frame (LEVEL_CLOSE) whose return value closes it as the game's sub-screens do, and one that opens a panel's list is
  * the small list of LEVEL_TOUCH, beside its row.
  *
@@ -441,8 +441,8 @@ static void close_small(void)
     start_sublist_close();
 }
 
-/* FUN_005e8050 on the third page, each frame: the rows, the line table (Mod Settings' line and the touch rows usable
- * now: touch_rows.c), and what can take A (FUN_005e8050 cleared every row's record before) */
+/* FUN_005e8050 on the third page, each frame: the rows, the line table (Mod Settings' line, the Jukebox's and the touch
+ * rows usable now: touch_rows.c), and what can take A (FUN_005e8050 cleared every row's record before) */
 void mod_menu_page(char *menu)
 {
     const struct mod_settings_data *data = &mod_settings_data;
@@ -453,7 +453,8 @@ void mod_menu_page(char *menu)
     *(u32 *)(menu + M_LINE_MARKS) = 0;
     menu[M_PAGE_ENABLED] = 1;
     for (row = 0; row <= rows; row++)
-        menu[M_ROW_ENABLED + M_ROW_SIZE * row] = 1;
+        if (row == 0 || touch_row_enabled(row))
+            menu[M_ROW_ENABLED + M_ROW_SIZE * row] = 1;
 }
 
 /* FUN_00600658, a line its tables do not hold */

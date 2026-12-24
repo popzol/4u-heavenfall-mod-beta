@@ -1,6 +1,6 @@
 /* The START menu's rows for the touch screen's buttons (interface/mod_settings/touch_rows.py): Hunters for Hire,
 Players and Hunter Search, under Mod Settings on the third page,
- * in every mode of the screens.
+ * in every mode of the screens; and, above them, the Jukebox's row.
  *
  * The town's hub around the menu (B198): for as long as the START menu is open or closing the game keeps
  * the hub machine torn down (FUN_009c79d8 calls FUN_009bb54c each frame FUN_005e7108 is not 0: + 0x172D4 and + 0x172D5
@@ -42,6 +42,12 @@ Players and Hunter Search, under Mod Settings on the third page,
  * does on the open panel (FUN_009f5388). In Hunter Search the bar's switch (kind 10, FUN_0028f99c) also takes a press of
  * the curated button (X).
  *
+ * The Jukebox's row is there in every scene of a mod with the Jukebox (touch_rows_data.jukebox, music/jukebox/start_row.py;
+ * not while an Android build's launcher has it off). It takes A in the town scene, while nothing of the lobby runs
+ * (jukebox_may_open); anywhere else, as in a quest, it is grey. A on it closes the menu; once it is gone the same tests
+ * are asked again and the Jukebox's screens open (jukebox_menu.c jukebox_open). The hub need not be back: a facility
+ * tears it down again.
+ *
  * A pick waits at most the curated frames for its screen; past them it plays the error sound and is dropped.
  *
  * Build: tools/build/build_code_space.py (arm-none-eabi-gcc, ARM, a unit of the block mod_settings_code); the game's
@@ -52,6 +58,7 @@ typedef unsigned int u32;
 typedef unsigned short u16;
 typedef unsigned char u8;
 
+#include "launcher_options.h"
 #include "touch_rows.h"
 #include "../../game/executable/save_layout.h"     /* SAVE_OBJ */
 
@@ -62,7 +69,8 @@ typedef unsigned char u8;
 #define GAME_SCENE 0x2B
 
 enum { TOUCH_HIRE, TOUCH_PLAYERS, TOUCH_SEARCH };
-enum { PENDING_NONE, PENDING_OPEN, PENDING_CLOSE, PENDING_INFO, PENDING_SEARCH };
+enum { PENDING_NONE, PENDING_OPEN, PENDING_CLOSE, PENDING_INFO, PENDING_SEARCH, PENDING_JUKEBOX };
+enum { JUKEBOX_NONE, JUKEBOX_GREY, JUKEBOX_OPENS };     /* touch_rows_state.jukebox */
 enum { ROW_NAME, ROW_CLOSE };
 
 /* The lobby scene (*0xEDBE90) */
@@ -79,6 +87,7 @@ enum { ROW_NAME, ROW_CLOSE };
 #define LOBBY_MODE 0x9788       /* u8: the interaction mode, 0 none (the free walk: the only one the hub runs in) */
 #define SETUP_LOCK 0x97CC       /* u8: not 0 keeps the hub from being set up (FUN_009c79d8) */
 #define INPUT_LOCK 0x97D6       /* u16: 0, no input lock */
+#define AREA_ASKED 0x979E       /* u8: not 0, a move to another place was asked for (FUN_00b7f0e4 starts it) */
 #define MOVE_LOCK 0x97C6        /* u8: not 0 greys Move to Hall */
 #define MEMBERS_SHOWN 0x97AB    /* u8: Player Info is up */
 #define MEMBERS_GROUPS 0x171C0  /* the members' panel's groups, its frame first */
@@ -170,13 +179,19 @@ struct touch_rows_data {        /* touch_rows.py rows_data, from the curated mod
     u16 close;                  /* Close */
     u16 wait_frames;            /* how long a pick waits for its screen */
     u32 switch_button;          /* the raw button (pad + 0x8C) of Hunter Search's switch */
+    u16 jukebox_name;           /* the Jukebox's row: its message and its description */
+    u16 jukebox_help;
+    u8 jukebox;                 /* 1: the mod has the Jukebox and its row (music/jukebox/start_row.py), 0: no row */
+    u8 launcher;                /* 1: an Android build's, whose launcher's options can turn the Jukebox off */
+    u8 pad[2];
 };
-_Static_assert(sizeof(struct touch_rows_data) == 24, "touch_rows.py DATA_SIZE");
+_Static_assert(sizeof(struct touch_rows_data) == 32, "blocks.py TOUCH_ROWS_DATA_SIZE");
+_Static_assert(__builtin_offsetof(struct touch_rows_data, jukebox) == 28, "touch_rows.py JUKEBOX_AT");
 
 struct touch_rows_state {
     u16 lines[PAGE_LINES][2];   /* the page's line table */
     u8 actions[4];              /* the action of the page's rows 1 on */
-    u8 rows;                    /* the touch rows on the page */
+    u8 rows;                    /* the rows on the page after the first */
     u8 pending;                 /* PENDING_*: what runs once the menu is closed */
     u8 arg;                     /* a member's slot; for PENDING_OPEN and PENDING_CLOSE the panel's row */
     u8 list;                    /* the panel of the list (TOUCH_PLAYERS) */
@@ -192,6 +207,7 @@ struct touch_rows_state {
     u8 held;                    /* the entry whose touch feedback plays, NO_ENTRY none */
     u8 ready;                   /* the hub took input on the menu's last frame */
     u8 move_hold;               /* Move to Hall's hold is playing */
+    u8 jukebox;                 /* JUKEBOX_*: the Jukebox's row on the page now */
 };
 _Static_assert(sizeof(struct touch_rows_state) == 62, "blocks.py TOUCH_ROWS_STATE_SIZE");
 _Static_assert(__builtin_offsetof(struct touch_rows_state, menu) == 56, "test_mod_mailbox.py TOUCH_MENU");
@@ -210,6 +226,9 @@ int touch_bar_ready(void);                              /* FUN_002a2c54: the bar
 int start_menu_busy(void);                              /* FUN_005e716c: the START menu is open or closing */
 int lobby_town_active(char *scene);                     /* FUN_00a40520 */
 int lobby_stage(const char *game);                      /* FUN_002b5ad8 */
+int lobby_event(const char *scene);                     /* FUN_009bf758: an event runs or waits */
+int facilities_held(void);                              /* FUN_002a4a68: the lobby runs no facility */
+int jukebox_open(char *scene);                          /* jukebox_menu.c, the town's pack; 0: not opened */
 int hunter_in_action(const char *hunter);               /* FUN_002c5654 */
 u32 hit_rows(void *rows, const u32 *ids, int count);    /* FUN_00d90538 */
 u32 hit_cards(void *cards, const u32 *ids, int count);  /* FUN_00d90b3c */
@@ -312,20 +331,43 @@ static int bar_locked(int kind)
     return ((half_at(touch_bar, BAR_LOCKS) | half_at(touch_bar, BAR_LOCKS_MORE)) & (1u << kind)) != 0;
 }
 
+/* The town scene's free walk: nothing of the lobby runs, its hub is not locked (FUN_009c79d8) and the town's touch menu is
+   lit (FUN_00a40520). The scene, or 0 */
+static char *town_walk(void)
+{
+    char *scene = town();
+
+    return scene != 0 && scene[LOBBY_MODE] == 0 && scene[SETUP_LOCK] == 0 && lobby_town_active(scene) ? scene : 0;
+}
+
+/* The mod has the Jukebox's row: not without the Jukebox, nor while an Android build's launcher has it off (as
+   jukebox.c jukebox_off, which is the town's pack's: a quest has this page too) */
+static int jukebox_there(void)
+{
+    return touch_rows_data.jukebox &&
+           !(touch_rows_data.launcher && launcher_turned_off(LAUNCHER_OFF_JUKEBOX | LAUNCHER_OFF_QOL));
+}
+
+/* The Jukebox's screens may open now, or once the menu is gone: the free walk, in any place of the town scene, with no
+   event and no move to another place on the way. The scene, or 0 */
+static char *jukebox_may_open(void)
+{
+    char *scene = town_walk();
+
+    return scene != 0 && !lobby_event(scene) && scene[AREA_ASKED] == 0 ? scene : 0;
+}
+
 /* A town's row, drawn while the menu has the hub torn down: the hub will be set up again once the menu is gone (the
-   free walk, FUN_009c79d8's lock clear) and its first button, lit (FUN_00a40520), opens this row's panel */
+   free walk) and its first button, lit, opens this row's panel */
 static int row_usable(const char *menu, int kind)
 {
-    char *scene;
     int slot;
 
     if (kind == TOUCH_SEARCH) {
         slot = bar_slot(KIND_SEARCH);
         return slot == SEARCH_SLOT_OTHER || (slot == SEARCH_SLOT && hunter_search_allowed(game_control));
     }
-    if (menu[M_CONTEXT] != TOWN || (scene = town()) == 0 || scene[LOBBY_MODE] != 0 || scene[SETUP_LOCK] != 0)
-        return 0;
-    return lobby_town_active(scene) && first_button() == kind;
+    return menu[M_CONTEXT] == TOWN && town_walk() != 0 && first_button() == kind;
 }
 
 /* FUN_00a1115c's greyed Move to Hall */
@@ -344,24 +386,32 @@ static int move_blocked(char *scene)
 
 /* ---- the page */
 
+static void page_line(int line, int file, int message)
+{
+    touch_rows_state.lines[line][0] = (u16)file;
+    touch_rows_state.lines[line][1] = (u16)message;
+}
+
 int touch_page(const char *menu, const u16 *first, int file, int placeholder)
 {
     struct touch_rows_state *state = &touch_rows_state;
     int kind, line, rows = 0;
 
-    state->lines[0][0] = first[0];
-    state->lines[0][1] = first[1];
+    page_line(0, first[0], first[1]);
+    state->jukebox = JUKEBOX_NONE;
+    if (jukebox_there()) {
+        state->jukebox = menu[M_CONTEXT] == TOWN && jukebox_may_open() != 0 ? JUKEBOX_OPENS : JUKEBOX_GREY;
+        state->actions[rows++] = JUKEBOX_ROW_ACTION;
+        page_line(rows, file, touch_rows_data.jukebox_name);
+    }
     for (kind = 0; kind < TOUCH_KINDS; kind++) {
         if (!row_usable(menu, kind))
             continue;
         state->actions[rows++] = (u8)(TOUCH_ACTION + kind);
-        state->lines[rows][0] = (u16)file;
-        state->lines[rows][1] = touch_rows_data.names[kind];
+        page_line(rows, file, touch_rows_data.names[kind]);
     }
-    for (line = rows + 1; line < PAGE_LINES; line++) {
-        state->lines[line][0] = (u16)file;
-        state->lines[line][1] = (u16)placeholder;
-    }
+    for (line = rows + 1; line < PAGE_LINES; line++)
+        page_line(line, file, placeholder);
     state->rows = (u8)rows;
     return rows;
 }
@@ -376,8 +426,15 @@ int touch_line_action(int row)
     return row >= 1 && row <= touch_rows_state.rows ? touch_rows_state.actions[row - 1] : NO_ACTION;
 }
 
+int touch_row_enabled(int row)
+{
+    return touch_line_action(row) != JUKEBOX_ROW_ACTION || touch_rows_state.jukebox == JUKEBOX_OPENS;
+}
+
 int touch_help(int action)
 {
+    if (action == JUKEBOX_ROW_ACTION)
+        return touch_rows_data.jukebox_help;
     return touch_rows_data.helps[action - TOUCH_ACTION];
 }
 
@@ -450,7 +507,7 @@ static void wait_for(int pending, int arg)
     touch_rows_state.wait = 0;
 }
 
-/* A on a row: Hunter Search, Hunters for Hire (always opened again, as the menu: the START menu closed it) and the
+/* A on a row: the Jukebox, Hunter Search, Hunters for Hire (always opened again, as the menu: the START menu closed it) and the
    members' panel closed when the menu opened wait for the menu to go; the members' panel open then (the menu has closed
    it since) gives its list */
 int touch_pick(int action)
@@ -459,6 +516,10 @@ int touch_pick(int action)
     int kind = action - TOUCH_ACTION, row;
     char *scene = town();
 
+    if (action == JUKEBOX_ROW_ACTION) {
+        wait_for(PENDING_JUKEBOX, 0);
+        return 0;
+    }
     if (kind == TOUCH_SEARCH) {
         wait_for(PENDING_SEARCH, 0);
         return 0;
@@ -708,9 +769,17 @@ int touch_rows_hire_menu(void)
     return touch_rows_state.menu != 0;
 }
 
+/* The Jukebox's screens, once the menu is gone and the lobby runs facilities (FUN_009ecbf8's test) */
+static int open_jukebox(void)
+{
+    char *scene = jukebox_may_open();
+
+    return scene != 0 && !facilities_held() && jukebox_open(scene);
+}
+
 /* mod_frame, each frame in every scene: while the menu is not busy, the hub's state the player sees (the panel a pick
    finds open); the hire menu ends with its panel; once the menu is gone, the pick's screen as soon as the hub is back
-   and takes the tap. The ones a hook runs (a member's name, Hunter Search) only wait here */
+   and takes the tap (the Jukebox's need no hub). The ones a hook runs (a member's name, Hunter Search) only wait here */
 void touch_rows_frame(void)
 {
     struct touch_rows_state *state = &touch_rows_state;
@@ -729,6 +798,8 @@ void touch_rows_frame(void)
         play(SOUND_ERROR);
         return;
     }
+    if (!busy && pending == PENDING_JUKEBOX && open_jukebox())
+        done();
     if (busy || scene == 0)
         return;
     if (pending == PENDING_OPEN) {

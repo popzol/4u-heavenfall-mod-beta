@@ -5,14 +5,10 @@ the game's START menu, Mod Settings, where the player changes the cheats, the lo
 shows the Smithy's Forge Weapons as a weapon tree, and adds Layered Gear (the looks of the Smithy's Layered Equipment
 line), the Wyporium's new trades and its Rare Materials Exchange, and the house Felyne's Jukebox (playlists of the
 game's music for the villages), all for the emulator (docs/how_it_works.md). They
-come in three modules, each with a switch of its own (gui_presets.json `install.modules`): single screen (with the HUD
-size, the lock-on, the aspect ratio and Select's kick), Layered Gear (with the new trades and the Rare Materials
-Exchange) and the quality-of-life one (holding A, fast text, the camera, the item boxes, the weapon tree, the Jukebox,
-the intro skip and the cheats); a module that is off leaves the game as it is, but for Layered Gear's new items
-(the rare materials of MH XX's monsters, Foreign Scrap), which every run defines so that a save holding them reads
-them whatever is on.
-Input: the player's decrypted base game, European or American; the executable and the interface's files are read
-from it in memory, and the update is never needed. MH XX's decrypted game is optional: with it, Layered Gear also
+come in four modules, each with a switch of its own (gui_presets.json install.modules): Single Screen, Layered
+Gear, Cheats and Other / QoL. Every run defines Layered Gear's items so that a save holding them can still read
+them. The pipeline reads the executable and interface files from the European or American base game or MH4G.
+MH XX's decrypted game is optional: with it, Layered Gear also
 offers XX's looks and the Wyporium trades the new materials they cost.
 
 Output (copy its contents into the emulator's load/mods/<title>/: 0004000000126100 European, 0004000000126300
@@ -47,6 +43,7 @@ from core.equipment.mhgen.pack_run import cached_pack, remove_pack_files, write_
 from core.equipment.mhgen.tables import patch_executable
 from core.equipment.mhgen.xx_sources import write_sources
 from core.equipment.new_gear.new_items import supports_new_items
+from core.equipment.tables.model_fallback import patch_missing_models
 from core.equipment.new_gear.new_texts import CommonTexts
 from core.game.executable.romfs import RomFS
 from core.game.files import game_layout
@@ -79,6 +76,7 @@ from core.gameplay.story_cutscenes.notices_layout import notices_files, remove_n
 from core.gameplay.caravan_hall.layout import card_texts, caravan_files, remove_caravan_files
 from core.gameplay.expedition_post.expedition_post import patch_expedition_post, supports_expedition_post
 from core.gameplay.expedition_post.layout import expedition_files, expedition_places, remove_expedition_files
+from core.gameplay.everwood_species.everwood_species import patch_everwood_species, supports_everwood_species
 from core.gameplay.meownster_scrap.meownster_scrap import patch_meownster_scrap
 from core.gameplay.new_game_skip.new_game_skip import patch_new_game_skip, supports_new_game_skip
 from core.gameplay.select_kick.select_kick import patch_select_kick, supports_select_kick
@@ -88,7 +86,7 @@ from core.gameplay.wyporium.trade_icons import patch_trade_icons, supports_trade
 from core.gameplay.wyporium.trades import patch_trades
 from core.interface.font.blank_glyphs import font_files
 from core.interface.hud.anchors import interface_anchors, remove_backdrop_files
-from core.interface.hud.build import hud_files, remove_hud_files
+from core.interface.hud.build import hud_files, record_map_files, remove_hud_files
 from core.interface.hud.build import hint_files
 from core.interface.hud.code_patch import patch_interface, supports_target_face
 from core.interface.hud.scale import NO_EDGE
@@ -106,8 +104,9 @@ from core.interface.weapon_tree.tree_layout import weapon_tree_files
 from core.interface.weapon_tree.tree_texts import message_base as tree_message_base
 from core.interface.weapon_tree.weapon_tree import patch_weapon_tree
 from core.interface.world_sharpness.world_sharpness import patch_world_sharpness
+from core.interface.button_icons.art import texture_files as button_icons_texture_files
 from core.interface.item_marks.art import texture_files as item_marks_texture_files
-from core.interface.key_quests.executable.key_quests import patch_key_quests, supports_key_quests
+from core.interface.key_quests.executable.key_quests import patch_key_quests
 from core.interface.key_quests.layout.key_quests import key_files, remove_key_files
 from core.interface.mod_settings.box_appearance import lobby_files, patch_stage_lists, supports_stage_lists
 from core.interface.appearance_peek.appearance_peek import (
@@ -118,7 +117,9 @@ from core.app import presets
 from core.app.record import RunRecord, save_run
 from core.app.settings import HudScale, Settings
 from core.interface.single_screen.run import single_screen_romfs
+from core.music.battle import build as battle, patch as battle_patch
 from core.music.jukebox import build as jukebox
+from core.music.jukebox.start_row import patch_start_row, song_list_files, supports_start_row
 from core.install import hd_font, hd_textures
 from core.install.title.split_romfs import patch_split_romfs, supports_split_romfs, title_exheader
 
@@ -127,6 +128,7 @@ STAGES = ("rom", "write")
 # Why a run leaves a feature out (its notice): the game version lacks its code, or the input is no game ROM
 NOT_AVAILABLE = "not available on this game version"
 NEEDS_ROM = "needs the game ROM"
+NEEDS_JUKEBOX = "needs the Jukebox"
 
 
 @dataclass(frozen=True)
@@ -181,7 +183,7 @@ def version_notices(version: VersionMap) -> list[str]:
 
 
 def left_out(feature: str, kept: str, why: str) -> str:
-    """The notice of a feature the run leaves out: `why` (NOT_AVAILABLE or NEEDS_ROM), then what the game keeps."""
+    """The notice of a feature the run leaves out: `why` (one of the three above), then what the game keeps."""
     return f"{feature}: {why}; {kept}"
 
 
@@ -200,14 +202,18 @@ def write_interface_files(result: RunResult, rom: RomFS | None, settings: Settin
                           caravan_marks: bool = False,
                           expedition_marks: bool = False,
                           key_marks: bool = False,
-                          story_notices: bool = False) -> tuple[dict[int, int], bytes | None, bytes | None]:
+                          story_notices: bool = False,
+                          button_icons: bool = False,
+                          jukebox_row: bool = False) -> tuple[dict[int, int], bytes | None, bytes | None]:
     """The HUD size's, the START menu page's (`menu_texts`), the new items' names (`gear_texts`: the rare materials of
     MH XX's monsters), Layered Gear's (with MH XX's looks: `gen_looks`; the Felynes': `felynes`), the Rare Materials
     Exchange's, the Smithy's weapon tree's (`weapon_tree`: its messages and its panes in the facility menu's layout),
     Damage Numbers', the Hunting Horn's songs' and the item wheel's layouts (`damage_numbers`, `horn_songs`,
     `radial_wheel`: its picture in core_quest and, with `menu_texts`, Edit Slots' in core_common), the
-    single-screen mode's RomFS files, the item marks' texture (`item_marks`), Change Appearance's
-    layout in the lobby's ARC (`box_appearance`), its L cue and word (`appearance_peek`), HUD Layout's wrappers of
+    single-screen mode's RomFS files, the item marks' texture (`item_marks`), Button Icons'
+    (`button_icons`), Change Appearance's
+    layout in the lobby's ARC (`box_appearance`), the Jukebox's list's there too (`jukebox_row`), its L cue and word
+    (`appearance_peek`), HUD Layout's wrappers of
     the minimap's layouts (`hud_minimap`: every map ARC and the icons' ui250), the Caravan's counter in the Hall's R
     panel and orange marks (`caravan_marks`: the lobby's ARC and the Hall towns' rooms), the quest list's red and green
     stars (`key_marks`: the lobby's ARC), the story cutscenes' banner (`story_notices`: core_quest.arc), and with the
@@ -220,24 +226,13 @@ def write_interface_files(result: RunResult, rom: RomFS | None, settings: Settin
     (interface/single_screen/executable/single_screen.patch_single_screen; empty and None without it), and the aspect
     ratio's table of the interface's groups (interface/hud/anchors.py; None without it)."""
     output_dir = result.output_dir
-    remove_hud_files(output_dir)
-    remove_layered_text_files(output_dir)
-    remove_exchange_text_files(output_dir)
-    remove_common_text_files(output_dir)
-    remove_single_screen_files(output_dir)
-    remove_backdrop_files(output_dir)
-    remove_damage_numbers_files(output_dir)
-    remove_horn_songs_files(output_dir)
-    remove_caravan_files(output_dir)
-    remove_expedition_files(output_dir)
-    remove_key_files(output_dir)
-    remove_notices_files(output_dir)
     # the aspect ratio moves the HUD only with the game's files; it needs no more than the executable to work
     edge = settings.hud_edge if rom is not None else NO_EDGE
     resize_hud = settings.hud_scale != HudScale.FULL or edge != NO_EDGE
     target_hint = target_switch and rom is not None  # the L + D-pad up glyph in the item selector
     if resize_hud:
-        hud = dict(hud_files(rom, settings.hud_scale.factor, with_code_patch, target_hint, edge))
+        hud = dict(hud_files(rom, settings.hud_scale.factor, with_code_patch, target_hint, edge,
+                             hud_minimap=hud_minimap))
     else:
         hud = dict(hint_files(rom)) if target_hint else {}
     anchored = settings.aspect_on and rom is not None
@@ -258,12 +253,19 @@ def write_interface_files(result: RunResult, rom: RomFS | None, settings: Settin
         own |= horn_songs_files(rom, {**hud, **names, **texts, **own}, settings.hud_scale.factor, edge)
     if radial_wheel and rom is not None:    # the item wheel's, one size whatever the HUD's
         own |= wheel_files(rom, {**hud, **names, **texts, **own})
+    map_files = hud
     if hud_minimap and rom is not None:     # HUD Layout's minimap: a null around its groups' children
-        own |= dict(wrap_minimap_files(rom, {**hud, **names, **texts, **own}))
+        earlier = {**names, **texts, **own}
+        wrapped = dict(wrap_minimap_files(rom, {**hud, **earlier}))
+        map_files = {p: data for p, data in wrapped.items() if p not in earlier}
+        own |= wrapped
     # Change Appearance at every item box: the room's ui415 in the lobby's ARC, which every town area's stage list
     # names (interface/mod_settings/box_appearance.py); before the single-screen mode, which places it as the room's
     if box_appearance and rom is not None:
         own |= lobby_files(rom, {**hud, **names, **texts, **own})
+    # the Jukebox in any town or hall: its list's ui443 there too (music/jukebox/start_row.py)
+    if jukebox_row and rom is not None:
+        own |= song_list_files(rom, {**hud, **names, **texts, **own})
     # Change Appearance's cue "L Hide Interface": its group in the lobby's ui401, its word in ItemBox
     # (interface/appearance_peek/appearance_peek.py; the run's patch_appearance_peek)
     if appearance_peek and rom is not None:
@@ -285,18 +287,34 @@ def write_interface_files(result: RunResult, rom: RomFS | None, settings: Settin
     written = {**hud, **names, **texts, **own, **screens}
     if item_marks and rom is not None:      # the stars' own texture in each core_common, on the others' copies
         written |= dict(item_marks_texture_files(rom.read, written))
+    if button_icons and rom is not None:    # the styles' cells, another texture there
+        written |= dict(button_icons_texture_files(rom.read, written))
     if rom is not None:     # always: the font's blank characters away from its glyphs (interface/font/blank_glyphs.py)
         written |= font_files(lambda path: written.get(path) or rom.read(path))
     # after all of them: the backdrops of the files as they are, and the table of each layout's final places
     backdrops, anchors = interface_anchors(rom, written, edge, engine_groups) if anchored else ({}, None)
-    for path, data in {**written, **backdrops}.items():
+    written |= backdrops
+    remove_hud_files(output_dir, written)
+    remove_layered_text_files(output_dir)
+    remove_exchange_text_files(output_dir)
+    remove_common_text_files(output_dir)
+    remove_single_screen_files(output_dir)
+    remove_backdrop_files(output_dir)
+    remove_damage_numbers_files(output_dir)
+    remove_horn_songs_files(output_dir)
+    remove_caravan_files(output_dir)
+    remove_expedition_files(output_dir)
+    remove_key_files(output_dir)
+    remove_notices_files(output_dir)
+    for path, data in written.items():
         target = output_dir / "romfs" / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
-        if path in hud or path in backdrops:
+        if path in hud or path in backdrops or (settings.hud_scale != HudScale.FULL and path in map_files):
             result.hud_paths.append(target)
         if path in screens:
             result.single_screen_paths.append(target)
+    record_map_files(output_dir, (p for p, data in map_files.items() if written[p] is data))
     if resize_hud:
         result.hud_scale = HudScale(settings.hud_scale)
     return offsets, engine_table, anchors
@@ -342,7 +360,7 @@ def run(game: Path, output_dir: Path, settings: Settings, progress: Callable | N
     two-screen mod keeps the lock-on: `curated/android_settings.json`, `keep`)."""
     if console:
         raise ValueError("Heavenfall Beta makes no Luma3DS mod; its form for a real 3DS is an installed title")
-    # The three modules (gui_presets.json install.modules): one that is off leaves the game as it is in all it holds.
+    # The four modules (gui_presets.json install.modules): one that is off leaves the game as it is in all it holds.
     # Their switches are the player's, read before a console's settings: a console has no single-screen mode but keeps
     # the rest of that module, Select and Start
     off = presets.module_off_fields(settings, keep) | set(rows_left_out)
@@ -399,9 +417,6 @@ def run(game: Path, output_dir: Path, settings: Settings, progress: Callable | N
     # Change Appearance at every item box: its layout in the lobby's ARC and every town area's stage list, with the
     # box's option (interface/mod_settings/box_appearance.py); both halves or neither
     box_appearance = in_menu and "box_equipment" in menu_options
-    # Change Appearance's L, which hides the interface: with Mod Settings (its frame ends the cue) and the quality of
-    # life module, its cue in the lobby's ARC (interface/appearance_peek/)
-    appearance_peek = in_menu and settings.quality_of_life and supports_appearance_peek(code)
     # Forge Weapons' tree: its files and code whatever the installed view, which its row of the page chooses
     tree = in_menu and "smithy_view" in menu_options
     if in_menu and not tree and "smithy_view" in presets.in_game_fields() and "smithy_view" not in off:
@@ -414,6 +429,8 @@ def run(game: Path, output_dir: Path, settings: Settings, progress: Callable | N
     patch_interface_code = settings.hud_scale != HudScale.FULL or target_switch
     # the touch screen's menus on the top screen (interface/single_screen/executable/single_screen.py, single_screen.py)
     single_screen = settings.single_screen and supports_single_screen(code, player.version.key, player.original)
+    # Mod Settings restores the view and hides the cue when Change Appearance closes.
+    appearance_peek = single_screen and in_menu and supports_appearance_peek(code)
     if settings.single_screen and not single_screen:
         notices.append(left_out("single screen", "the touch screen's menus stay on it", NOT_AVAILABLE))
     cheats = wants_cheats(settings) and supports_cheats(code)
@@ -441,8 +458,7 @@ def run(game: Path, output_dir: Path, settings: Settings, progress: Callable | N
     # Heavenfall for Android's switches: the START
     # menu's frame reads the app's options file (save/launcher_files.py); the features it turns off or on read its
     # answer (Layered Gear with what is its: the XX trades, the Meownster scraps, the looks by rank, the Rare Materials
-    # Exchange; the Jukebox and its MH XX songs; the quality-of-life module's rows, the item wheel and Change
-    # Appearance's L; the intro skip)
+    # Exchange; the Jukebox and its MH XX songs; the quality-of-life module's rows, the item wheel and the intro skip)
     launcher = android and readers and in_menu
     # a new character starts at the arrival in Val Habar, without the prologue on the sand ship: the Caravaneer's
     # first talk, the registration and the caravan's tutorial stay the game's (gameplay/new_game_skip/new_game_skip.py;
@@ -455,18 +471,12 @@ def run(game: Path, output_dir: Path, settings: Settings, progress: Callable | N
     if layered and settings.rare_exchange and not exchange:
         notices.append(left_out("rare materials exchange", "the Wyporium has no Rare Materials Exchange line",
                                 NOT_AVAILABLE))
-    # A grey row's item icon in the Wyporium's lists, lighter (gameplay/wyporium/trade_icons.py): no option, in every
-    # run that patches the executable
-    grey_icons = supports_trade_icons(code)
-    # The quest list's stars (interface/key_quests/): red on a key quest, green on one that opens others, until cleared;
-    # no option, in the town's pack, in the executable's extension, which needs the game's exheader
-    key_marks = readers and supports_key_quests(code)
-    if readers and not key_marks:
+    grey_icons = readers and supports_trade_icons(code)
+    key_marks = "quest_stars" in menu_options
+    if in_menu and settings.quest_stars and "quest_stars" not in off and not key_marks:
         notices.append(left_out("key quest marks", "the quest list does not mark them", NOT_AVAILABLE))
-    # The Caravan's quests at the Hall's counters and the quest girl's board in the villages (gameplay/caravan_hall/):
-    # its blocks are the town's pack's, in the executable's extension, which needs the game's exheader; no installer
-    # switch (Seamless Co-op's row and the Caravan's own row choose in the game)
-    caravan = readers and supports_caravan_hall(code)
+    # A missing row means unconditional access to the Caravan list, so omit the hook with the row.
+    caravan = "caravan_quests" in menu_options
     if caravan and not supports_village_lists(code):
         notices.append(left_out("Quest Board in the villages", "the quest girl's counter stays the game's",
                                 NOT_AVAILABLE))
@@ -475,6 +485,9 @@ def run(game: Path, output_dir: Path, settings: Settings, progress: Callable | N
     expedition = (in_menu and "seamless_coop" in menu_options and readers and supports_expedition_post(code)
                   and supports_caravan_hall(code))
     expedition_layouts = (expedition_places(RomFS(game)) or False) if expedition else False
+    # the guard of the Everwood's expedition records (gameplay/everwood_species/): no ported monster, so a record of a
+    # new species (a file put here by hand) plays his host; the posts' record reads call it
+    everwood_guard = readers and supports_everwood_species(code)
     if not grey_icons:
         notices.append(left_out("the Wyporium's grey row icons", "they keep the game's darker grey", NOT_AVAILABLE))
     # the house Felyne's Jukebox (music/jukebox/build.py): its queue and texts in the lobby's ARCs, its block in the
@@ -483,6 +496,13 @@ def run(game: Path, output_dir: Path, settings: Settings, progress: Callable | N
     if settings.jukebox and not with_jukebox:
         notices.append(left_out("jukebox", "the villages keep their own music",
                                 NEEDS_ROM if player.exheader is None else NOT_AVAILABLE))
+    # its songs in fights (music/battle/): the battle queue in the quest's ARCs and the pick of a fight's song
+    with_battle = with_jukebox and settings.battle_music and battle_patch.supports(code)
+    if settings.battle_music and not with_battle:
+        notices.append(left_out("battle music", "fights keep the game's music",
+                                NOT_AVAILABLE if with_jukebox else NEEDS_JUKEBOX))
+    # its row on the START menu's page, which opens it in any town or hall (music/jukebox/start_row.py)
+    jukebox_row = with_jukebox and in_menu and supports_start_row(code)
     # the save: MH4U's own files stay clean and what the mod adds lives in sidecar files beside them
     # (save/beta_sidecar.py). No option: every run has it; its blocks are in the extension, which needs the game's
     # exheader. Without it the game keeps MH4U's plain save (no mod content in it either: Layered Gear and the
@@ -525,20 +545,27 @@ def run(game: Path, output_dir: Path, settings: Settings, progress: Callable | N
         made_from_xx.update({"romfs/" + path: read for path, read in felyne_looks_pack.sources.items()})
     gen_looks = prepared.gen_looks() if prepared else None
     jukebox.remove_files(output_dir)    # before the interface's: they write the same ARCs
+    battle.remove_files(output_dir)
     screen_offsets, engine_table, anchors = write_interface_files(
         result, RomFS(game), settings, patch_interface_code, single_screen, in_menu, target_switch, layered, exchange,
         gen_looks, added.texts if added else None, felynes, damage, horn, tree, wheel, item_marks, box_appearance,
         appearance_peek, "minimap" in hud, caravan, expedition_layouts, key_marks,
-        caravan or in_menu and "seamless_coop" in menu_options)
-    jukebox_plan = None
+        caravan or in_menu and "seamless_coop" in menu_options,
+        button_icons=in_menu and "button_icons" in menu_options, jukebox_row=jukebox_row)
+    jukebox_plan = battle_plan = None
     if with_jukebox:    # on what the interface left in the lobby's ARCs; the game's own songs and the shipped ones
         game_files = RomFS(game)
+
+        def left(path: str) -> bytes:
+            local = output_dir / "romfs" / path
+            return local.read_bytes() if local.is_file() else game_files.read(path)
         jukebox_plan = jukebox.jukebox_build(
-            lambda path: (output_dir / "romfs" / path).read_bytes() if (output_dir / "romfs" / path).is_file()
-            else game_files.read(path),
-            game_files.head, settings, single_screen=single_screen,
-            xx_read=RomFS(xx_rom).read if xx_rom is not None else None)
-        for path, data in jukebox_plan.files.items():
+            left, game_files.head, settings, single_screen=single_screen,
+            xx_read=RomFS(xx_rom).read if xx_rom is not None else None,
+            battle=battle.menu_rows() if with_battle else None)
+        if with_battle:     # the same songs in the battle queue, whose ARCs the interface has written
+            battle_plan = battle.battle_build(left, jukebox_plan)
+        for path, data in {**jukebox_plan.files, **(battle_plan.files if battle_plan else {})}.items():
             target = output_dir / "romfs" / path
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
@@ -559,7 +586,7 @@ def run(game: Path, output_dir: Path, settings: Settings, progress: Callable | N
     else:
         rows_file = None
         with session.recording(notes):
-            patched = added.code if added else code
+            patched = patch_missing_models(added.code if added else code, player.image, game_files.exists)
             if materials:   # the Wyporium's trades of XX's new materials (gameplay/wyporium/trades.py)
                 patched = patch_trades(patched, materials, by_rank=settings.layered_by_rank, launcher=launcher)
             book = added.book if added else None    # the new items by name
@@ -575,32 +602,34 @@ def run(game: Path, output_dir: Path, settings: Settings, progress: Callable | N
                 # ... and Skip Forging Scene's row: a purchase on its screens then plays no smith's scene (B312)
                 skip = OPTION_IDS["cheat_smithy_skip"] if in_menu and "cheat_smithy_skip" in menu_options else None
                 patched = patch_layered_equipment(patched, gen=gen_looks, felynes=felynes, item_ids=item_ids,
-                                                  by_rank=settings.layered_by_rank, switch=switch, launcher=launcher,
-                                                  smithy_skip=skip, single_screen=settings.single_screen)
+                                                  ported=(), by_rank=settings.layered_by_rank, switch=switch,
+                                                  launcher=launcher, smithy_skip=skip,
+                                                  single_screen=single_screen)
                 if materials and materials.expedition:
                     # the run has XX's looks, so it has the foreign scraps: each Meownster Hunters expedition
                     # brings one more
                     patched = patch_meownster_scrap(patched, materials.expedition, materials.scrap_ids(),
                                                     launcher=launcher)
             if exchange:
-                patched = patch_rare_exchange(patched, item_ids=item_ids, launcher=launcher)
+                patched = patch_rare_exchange(patched, item_ids=item_ids, ported=(), launcher=launcher)
             if grey_icons:
                 patched = patch_trade_icons(patched)
             if key_marks:
                 patched = patch_key_quests(patched)
             if caravan or expedition:     # after the new quests: the combined list starts with theirs
-                row = OPTION_IDS["caravan_quests"] if in_menu and "caravan_quests" in menu_options else None
-                # the panel at the board's corner: the touch screen's, or the top screen's grown to the installed
-                # ratio's picture (interface_anchors grows the backdrops only with the aspect option)
-                grown = settings.hud_edge[0] if settings.aspect_on else 1.0
+                row = OPTION_IDS["caravan_quests"] if caravan else None
                 posts = OPTION_IDS["seamless_coop"] if expedition else False
                 seamless = OPTION_IDS["seamless_coop"] if in_menu and "seamless_coop" in menu_options else None
                 patched = patch_caravan_hall(patched, option=row, seamless=seamless, marks=caravan,
-                                             single_screen=single_screen, edge_width=grown,
+                                             single_screen=single_screen,
                                              card=card_texts(RomFS(game)), caravan=caravan, expeditions=posts)
             if expedition:
                 patched = patch_expedition_post(patched, option=OPTION_IDS["seamless_coop"],
                                                 layouts=expedition_layouts)
+            if everwood_guard:      # after the posts, whose set-up reads and post call the guard
+                # no host table: the beta carries no released ids and no specification (a hand-placed record of a new
+                # species gives the empty entry), whatever the checkout's own ids.json holds
+                patched = patch_everwood_species(patched, hosts={}, posts=expedition)
             if select_start or select_plain:
                 kick_row = OPTION_IDS["select_kick"] if select_start and "select_kick" in menu_options else None
                 patched = patch_select_kick(patched, plain=select_plain, option=kick_row)
@@ -618,7 +647,7 @@ def run(game: Path, output_dir: Path, settings: Settings, progress: Callable | N
             if caravan or seamless_in(patched):
                 # who may see a post (the Caravan's, Multijugador total's): after Layered Gear, the Caravan's quests
                 # and Mod Settings, whose hooks it goes on through
-                patched = patch_caravan_net(patched, caravan=caravan, story=True)
+                patched = patch_caravan_net(patched, caravan=caravan, story=True, expeditions=expedition)
                 # village story cutscenes played together online (gameplay/story_cutscenes/): on caravan_net's receive
                 # hook; a story cutscene skippable with the START row skip_monster_intro when the page has it
                 story_skip = OPTION_IDS["skip_monster_intro"] if in_menu and "skip_monster_intro" in menu_options \
@@ -638,16 +667,21 @@ def run(game: Path, output_dir: Path, settings: Settings, progress: Callable | N
                     notices.append(left_out("target face", "the target switch works, the face is not shown on the top "
                                             "screen", NOT_AVAILABLE))
                 patched = patch_interface(patched, settings.hud_scale.factor, target_switch, face,
-                                          settings.hud_edge, gated=target_switch)
+                                          settings.hud_edge, gated=target_switch, hud_minimap="minimap" in hud)
                 result.interface_patched = True
             if single_screen:
-                patched = patch_single_screen(patched, screen_offsets, engine_table=engine_table)
+                patched = patch_single_screen(patched, screen_offsets, engine_table=engine_table,
+                                              hud_size=settings.hud_scale.value)
             # Change Appearance's layout in every town area's stage list: copies of the lists as the patches before
             # left them (the single-screen mode's screen bytes), with the lobby's ARC holding it (the interface files)
             if box_appearance and supports_stage_lists(patched):
                 patched = patch_stage_lists(patched)
             if jukebox_plan is not None:    # the Jukebox's engine, the card's hooks and the house Felyne's menu
                 patched = jukebox.patch_executable(patched, jukebox_plan, launcher=launcher)
+            if jukebox_row:     # on the stage lists as the villages' and the item box's patches left them
+                patched = patch_start_row(patched, launcher=launcher)
+            if battle_plan is not None:     # the pick of a fight's song
+                patched = battle_patch.patch_executable(patched, battle_plan)
             if with_sidecar:    # after the layered store's and the Jukebox's card hooks: it splits what they wrote
                 patched = patch_beta_sidecar(patched)
             if cheats_gate or launcher:     # what mod_options.c's gate and the launcher's options ask

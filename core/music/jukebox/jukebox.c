@@ -18,6 +18,8 @@
  *     position as a village theme's. A slot that held a jukebox song's position is cleared before another song or the
  *     place's own request uses it.
  *
+ * The song also goes on through an area change to a place that plays it too: jukebox_area.c.
+ *
  * The playlist plays in order or shuffled (a round with each song once; a round never starts with the song the last
  * one ended on); songs the build or the loaded queue lacks are skipped; with none playable the place keeps its theme.
  * The one song (options.active JUKEBOX_SINGLE, options.song) plays in the same places and loops for ever: no pass is
@@ -28,32 +30,19 @@
  *
  * Build: tools/build/build_code_space.py (arm-none-eabi-gcc, ARM; jukebox.ld).
  */
-#include "jukebox_lists.h"
+#include "jukebox_sound.h"
 #include "../../interface/mod_settings/launcher_options.h"
+#include "../custom/custom_songs.h"
 
 /* the game's functions and variables (blocks.py GAME_SYMBOLS) */
-extern u32 sound_driver;                        /* the variable holding the sound driver */
 extern const u16 resume_list[];                 /* the requests with a resume position, 0xFFFF after the last */
 u32 strq_request(u32 handle, u32 request);      /* FUN_00cebbdc: the queue's record of the request, 0: none */
 u32 stream_voice_newest(u32 driver, u32 handle, u32 request, int set);      /* FUN_00bd1580: 0 none */
 u32 stream_voice_position(u32 driver, u32 handle, u32 request, int set);    /* FUN_00bd2ad0: samples */
-void sound_request_play(u32 driver, u32 handle, u32 request, int set, int a, int b);     /* FUN_00bcacbc */
-void music_stop(u8 *manager, u8 *record, int state, int ms);                /* FUN_003069e8 */
 int town_theme(u8 *manager, int which);         /* FUN_00304990 */
 
-#define W(p, off) (*(volatile u32 *)((u8 *)(p) + (off)))
-#define B(p, off) (*(volatile u8 *)((u8 *)(p) + (off)))
-
-/* the sound manager */
-#define LOBBY_HANDLE 0x168C             /* u32: the queue bgm_lob */
+/* the sound manager (jukebox_sound.h holds the rest) */
 #define STR_MAP_HANDLE 0x1688           /* u32: the area's ambience queue */
-#define PLAYER0 0x169C                  /* player 0's record: +0 in use, +1 state, +4 queue, +8 request */
-#define RECORD_STATE 1
-#define RECORD_QUEUE 4
-#define RECORD_REQUEST 8
-#define PLAYING 0xC                     /* the record's state of a town theme */
-#define STOPPING 0xD
-#define LOBBY_QUEUE 6
 #define BOX_FLAG 0x1835                 /* u8: Dundorma's box entered (FUN_00304080) */
 #define RESUME_SLOTS JUKEBOX_RESUME_SLOTS       /* + 8 n: slot n's flag, + 4 its position (-1: none) */
 #define RESUME_ROOM JUKEBOX_RESUME_ROOM
@@ -65,7 +54,6 @@ int town_theme(u8 *manager, int which);         /* FUN_00304990 */
 #define STREAM_SAMPLES 0x08
 #define STREAM_RATE 0x10
 #define STREAM_LOOP_END 0x1C
-#define ANY_SET -1
 
 static int in_queue(u32 handle, u32 request)
 {
@@ -85,14 +73,42 @@ int jukebox_track_gone(int track)
     return xx_song(track) && jukebox_xx_off();
 }
 
-/* The track's request; 0 when the build lacks it, as for MH XX's songs while the launcher has them off */
-static int track_request(int track)
+/* The track's request; 0 when the build lacks it, as for MH XX's songs while the launcher has them off. Whether a song
+   of the player's own can play is track_request's and ask's */
+static int build_request(int track)
 {
     if (track < 0 || track >= D->tracks || track >= JUKEBOX_TRACK_ROOM)
         return 0;
     if (D->requests[track] == JUKEBOX_NO_REQUEST || jukebox_track_gone(track))
         return 0;
     return D->requests[track] & ~JUKEBOX_XX_SONG;
+}
+
+/* The track's request; 0 too for a song of the player's own that cannot play (its file is opened at the session's first
+   question). For one track the player chose; a playlist's are asked for with `ask` */
+static int track_request(int track)
+{
+    int request = build_request(track);
+    return request && track >= CUSTOM_SONGS_FIRST && !custom_song_usable(track) ? 0 : request;
+}
+
+/* The files of the player's own songs the playlist may open between two ticks, that is in a frame: the game asks the
+   pick more than once in one */
+#define CHECKS 2
+
+/* track_request of a playlist's song: with no file left to open, one not asked about yet cannot play, and a later frame
+   asks */
+static int ask(int track)
+{
+    int request = build_request(track);
+    if (!request || track < CUSTOM_SONGS_FIRST)
+        return request;
+    int state = custom_song_state(track);
+    if (state == CUSTOM_SONG_UNASKED && jukebox_menu.asked < CHECKS) {
+        jukebox_menu.asked++;
+        state = custom_song_usable(track) ? CUSTOM_SONG_YES : CUSTOM_SONG_NO;
+    }
+    return state == CUSTOM_SONG_YES ? request : 0;
 }
 
 static int listed(const u16 *list, int request)
@@ -103,7 +119,7 @@ static int listed(const u16 *list, int request)
     return 0;
 }
 
-static int replaced(int request)
+int jukebox_replaced(int request)
 {
     return listed(D->villages, request) || (S->save.options.halls && listed(D->halls, request));
 }
@@ -141,7 +157,9 @@ static int settle_single(u32 handle)
 }
 
 /* the active playlist's song in the loaded queue (`handle`): the one playing, or the next playable one from the
-   round's position (a new round when this one ends); 0 when no song of the playlist is playable */
+   round's position (a new round when this one ends). Only the song taken is asked for, and the next ones while it is
+   wrong; with no more files to open (CHECKS) the next song known to play is taken. 0 when no song of the playlist is
+   playable, or none is known yet: the place's own theme, and the next frame asks on */
 static int settle(u32 handle)
 {
     int active = S->save.options.active;
@@ -159,12 +177,13 @@ static int settle(u32 handle)
         return S->current;
     int n = songs_in(p), any = 0;
     for (int i = 0; i < n && !any; i++)
-        any = in_queue(handle, track_request(p->songs[i]));
+        any = in_queue(handle, build_request(p->songs[i]))
+            && (p->songs[i] < CUSTOM_SONGS_FIRST || custom_song_state(p->songs[i]) != CUSTOM_SONG_NO);
     if (!any)
         return 0;
     for (int round = 0; round < 2; round++) {
         for (int i = S->position; i < S->round_count; i++) {
-            int track = p->songs[S->order[i]], request = track_request(track);
+            int track = p->songs[S->order[i]], request = ask(track);
             if (in_queue(handle, request)) {
                 S->position = (u8)i;
                 S->current = (u16)request;
@@ -181,7 +200,7 @@ static int settle(u32 handle)
 }
 
 /* the playlist moves on: the next song of the round, or a new round; the one song starts again as a new song */
-static void move_on(void)
+void jukebox_move_on(void)
 {
     if (single()) {
         S->current = 0;
@@ -199,6 +218,7 @@ static void move_on(void)
     new_song();
 }
 
+/* the playlist's songs that play, 2 at most; one not asked about yet, with no file left to open, is not counted */
 static int playable_songs(u32 handle)
 {
     if (single())
@@ -206,16 +226,26 @@ static int playable_songs(u32 handle)
     struct jukebox_playlist *p = playlist(S->save.options.active - 1);
     int n = 0;
     for (int i = 0; p && i < songs_in(p) && n < 2; i++)
-        n += in_queue(handle, track_request(p->songs[i]));
+        n += in_queue(handle, ask(p->songs[i]));
     return n;
+}
+
+/* the request listened to, 0: none. Only while the menu is open: a scene left with it open forgets the menu (its
+   variable is the town pack's), not this resident state, and the song would stay in every place */
+static int listened(void)
+{
+    if (!jukebox_menu.open)
+        S->listen = 0;
+    return S->listen;
 }
 
 /* what the selector gives for a place's `request` */
 static int wanted(u32 handle, int request)
 {
-    if (S->listen && in_queue(handle, S->listen))
-        return S->listen;
-    if (!replaced(request))
+    int heard = listened();
+    if (heard && in_queue(handle, heard))
+        return heard;
+    if (!jukebox_replaced(request))
         return request;
     int song = settle(handle);
     return song ? song : request;
@@ -248,6 +278,7 @@ int jukebox_pick(u8 *manager, int request)
 void jukebox_tick(u8 *manager)
 {
     jukebox_check_owner();
+    jukebox_menu.asked = 0;
     u32 handle = W(manager, LOBBY_HANDLE);
     u8 *record = manager + PLAYER0;
     if (!B(manager, BOX_FLAG))
@@ -259,7 +290,7 @@ void jukebox_tick(u8 *manager)
         sound_request_play(sound_driver, W(manager, STR_MAP_HANDLE), BOX_WAY_OUT, ANY_SET, 0, 0);
         S->box_sent = 1;
     }
-    if (S->listen)
+    if (listened())
         return;
     int song = settle(handle);
     if (!song) {
@@ -268,12 +299,11 @@ void jukebox_tick(u8 *manager)
     }
     if (!B(record, 0)) {
         if (S->seen == song && S->samples && S->last_position + S->rate >= S->samples)
-            move_on();
+            jukebox_move_on();
         S->seen = 0;
         return;
     }
-    if (B(record, RECORD_STATE) != PLAYING || B(record, RECORD_QUEUE) != LOBBY_QUEUE
-            || W(record, RECORD_REQUEST) != (u32)song)
+    if (!plays_request(record, song))
         return;
     u32 voice = stream_voice_newest(sound_driver, handle, song, ANY_SET);
     if (!voice)
@@ -294,7 +324,7 @@ void jukebox_tick(u8 *manager)
     if (S->passes >= loops() && playable_songs(handle) >= 2) {
         int ms = fade_seconds() * 1000;
         music_stop(manager, record, STOPPING, ms > 0 ? ms : 1);
-        move_on();
+        jukebox_move_on();
     }
 }
 

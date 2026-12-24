@@ -39,10 +39,12 @@
 #define HF_HEAV_FELYNE_SHOWN 0xc8u
 #define HF_HEAV_FELYNE_STEP 0xc8u
 #define HF_HEAV_WORN_INDICES 0x10cu
+#define HF_HEAV_REGION_BYTES 0x1c2u
 #define HF_HEAV_TAIL_SIZE 0x408u
 #define HF_HEAV_TAIL_MAGIC 0x4648u
 #define HF_HEAV_TAIL_VERSION 1u
 #define HF_HEAV_TAIL_HEADER 8u
+#define HF_HEAV_EXPEDITION_DATA 0x10cu
 #define HF_HEAV_NOTHING 0u
 #define HF_HEAV_APPENDED 1u
 #define HF_HEAV_ALREADY 2u
@@ -55,6 +57,9 @@
 #define HF_HEAV_QUEST_WORD 7u
 #define HF_HEAV_RECORDS 8u
 #define HF_HEAV_TAIL 9u
+#define HF_HEAV_REGION 0xau
+#define HF_HEAV_EXPEDITION 0xbu
+#define HF_HEAV_NONE 0u
 #define HF_HEAV_COPY 0u
 #define HF_HEAV_BOX 1u
 #define HF_HEAV_WORN 2u
@@ -89,7 +94,7 @@
     X(2u, 179u) \
 
 /* X(file, kind, at, count, stride, groups, group_stride, first, rule, strip), in the order of
- * core/save/heav.py FIELDS (an entry's field is its row + 1) */
+ * core/save/heav.py FIELDS (an entry's field is its row + 1; file 0: a number another build holds) */
 #define HF_HEAV_FIELDS(X) \
     X(HF_EXTRAS_USER, HF_HEAV_REFS, 0x1746u, 1500u, 0x1cu, 1u, 0x0u, 0u, HF_HEAV_BOX, 1u) /* box */ \
     X(HF_EXTRAS_USER, HF_HEAV_REFS, 0x48u, 7u, 0x1cu, 1u, 0x0u, 0u, HF_HEAV_WORN, 1u) /* worn */ \
@@ -108,5 +113,14 @@
     X(HF_EXTRAS_CARD, HF_HEAV_LOG, 0x1fcu, 1u, 0x0u, 100u, 0x1200u, 0u, HF_HEAV_BOOK, 1u) /* book log */ \
     X(HF_EXTRAS_CARD, HF_HEAV_FELYNE_WORN, 0x7216cu, 50u, 0x130u, 1u, 0x0u, 0u, HF_HEAV_COPY, 0u) /* guild quest pool */ \
     X(HF_EXTRAS_USER, HF_HEAV_TAIL, 0x139f8u, 1u, 0x0u, 1u, 0x0u, 0u, HF_HEAV_COPY, 1u) /* records tail */ \
+    X(HF_EXTRAS_CARD, HF_HEAV_REGION, 0x784f8u, 1u, 0x0u, 1u, 0x0u, 0u, HF_HEAV_COPY, 1u) /* mark region */ \
+    X(HF_EXTRAS_USER, HF_HEAV_EXPEDITION, 0xe8b0u, 3u, 0x108u, 1u, 0x0u, 0u, HF_HEAV_COPY, 1u) /* expedition records */ \
+
+/* X(new species, its host): the expedition records' species MH4U lacks and the species each is
+ * copied from (heav.py hosts) */
+#define HF_HEAV_HOSTS(X) \
+    X(140u, 11u) \
+    X(144u, 107u) \
+    X(145u, 11u) \
 
 #endif /* HEAVENFALL_SAVE_HEAV_TABLES_H */

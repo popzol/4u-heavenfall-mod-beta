@@ -391,7 +391,7 @@
             "Blangonga", "Volvidon", "Barroth", "Gobul", "Nibelsnarf", "Nerscylla", "Zamtrios", "Najarala", "Gigginox", "Rathalos",
             "Zinogre", "Thunderlord Zinogre", "Emerald Congalala", "Berserk Tetsucabra", "Plum Daimyo Hermitaur", "Tigerstripe Zamtrios",
             "Seltas Queen", "Basarios", "Plesioth", "Lavasioth", "Duramboros", "Shogun Ceanataur", "Rustrazor Ceanataur",
-            "Monoblos", "Diablos", "Gravios", "Tigrex", "Uragaan", "Crystalbeard Uragaan", "Agnaktor", "Barioth",
+            "Monoblos", "Diablos", "Gravios", "Tigrex", "Grimclaw Tigrex", "Uragaan", "Crystalbeard Uragaan", "Agnaktor", "Barioth",
             "Lagiacrus", "Nargacuga", "Silverwind Nargacuga", "Mizutsune", "Soulseer Mizutsune", "Ash Kecha Wacha", "Purple Gypceros",
             "Red Khezu", "Shrouded Nerscylla", "Desert Seltas Queen", "Ruby Basarios", "White Monoblos", "Pink Rathian",
             "Azure Rathalos", "Yian Garuga", "Gore Magala", "Astalos", "Boltreaver Astalos", "Gammoth",
@@ -413,7 +413,7 @@
   "scylla": "Nerscylla", "brachy": "Brachydios", "vangis": "Deviljho", "kaiser": "Teostra", "daora": "Kushala Daora",
   "mizuha": "Amatsu", "escador": "Alatreon", "gog": "Gogmazios", "dalamadur": "Dalamadur (Head)",
   "snowbaron": "Lagombi", "redhelm": "Redhelm Arzuros", "deadeye": "Yian Garuga", "thunderlord": "Thunderlord Zinogre",
-  "grimclaw": "Tigrex", "hellblade": "Glavenus", "soulseer": "Mizutsune", "crystalbeard": "Crystalbeard Uragaan",
+  "grimclaw": "Grimclaw Tigrex", "hellblade": "Glavenus", "soulseer": "Mizutsune", "crystalbeard": "Crystalbeard Uragaan",
   "nightcloak": "Nightcloak Malfestio", "boltreaver": "Boltreaver Astalos", "elderfrost": "Elderfrost Gammoth",
   "giaprey": "Giadrome", "vprey": "Velocidrome", "baggi": "Great Baggi", "wroggi": "Great Wroggi",
   "bnaha": "Bnahabra", "rheno": "Rhenoplos", "alta": "Altaroth", "hornet": "Hornetaur", "moofy": "Moofah"

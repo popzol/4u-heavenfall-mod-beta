@@ -89,7 +89,7 @@ class ArmorSetSpec:
     defense: tuple[int, int]               # base (level 1) and maximum
     resist: tuple[int, int, int, int, int]  # fire, water, thunder, dragon, ice (MH4U's order)
     slots: tuple[int, ...]
-    skills: Mapping[str, tuple[int, ...]]   # MH4U skill tree name -> points per piece
+    skills: Mapping[str, tuple[int, ...]]   # skill tree -> points per piece
     price: int
 
 
@@ -181,6 +181,10 @@ class MonsterRecord:
     # rank -> (his item key, percent, quantity) of the capture reward table (flag 0x4) of box A that his quests of that
     # rank get when they have none (XX's `bui` capture list; rows add up to 100). Empty: the quests keep theirs.
     reward_capture: Mapping[str, tuple[tuple[str, int, int], ...]] = field(default_factory=dict)
+    # quest id -> (his item key, percent, quantity) of the main reward table of that quest of his, boxes A and C: XX's
+    # own table where the format holds it (rows add up to 100; the scraps then take their share), instead of the
+    # template's rows mapped by role. Empty: the template's rows mapped (`reward_map`)
+    reward_exact: Mapping[int, tuple[tuple[str, int, int], ...]] = field(default_factory=dict)
     # English name of an item, weapon, armor or Felyne piece as the plan makes it -> {language: name} replacing the
     # name in those languages (abbreviations that fit the box)
     names: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
@@ -293,6 +297,8 @@ def _monster(key: str, m: dict) -> MonsterRecord:
         reward_scraps=tuple((r, k, int(p)) for r, k, p in rewards.get("scraps", ())),
         reward_capture={rank: tuple((k, int(p), int(q)) for k, p, q in rows)
                         for rank, rows in rewards.get("capture", {}).items()},
+        reward_exact={int(quest): tuple((k, int(p), int(q)) for k, p, q in rows)
+                      for quest, rows in rewards.get("exact", {}).items()},
         names={eng: dict(by_lang) for eng, by_lang in m.get("names", {}).items()},
         breaks=tuple(_break_bit(bit) for bit in m.get("breaks", ())), shiny=_shiny(m.get("shiny")),
         carve_low=dict(carves.get("low", {})), source=m.get("source", "gen"),
@@ -374,6 +380,10 @@ def check(record: MonsterRecord) -> None:
         if rank not in RANKS or not rows or sum(p for _, p, _ in rows) != 100 or any(
                 k not in keys or p < 1 or not 1 <= q <= 0xFFFF for k, p, q in rows):
             raise CuratedError(f"{record.key}: capture reward of rank {rank!r}: his items, adding up to 100")
+    for quest, rows in record.reward_exact.items():
+        if not rows or sum(p for _, p, _ in rows) != 100 or any(
+                k not in keys or k in scraps or p < 1 or not 1 <= q <= 0xFFFF for k, p, q in rows):
+            raise CuratedError(f"{record.key}: exact rewards of quest {quest}: his items, no scrap, adding up to 100")
     unrewarded = scraps - {k for _, k, _ in record.reward_scraps}
     if unrewarded:
         raise CuratedError(f"{record.key}: scraps {sorted(unrewarded)} are in no quest reward (rewards.scraps)")
@@ -436,6 +446,9 @@ def check_weapons(record: MonsterRecord) -> None:
     for rank, by_name in rules.promote.items():
         if rank not in ("high", "G") or not all(isinstance(k, str) and isinstance(v, str) for k, v in by_name.items()):
             raise CuratedError(f"{record.key}: weapon promotion of rank {rank!r}")
+    for override in rules.overrides:
+        if override.get("rank", RANKS[0]) not in RANKS:
+            raise CuratedError(f"{record.key}: weapon override of rank {override['rank']!r}")
     keys = {i.key for i in record.items}
     for name, target in rules.substitutes.items():
         if isinstance(target, str) and target.startswith("@") and target[1:] not in keys:

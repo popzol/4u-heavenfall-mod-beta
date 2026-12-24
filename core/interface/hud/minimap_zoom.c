@@ -12,9 +12,11 @@
  *     zoom' = s zoom,   offset'[0] = s offset[0] + 64 (1 - s),   offset'[1] = s offset[1] - 64 (1 - s),
  * which gives those X' and Y'.
  *
- * minimap_point: in the Everwood (map 13) the whole-map view shows the players at a fixed point per area, which
- * FUN_005a7bec(out, area) writes as two integers X, Y over the projection (FUN_00b954ec). Its one call is a `bl` to
- * minimap_point, which calls it and returns s X + 128 (1 - s), s Y.
+ * minimap_point, minimap_hunter_point: in the Everwood (map 13) the whole-map view shows every icon at a fixed point
+ * per area, written as two integers X, Y over the projection. The monsters' comes from FUN_005a7bec(out, area), called
+ * once (FUN_00b954ec), over the area's square; the hunters', their Felynes' and the companions' from FUN_005a7ca0,
+ * called four times (FUN_00b8b9f8, FUN_00b87e74 twice, FUN_00b835e0), under it. Each call is a `bl` to its function
+ * here, which makes it and returns s X + 128 (1 - s), s Y (B770: the second four were left out).
  *
  * The game's values are whole pixels (shorts, integers), so the results are rounded to the nearest one (at most half a
  * pixel off). `s` and 64 (1 - s) are the data block `minimap_zoom_data`, which the patcher fills.
@@ -35,6 +37,7 @@ struct minimap_zoom_data {
 extern const struct minimap_zoom_data minimap_zoom_data;
 extern void minimap_area_zoom(u32 area, float *zoom, s16 *offset);
 extern void minimap_area_point(s32 *point, u32 area);
+extern void minimap_area_hunter_point(s32 *point, u32 area);
 
 static s32 nearest(float value)
 {
@@ -51,11 +54,22 @@ __attribute__((used, section(".text.entry"))) void minimap_zoom(u32 area, float 
     offset[1] = (s16)nearest(scale * offset[1] - shift);
 }
 
-void minimap_point(s32 *point, u32 area)
+static __attribute__((noinline)) void shrink(s32 *point)
 {
     float scale = minimap_zoom_data.scale;
     float shift = minimap_zoom_data.shift;
-    minimap_area_point(point, area);
     point[0] = nearest(scale * point[0] + 2.0f * shift);
     point[1] = nearest(scale * point[1]);
+}
+
+void minimap_point(s32 *point, u32 area)
+{
+    minimap_area_point(point, area);
+    shrink(point);
+}
+
+void minimap_hunter_point(s32 *point, u32 area)
+{
+    minimap_area_hunter_point(point, area);
+    shrink(point);
 }

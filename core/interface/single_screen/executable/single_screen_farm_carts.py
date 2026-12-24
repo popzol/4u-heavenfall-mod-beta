@@ -7,7 +7,7 @@ none) at 0xA844B8; three carts write 0. In single-screen mode the layout is scal
 but a root group's translate is not under the layout's nulls, so these drops land in full-size pixels and the cards go
 past the bottom of the screen. This patch rewrites the two immediates as the drops times the layout's factor, rounded
 to whole pixels (the instruction loads an integer). The words are checked first; the version maps carry them
-unchanged (the update's and both base games' bytes: `tests/interface/single_screen/test_single_screen_farm_carts.py`).
+unchanged (the update's and both base games' bytes: `tests/interface/single_screen/test_single_screen_code.py`).
 """
 
 import struct

@@ -118,10 +118,8 @@ LANGUAGES = ("jpn", "eng", "fre", "spa", "ger", "ita")   # by game control + 0x1
 LINE_CHARS = 16
 KINDS = 4
 MARKS_SIZE = 1268
-NO_WAY = -1.0                           # caravan_hall.c panel_way below 0: the touch screen's panel keeps its place
 ANGLE_PER_DEGREE = 182.04444885253906   # FUN_00a496b0's literal (0xA49B8C): u16 angle units per degree
 CARD_SIZE = 488                         # caravan_hall.c struct caravan_hall_card
-SIDE_WAY = 200                          # aspect_side_way: 200 (w - 1), how far a group moves to a side of the picture
 
 
 def _word(code: bytes, address: int) -> int:
@@ -247,20 +245,13 @@ def card_data(texts: dict[str, list[str]], curated: dict | None = None) -> bytes
     return bytes(out)
 
 
-def panel_way(single_screen: bool, edge_width: float = 1.0) -> float:
-    """caravan_hall.c panel_way: in single-screen mode how far the board grew to the right on the installed ratio's
-    picture (the interface `edge_width` times the game's width; aspect_side_way's units), NO_WAY on the touch screen."""
-    return SIDE_WAY * (edge_width - 1.0) if single_screen else NO_WAY
-
-
-def marks_data(layouts: bool = True, curated: dict | None = None, single_screen: bool = False,
-               edge_width: float = 1.0) -> bytes:
+def marks_data(layouts: bool = True, curated: dict | None = None, single_screen: bool = False) -> bytes:
     """The block caravan_hall_marks (caravan_hall.c struct caravan_hall_marks): the panes' name hashes (layout.py:
     the two panels' and R alone's beside the X hint), the orange, the Caravan's quests and the Hall's town kinds
     (curated/difficulty.json caravan_hall), whether the run's layouts have the panes (`layouts`), the panel's place
-    (the touch screen's, or with `single_screen` the top screen's, its board grown to an interface `edge_width`
-    times the game's width) and its lines of each text language the game can run in, as the current game's files
-    take them (MH4G: its chosen language in every slot)."""
+    (the touch screen's, or with `single_screen` the top screen's at the game's 5:3, from where it follows the
+    picture's side) and its lines of each text language the game can run in, as the current game's files take them
+    (MH4G: its chosen language in every slot)."""
     settings = panes.load_settings(curated)
     rule = load_tuning()["caravan_hall"]
     kinds = rule["town_kinds"]
@@ -278,7 +269,7 @@ def marks_data(layouts: bool = True, curated: dict | None = None, single_screen:
     out += struct.pack("<IHBB4B", red | green << 8 | blue << 16 | alpha << 24, rule["max_quest"], len(kinds),
                        int(layouts), *kinds, *[0] * (KINDS - len(kinds)))
     screen = geometry.SCREEN_SIZES["top" if single_screen else "bottom"][0]
-    out += struct.pack("<3f", *panes.panel_place(screen, settings), panel_way(single_screen, edge_width))
+    out += struct.pack("<2fI", *panes.panel_place(screen, settings), int(single_screen))
     files = game_layout.languages()
     for lang in LANGUAGES:      # a language the game has no files of (MH4U's Japanese): English; MH4G: its own
         for view in panes.VIEWS:
@@ -292,18 +283,17 @@ def marks_data(layouts: bool = True, curated: dict | None = None, single_screen:
 
 def patch_caravan_hall(code: bytes, layout: Layout | None = None, option: int | None = None,
                        seamless: int | None = None, marks: bool = False, single_screen: bool = False,
-                       edge_width: float = 1.0, card: dict[str, list[str]] | None = None, caravan: bool = True,
+                       card: dict[str, list[str]] | None = None, caravan: bool = True,
                        expeditions: int | bool | None = False) -> bytes:
     """`code` (the update's executable, extended) with the Caravan's quests at the Hall's counters. `option`: the
     number of Mod Settings' row (mod_options.py OPTION_IDS caravan_quests) when the build has it; `seamless`: the
     number of Seamless Co-op's row (OPTION_IDS seamless_coop), at On which the Caravan's quests are on; `marks`: the
     run's layouts have the panel's and the marks' panes (layout.caravan_files), which the code shows only then;
-    `single_screen`: the cards are on the top screen, whose board grows to an interface `edge_width` times the game's
-    width (the installed aspect ratio's, with its backdrops grown; 1 without); `card`: the join card's lines of each
-    language (layout.card_texts), none without the game's files. `caravan` False: no Caravan in the Hall, only the
-    posted expeditions' quests in the Hall's list (`expeditions`: False the build posts none, None or the number of
-    the row (mod_options.py OPTION_IDS seamless_coop) that turns them on). Run inside session.recording() (the
-    blocks are the town's pack's)."""
+    `single_screen`: the cards are on the top screen, whose board covers the picture at every aspect ratio; `card`:
+    the join card's lines of each language (layout.card_texts), none without the game's files. `caravan` False: no
+    Caravan in the Hall, only the posted expeditions' quests in the Hall's list (`expeditions`: False the build posts
+    none, None or the number of the row (mod_options.py OPTION_IDS seamless_coop) that turns them on). Run inside
+    session.recording() (the blocks are the town's pack's)."""
     if not supports_caravan_hall(code):
         raise CodeSpaceError("unexpected code at the quest lists' load or the counter's cards: the Caravan's quests in "
                              "the Hall need the update's executable (or it is already patched)")
@@ -327,7 +317,7 @@ def patch_caravan_hall(code: bytes, layout: Layout | None = None, option: int | 
     layout.place(out, LIST, struct.pack(f"<{len(ids)}H", *ids).ljust(size, b"\0"))
     layout.place(out, EXPEDITION_LIST, struct.pack(f"<{len(exp_ids)}H", *exp_ids).ljust(exp_size, b"\0"))
     layout.place(out, VILLAGE_LIST, struct.pack(f"<{len(village) + 1}H", own, *village).ljust(village_size, b"\0"))
-    layout.place(out, MARKS, marks_data(marks, single_screen=single_screen, edge_width=edge_width))
+    layout.place(out, MARKS, marks_data(marks, single_screen=single_screen))
     villages = marks and supports_village_lists(bytes(out), layout)   # the board's layout is in the lobby's ARC (marks)
     layout.place(out, VILLAGE, village_data(villages))
     layout.place(out, CARD, card_data(card or {}))

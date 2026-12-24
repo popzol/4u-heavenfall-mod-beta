@@ -236,9 +236,8 @@ struct caravan_hall_marks {       /* the block caravan_hall_marks (caravan_hall.
     u8 kinds[KINDS];
     float panel_x;                /* the panels' null (their right edge, their middle) in the cards' group, in layout */
     float panel_y;                /* units: the board's bottom right corner at the game's 5:3 picture; */
-    float panel_way;              /* single-screen mode: how far the board grows to the right on the installed ratio's
-                                     picture (aspect_side_way's units), the most the panel follows the picture's side;
-                                     below 0: the touch screen, which keeps its place */
+    u32 top_screen;               /* 1: single-screen mode, whose board covers the picture at every ratio, so the
+                                     panel follows the picture's side; 0: the touch screen, which keeps its place */
     u16 text[LANGUAGES][VIEWS][LINES][LINE_CHARS];   /* the lines, 0-ended unless full */
 };
 _Static_assert(sizeof(struct caravan_hall_marks) == 1268, "caravan_hall.py MARKS_SIZE");
@@ -521,22 +520,20 @@ static void panel_texts(u32 group, u32 view)
     }
 }
 
-/* The panel `view`'s null at the board's bottom right corner: in single-screen mode the board grew to the installed
-   ratio's picture (panel_way), so the panel follows the picture's right side as far as the board goes */
+/* The panel `view`'s null at the board's bottom right corner: in single-screen mode the board covers the picture of the
+   ratio in use (cheats/aspect_ratio.c aspect_draw), so the panel goes as far as the picture's right side does */
 static void panel_place(u32 group, u32 view)
 {
     const struct caravan_hall_marks *m = &caravan_hall_marks;
     u32 key[2] = {m->panel[view], 0};
     struct ref r;
-    float *null, way = 0.0f;
+    float *null;
 
     r.node = 0;
     group_null_ref(&r, group, key);
     if (r.node == 0 || (null = *(float **)(r.node + NODE_DATA)) == 0)
         return;
-    if (m->panel_way > 0.0f && aspect_side_way > 0.0f)
-        way = aspect_side_way < m->panel_way ? aspect_side_way : m->panel_way;
-    null[NULL_X] = m->panel_x - way;            /* a layout's x grows to the left */
+    null[NULL_X] = m->panel_x - (m->top_screen ? aspect_side_way : 0.0f);     /* a layout's x grows to the left */
     null[NULL_Y] = m->panel_y;
     kit_sprite_changed(&r);
 }
@@ -551,7 +548,7 @@ static int heading_shown(u8 *lobby, const u8 *counter)
 /* ... and the tab is in the board's bottom right corner: on the touch screen (single-screen mode hides the tab) */
 static int tab_shown(u8 *lobby, const u8 *counter)
 {
-    return caravan_hall_marks.panel_way < 0.0f && heading_shown(lobby, counter);
+    return !caravan_hall_marks.top_screen && heading_shown(lobby, counter);
 }
 
 /* The panel of the view `view`: its name's, or R alone while the counter shows the Caravan's Low / High tab in the

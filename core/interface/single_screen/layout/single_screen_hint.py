@@ -95,7 +95,7 @@ class MapHint:
 
     def for_language(self, language: str) -> "MapHint":
         """The hint as `language`'s files get it: its own `right` when it has one."""
-        return replace(self, right=self.rights.get(game_layout.rules_language(language), self.right))
+        return replace(self, right=self.rights.get(game_layout.current().text_key(language), self.right))
 
     @property
     def box(self) -> tuple[float, float]:
@@ -112,10 +112,19 @@ def _fail(where: str, what: str) -> ValueError:
     return ValueError(f"single_screen.json, world_map_hint{where}: {what}")
 
 
-def _number(value: object, where: str, low: float, high: float) -> float:
+def _number(value: object, where: str, low: float, high: float, fail=_fail) -> float:
     if isinstance(value, bool) or not isinstance(value, int | float) or not low <= value <= high:
-        raise _fail(where, f"a number from {low} to {high}")
+        raise fail(where, f"a number from {low} to {high}")
     return float(value)
+
+
+def _hint_rights(rights: object, width: float, text_left: float, fail) -> dict[str, float]:
+    languages = (*LANGUAGES, game_layout.JPN)
+    if not isinstance(rights, dict) or not set(rights) <= set(languages):
+        raise fail(", right_by_language", f"language -> right, the languages among {', '.join(languages)}")
+    return {language: check_right(_number(value, ", right_by_language", -SCREEN_WIDTH, SCREEN_WIDTH, fail),
+                                  width, text_left, fail)
+            for language, value in rights.items()}
 
 
 def _name(value: object, where: str) -> str:
@@ -189,20 +198,14 @@ def map_hint_settings(path: Path = SETTINGS_FILE) -> MapHint:
     hint_scale = _number(record["scale"], ", scale", *SCALE_LIMITS)
     text_rect = _rect(text["rect"], ", text, rect", box)
 
-    def a_right(value: object, where: str) -> float:
-        return check_right(_number(value, where, -SCREEN_WIDTH, SCREEN_WIDTH), box[0] * hint_scale,
-                           text_rect[0] * hint_scale, _fail)
-
-    rights = record["right_by_language"]
-    if not isinstance(rights, dict) or not set(rights) <= set(LANGUAGES):
-        raise _fail(", right_by_language", f"language -> right, the languages among {', '.join(LANGUAGES)}")
-    return MapHint(_name(record["layout"], ", layout"), _name(record["group"], ", group"),
-                   a_right(record["right"], ", right"),
+    width, text_left = box[0] * hint_scale, text_rect[0] * hint_scale
+    right = check_right(_number(record["right"], ", right", -SCREEN_WIDTH, SCREEN_WIDTH), width, text_left, _fail)
+    return MapHint(_name(record["layout"], ", layout"), _name(record["group"], ", group"), right,
                    _number(record["top"], ", top", 0, SCREEN_HEIGHT), box, tuple(sprites),
                    _template(icon["template"], ", icon"), _rect(icon["rect"], ", icon, rect", box), cells,
                    _template(text["template"], ", text"), text_rect,
                    scale, spaces, file, ident, hint_scale,
-                   {language: a_right(value, ", right_by_language") for language, value in rights.items()})
+                   _hint_rights(record["right_by_language"], width, text_left, _fail))
 
 
 @dataclass(frozen=True)
@@ -232,7 +235,7 @@ def key_row_settings(path: Path = SETTINGS_FILE) -> KeyRow:
     if not isinstance(shifts, dict) or not shifts:
         raise _row_fail(", shifts", "row -> {language: pixels}")
     for row, by_language in shifts.items():
-        if not isinstance(by_language, dict) or set(by_language) != set(LANGUAGES) or any(
+        if not isinstance(by_language, dict) or set(by_language) - {game_layout.JPN} != set(LANGUAGES) or any(
                 isinstance(v, bool) or not isinstance(v, int | float) or abs(v) > SCREEN_WIDTH
                 for v in by_language.values()):
             raise _row_fail(f", shifts, {row}", f"pixels for each language: {', '.join(LANGUAGES)}")
@@ -255,7 +258,7 @@ def scale_key_rows(layout: Layout, rows: KeyRow, language: str) -> None:
         x, y = row.position
         # a child at screen x X goes to 400 + s (X - 400) + shift (layout x grows to the left: screen x = 200 - x); the
         # row's own point is its top, which stays
-        row.position = (s * (x + SCREEN_WIDTH / 2) - SCREEN_WIDTH / 2 - shifts[game_layout.rules_language(language)], y)
+        row.position = (s * (x + SCREEN_WIDTH / 2) - SCREEN_WIDTH / 2 - game_layout.pick(shifts, language), y)
         row.scale = (s, s)
 
 

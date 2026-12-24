@@ -151,6 +151,7 @@ enum { G_LEFT, G_RIGHT, G_ROWS, G_KEYS, G_CURSOR, G_CUE, GROUPS };
 #define SMITH_STATUS 0xE2C
 #define SMITH_KIND 0x2C
 #define SMITH_HAMMER 'H'
+#define SMITH_GEMMA 'K'          /* Gemma, the Elder Hall's blacksmith (gameplay/elder_hall_forge/): the same kind */
 #define HAMMER_ALONE 3           /* FUN_009d61e4's kind for that blacksmith; else hammer_kind() picks 1 or 2 */
 #define SAVE_MONEY SAVE_OBJ(0x90)    /* the save object: zenny; its data: */
 #define DATA_GENDER 0x18         /* 0 male */
@@ -1768,8 +1769,8 @@ static void buy_ask(u32 obj, const struct look *l)
 }
 
 /* Yes: as the forge does (FUN_009ca7e8), without making any gear: the model closes, the hammer scene starts (none with
-   Mod Settings' Skip Forging Scene on: layered_scene_kind), the money and the materials go, the panels hide; the look is
-   bought and on. */
+   Mod Settings' Skip Forging Scene on: layered_scene_kind; HAMMER_ALONE for The Man and for Gemma in the Elder Hall),
+   the money and the materials go, the panels hide; the look is bought and on. */
 static void buy(u32 obj)
 {
     struct look l;
@@ -1777,7 +1778,8 @@ static void buy(u32 obj)
     const struct recipe *recipe = recipe_of(&l);
     u32 kind, mask;
     preview_close(obj);
-    if (*(u8 *)(*(u32 *)(*(u32 *)(obj + OBJ_FORGER) + SMITH_STATUS) + SMITH_KIND) == SMITH_HAMMER)
+    u8 smith = *(u8 *)(*(u32 *)(*(u32 *)(obj + OBJ_FORGER) + SMITH_STATUS) + SMITH_KIND);
+    if (smith == SMITH_HAMMER || smith == SMITH_GEMMA)
         kind = HAMMER_ALONE;
     else
         kind = hammer_kind(obj) ? 2 : 1;

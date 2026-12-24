@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING
 
 from core.equipment.layered.felyne_looks import MESSAGES, NO_LOOKS, FelyneLooks, felyne_data
 from core.equipment.layered.layered_rules import Relics, layered_rules, relic_trim
-from core.equipment.layered.layered_sets_save import place_layered_sets_save
+from core.equipment.layered.layered_sets_save import ensure_layered_sets_save
 from core.equipment.layered.looks import NO_ARMOR as NO_ARMOR      # layered_state's "no model" (tests read it here)
 from core.equipment.layered.looks import NOTHING_KEY, STATE_PARTS, STATE_WEAPONS, Looks, load_looks
 from core.equipment.layered.menu_layout import forge_screen_data
@@ -828,6 +828,6 @@ def patch_layered_equipment(code: bytes, layout: Layout | None = None, looks: Lo
             layout.hook(out, at, symbol("layered_smithy_cursor"), calls=CURSOR_INIT)
         layout.reserve(out, LAUNCHER_OPTIONS)
     # The Layered Sets and Combined Sets' save: their files at the card's save and load (layered_sets_save.py; its
-    # hooks only where both sites are the update's)
-    place_layered_sets_save(out, layout)
+    # hooks only where both sites are the update's), unless battle music placed it before
+    ensure_layered_sets_save(out, layout)
     return bytes(out)

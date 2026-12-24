@@ -9,10 +9,12 @@ Two sites of the card's save and load, each one instruction replaced by `bl` to 
 * LOAD_AT, FUN_002ae018 (the card's read step): its `cmp r0, #0` on the reader's answer (FUN_002adc98). When the
   reader took the card, layered_sets_load(task) reads the pair into the image.
 
-Applied with Layered Gear (patch_layered_equipment), in both editions. The code and the variables are placed in every
-such build (the town's screens call layered_sets_now); the hooks only where both sites hold the update's
-instructions (every version's map pairs them; MH4G's by hand).
-Elsewhere the data word stays 0, and layered_sets_now answers 0: no set is made that no file would keep.
+Applied with Layered Gear (patch_layered_equipment) and with battle music, whose block is in the same files, in both
+editions: each calls `ensure_layered_sets_save`, which places it once per build.
+The code and the variables are placed in every such build (the town's screens call layered_sets_now); the hooks only
+where both sites hold the update's instructions (every version's map pairs them; MH4G's by hand). Elsewhere the data
+word stays 0, and layered_sets_now answers 0: no set is made that no file
+would keep.
 """
 
 import struct
@@ -97,8 +99,19 @@ def place_layered_sets_save(code: bytearray, layout: Layout) -> bool:
     return hooked
 
 
+def ensure_layered_sets_save(code: bytearray, layout: Layout) -> bool:
+    """The Layered Sets' save in `code` (in place) exactly once, whoever asks first and however often:
+    `place_layered_sets_save`, or nothing when `code` already holds it. True when its hooks are placed (False: no file
+    keeps the sets nor the battle music's block, and the accessors answer 0)."""
+    block = layout.block(CODE)
+    start = block.address - BASE_ADDRESS
+    if code[start:start + len(block.data)] != block.data:
+        return place_layered_sets_save(code, layout)
+    return struct.unpack_from("<I", code, layout.address(DATA) - BASE_ADDRESS)[0] == 1
+
+
 def patch_layered_sets_save(code: bytes, layout: Layout | None = None) -> bytes:
-    """`code` (the update's executable) with the Layered Sets' save placed (place_layered_sets_save)."""
+    """`code` (the update's executable) with the Layered Sets' save placed, once (ensure_layered_sets_save)."""
     out = bytearray(code)
-    place_layered_sets_save(out, layout or load_layout())
+    ensure_layered_sets_save(out, layout or load_layout())
     return bytes(out)

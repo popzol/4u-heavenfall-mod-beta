@@ -4,18 +4,20 @@ equipment/new_gear/new_weapons.py fills them.
 
 Every class has the same room for new weapons, ROOM. The save marks an id in three bit arrays, and a class's own bits
 end 40 (the Insect Glaive) to 73 ids past its last; the ids past them are marked on bits no piece of the game uses
-(equipment/new_gear/weapon_marks.py; section "The save" of the doc), up to 80 per class (`weapon_marks.MARKED`).
-ROOM is 80: Astalos and three more ports of his size after the 40 ids the first five ported monsters took. A class of
-the game keeps its tables where they are; its new weapons' records (the game's view of a record, in
-`new_weapon_stats`) and upgrade records (in `new_weapon_upgrades`) follow each other in the order of `WEAPON_CLASSES`.
+(equipment/new_gear/weapon_marks.py; section "The save" of the doc), up to 80 per class (`weapon_marks.MARKED`), then
+80 more in a region of the sets block (MARK_REGION_*). ROOM is 97: after the 80 the earlier ports took, Barioth takes
+slots 80-84, Shogun Ceanataur 85-90 and Malfestio 91-96. A class of the game keeps its tables where they
+are; its new weapons' records (the game's view of a record, in `new_weapon_stats`) and upgrade records (in
+`new_weapon_upgrades`) follow each other in the order of `WEAPON_CLASSES`.
 """
 
 from core.equipment.tables.layout import WEAPON_CLASSES
 
 FEATURE = "new_weapons"
-ROOM = 80                    # new weapons per class (at most weapon_marks.MARKED)
-SHARPNESS_ROOM = 136         # new sharpness profiles (the game has OLD_PROFILES; a profile index is a byte:
-#                              119 + 136 < 256): the twelve monsters need up to 126
+ROOM = 97                    # new weapons per class (at most weapon_marks.marked_ids: 80 + MARK_REGION_ROWS)
+SHARPNESS_ROOM = 137         # new sharpness profiles: the game has OLD_PROFILES and a profile index is a byte,
+#                              so 119 + 137 = 256 fills it (index 255 is an ordinary profile: no reader treats it
+#                              apart); the trunk's ports ask all 137 (B569)
 OLD_PROFILES = 119
 SHARPNESS_RECORD_SIZE = 14
 ROW_SIZE = 16                # new_weapon_rows: one row per equipment type 7..20 (asm/new_weapons.s)
@@ -32,9 +34,26 @@ MARK_WINDOWS = 5             # the armor parts, types 1-5
 MARK_ROW_SIZE, MARK_WINDOW_SIZE = 8, 4
 MARK_TABLE_BYTES = MARK_ROW_SIZE * TYPES + MARK_WINDOW_SIZE * MARK_WINDOWS
 MARK_ACCESSORS = 6
-MARK_STUB_SIZE = 32
+MARK_STUB_SIZE = 36
 MARK_STUBS_BYTES = MARK_STUB_SIZE * MARK_ACCESSORS
-MARK_DEFINES = (f"MARK_FIRST_TYPE={FIRST_TYPE}", f"MARK_TYPES={TYPES}", f"MARK_WINDOWS={MARK_WINDOWS}")
+# The save's format (saved data: core/game/data/released/ids.json "weapon_marks/..."): the game's three mark arrays
+# (save data + MARK_ARRAY + n x MARK_ARRAY_SIZE: had it once, seen, new), the sets block in the save data (the
+# update's; game/executable/save_base.py "sets" gives a version's shift), and the marks' region in that block: three
+# sub-arrays of MARK_REGION_SUB bytes in the arrays' order; slot 80 + n of weapon class k is bit n x TYPES + k of each,
+# then from MARK_FELYNE_FROM the Felynes' reserved bits (kind j, its id `count + 39 + r`: bit MARK_FELYNE_FROM + r x 3
+# + j, r below MARK_FELYNE_ROWS; not used yet)
+MARK_ARRAY, MARK_ARRAY_SIZE = 0xCE14, 0x454
+SETS_AT = 0x12602
+MARK_REGION_AT = 0x2880
+MARK_REGION_SUB = 150
+MARK_REGION_ROWS = 80
+MARK_FELYNE_FROM = MARK_REGION_ROWS * TYPES
+MARK_FELYNE_ROWS = 26
+MARK_REGION = SETS_AT + MARK_REGION_AT             # from the save data's start
+MARK_DEFINES = (f"MARK_FIRST_TYPE={FIRST_TYPE}", f"MARK_TYPES={TYPES}", f"MARK_WINDOWS={MARK_WINDOWS}",
+                f"MARK_REGION={MARK_REGION:#x}", f"MARK_REGION_SUB={MARK_REGION_SUB}",
+                f"MARK_REGION_ROWS={MARK_REGION_ROWS}", f"MARK_ARRAY={MARK_ARRAY:#x}",
+                f"MARK_ARRAY_SIZE={MARK_ARRAY_SIZE:#x}")
 
 
 def _areas(size) -> tuple[dict[str, int], int]:

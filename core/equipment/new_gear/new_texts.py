@@ -32,7 +32,8 @@ from dataclasses import dataclass
 from core.game.files import game_layout
 from core.game.files.text import common_texts, japanese
 from core.game.files.text.common_texts import (  # noqa: F401  (re-exported: the callers import them from here)
-    LANGUAGES, CommonTextError, Texts, common_arc, common_text_paths, complete_texts, remove_common_text_files,
+    LANGUAGES, CommonTextError, Texts, common_arc, common_text_paths, complete_texts, plan_texts,
+    remove_common_text_files,
 )
 from core.game.files.text.lmd import Lmd
 from core.equipment.new_gear.gear_descriptions import HUNTER_LISTS
@@ -291,7 +292,7 @@ def level_names(first: Texts, count: int) -> list[dict[str, str]]:
     ): the line's first name and a Roman numeral, "Poetic Bell I" ...
     "Poetic Bell VI", in every language, each fitted to the game's box (`tidy_names`). The Roman numeral is kept whole
     when the name is cut (`fit_name`)."""
-    first = complete_texts(first, "weapon line")
+    first = plan_texts(first, "weapon line")
     return [tidy_names({lang: f"{text} {_roman(n)}" for lang, text in first.items()}, "weapon")
             for n in range(1, count + 1)]
 
@@ -304,7 +305,7 @@ def g_step_names(steps: Sequence[Texts], best: Texts) -> list[dict[str, str]]:
     (`tidy_names`)."""
     out, previous, run = [], None, 0
     for n, step in enumerate(steps):
-        raw = complete_texts(best if n == len(steps) - 1 else step, "G rank step")
+        raw = plan_texts(best if n == len(steps) - 1 else step, "G rank step")
         run = run + 1 if previous == raw else 0
         names = {lang: text + "+" * run for lang, text in raw.items()}
         out.append(tidy_names(names, "weapon"))
@@ -315,5 +316,5 @@ def g_step_names(steps: Sequence[Texts], best: Texts) -> list[dict[str, str]]:
 def line_descriptions(levels: int, g_steps: int, first: Texts, last: Texts) -> list[dict[str, str]]:
     """The description of each weapon of a ported line: the first form's text (`first`: MH Generations' line) for the
     `levels` of MH Generations, the final form's (`last`) for its `g_steps` G rank steps."""
-    first, last = complete_texts(first, "line description"), complete_texts(last, "line description")
+    first, last = plan_texts(first, "line description"), plan_texts(last, "line description")
     return [dict(first) for _ in range(levels)] + [dict(last) for _ in range(g_steps)]

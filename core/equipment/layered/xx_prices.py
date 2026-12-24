@@ -236,6 +236,26 @@ def material_records(recipes: Mapping, materials, rules: dict,
     return out
 
 
+def kept_ported(records: dict, ported: Mapping[str, tuple[str, PortedMonster]], families: Families,
+                rules: dict) -> None:
+    """Give the records of `material_records` of a ported monster whose XX materials every run keeps (Barioth: his
+    released rare materials stay defined and traded in every run, so he has no `ported` key in xx_materials.json) the
+    part of a run with him: {"ported": {"key", "materials": [[English name, units]]}} his items of the look's rank
+    (ported_prices.ported_first_materials), as `xx_records` writes it for a ported monster's other looks. The record's
+    own `materials`, `shown_rank` and `forge` stay as they were: a run without him reads the same price as before.
+    `ported`: his name -> (his key, his drops)."""
+    from core.equipment.layered.ported_prices import ported_first_materials
+    for looks in records.values():
+        for record in looks.values():
+            if record["monster"] not in ported:
+                continue
+            key, monster = ported[record["monster"]]
+            found = ported_first_materials(monster, families, record["rank"], rules)
+            if found is not None:
+                record["ported"] = {"key": key, "materials": [[monster.english[item], units]
+                                                              for item, units in found[0]]}
+
+
 def _shown(rank: int, shown: int) -> dict:
     """A record's "shown_rank" when its look is listed under a higher rank than its own (prices.shown_rank)."""
     return {"shown_rank": shown} if shown > rank else {}

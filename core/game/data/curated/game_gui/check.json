@@ -1,9 +1,118 @@
 {
-  "description": "The arrangement checker's rules and limits: required_modes are the modes where every recorded screen must match exactly one screen (in the others at most one); unarranged lists, per mode, the recorded screens that match none on purpose (signature: the recorded screen's, as tools/ui/ui.py show prints it; why: the reason, Spanish); a pixel is a block's when its alpha reaches coverage_alpha (0-1); two blocks overlap when they share more than overlap_pixels pixels; a block leaves its screen when its pictures pass the edge by more than outside_pixels; pool_reserve is what the mod's other layouts take from each GUI pool (the frames, hints, players' box: 296 nulls at the worst scene measured).",
+  "description": "The arrangement checker's rules and limits: required_modes are the modes where every recorded screen must match exactly one screen (in the others at most one); unarranged lists, per mode, the recorded screens that match none on purpose (signature: the recorded screen's, as tools/ui/ui.py show prints it; why: the reason, Spanish); a pixel is a block's when its alpha reaches coverage_alpha (0-1); two blocks overlap when they share more than overlap_pixels pixels; a block leaves its screen when its pictures pass the edge by more than outside_pixels; pool_reserve is what the mod's other layouts take from each GUI pool (the frames, hints, players' box: 296 nulls at the worst scene measured). aspect: what the checks at the other aspect ratios (check.py, 'The picture's other shapes') cannot read from the files; names are patterns of root groups. screens: menus no engine screen, frames scene or description place describes: the groups shown that tell them, or a flag the description panel's places wait for (shown) and the panels each is made of, whose groups keep together (panels). columns: layouts, and panels by name, whose groups keep to more than one side of a wide picture on purpose. left_out: per screen, the groups the checks skip, since the game never shows them there or its code moves them. At the Palico's gear menu the game shows the help text alone: the pages opened from it show the key hint, and each hides it before it comes back. At a layout alone (layout and its name): a piece of equipment's slots, whose detail an item's quantity arrows are not up with, and the lobby's icons, which stay on the touch screen while the town's name goes up. The DLC menus load help lines of their own (ui520_help01, ui540_help): the description panel is taken as not up over them, which no recorded screen shows either way. In a quest's chat the panel is smaller at a full-size HUD and grows to its size on a wider picture: its shadow meets its window by half a pixel there, and its button leaves the tallest of the log's three grounds, which the panel lies on at every ratio. window_gap: a small window whose side is within these pixels of a panel's opens from it, so both go to one side of a wide picture; window_edge: a panel this close to the frame's side is a column that stands at it, not such a window. apart: of the screens, those none of whose panels may cover another, at 5:3 either. runs_on: groups whose art goes on past the frame's edge, so a bigger picture may show more of it.",
   "required_modes": ["single_screen"],
   "unarranged": {"single_screen": [], "normal": []},
   "coverage_alpha": 0.5,
   "overlap_pixels": 0,
   "outside_pixels": 0,
-  "pool_reserve": {"groups": 0, "nulls": 325, "sprites": 0, "texts": 0, "boundaries": 0}
+  "pool_reserve": {"groups": 0, "nulls": 325, "sprites": 0, "texts": 0, "boundaries": 0},
+  "aspect": {
+    "screens": {
+      "quest counter": {
+        "shown": ["ui409_boad_haikei", "ui409_list"],
+        "panels": [["ui409_*", "ui410_*", "ui036_yazi00"], ["ui408_*"]]
+      },
+      "character creation": {"shown": ["ui800_l_midashi"], "panels": [["ui800_*", "ui415_*"], ["ui802_*"]]},
+      "Item Box menu": {"shown": ["ui406_listwaku00"], "panels": [["ui406_listwaku00", "ui406_subwaku0[013]"]]},
+      "help window": {"shown": ["ui011_l_bg"], "panels": [["ui011_*", "ui036_yazi00"]]},
+      "arena quest list": {
+        "shown": ["ui495_boad_haikei", "ui409_list"],
+        "panels": [["ui409_*", "ui410_*", "ui036_yazi00"]]
+      },
+      "arena menu": {
+        "shown": ["ui495_boad_haikei"],
+        "panels": [["ui495_tougijyo", "ui410_*"]]
+      },
+      "arena leaderboards": {
+        "shown": ["ui496_BG", "ui409_list"],
+        "panels": [["ui409_list", "ui496_info_ranking", "ui496_help0[01]"]]
+      },
+      "arena leaderboards, a quest": {
+        "shown": ["ui496_BG", "ui495_ranking"],
+        "panels": [["ui495_ranking", "ui495_member", "ui496_time_ranking", "ui496_help0[01]"]]
+      },
+      "melding pot": {
+        "shown": ["ui474_base00", "ui474_omamori00"],
+        "panels": [["ui410_*"], ["ui474_title00", "ui474_omamori00"], ["ui401_koumoku00", "ui401_koumoku_carsor"]]
+      },
+      "melding pot question": {
+        "shown": ["ui474_sentaku"],
+        "panels": [["ui473_yoyaku"], ["ui474_title00", "ui474_omamori00", "ui474_sentaku"], ["ui402_hituyo01"],
+                   ["ui006_button0[01]"]]
+      },
+      "Song Select": {
+        "shown": ["ui443_list", "ui443_midasi", "ui443_cur", "ui036_yazi00"],
+        "panels": [["ui443_*", "ui036_yazi00", "ui410_*"]]
+      },
+      "Mod Settings": {"shown": ["mod_settings.open", "ui020_listwaku00"], "panels": [["ui020_*", "ui036_yazi02"]]},
+      "START menu": {"shown": ["ui020_listwaku00"], "panels": [["ui020_*", "ui036_yazi02"]]},
+      "notes list": {"shown": ["ui440_listwaku00"], "panels": [["ui440_listwaku00", "ui440_subwaku*"]]},
+      "help topics": {"shown": ["ui560_l_kami"], "panels": [["ui560_*", "ui036_yazi01"]]},
+      "Hunter Search": {"shown": ["ui060_bg"], "panels": [["ui060_*", "ui036_yazi01"]]},
+      "online menu": {"shown": ["ui530_ui530"], "panels": [["ui530_*", "ui036_yazi01"]]},
+      "Ignore List": {"shown": ["ui531_ui531"], "panels": [["ui531_*", "ui036_yazi01"]]},
+      "quest combining list": {"shown": ["ui212_subwaku01"], "panels": [["ui212_*"]]},
+      "DLC quests": {"shown": ["ui520_menu"], "panels": [["ui520_*", "ui521_*"]]},
+      "DLC messages": {"shown": ["ui540_menu"], "panels": [["ui540_*", "ui541_*"]]},
+      "quest rewards": {
+        "shown": ["ui209_l_housyu"],
+        "panels": [["ui012_l_koumoku", "ui012_l_time", "ui209_l_syousai", "ui209_box_aki", "ui006_help00"],
+                   ["ui209_l_waku_01", "ui209_l_housyu", "ui209_l_itemtext", "ui209_yazi01"]]
+      },
+      "wyceum question": {"shown": ["ui456_l_kami"], "panels": [["ui006_help00", "ui006_button0[01]"]]},
+      "arena choice": {"shown": ["ui497_ui497"], "panels": [["ui497_ui497", "ui498_b_waku00"]]},
+      "item box": {"shown": ["ui400_boxwaku00"], "panels": [["ui400_box*", "ui006_key_assign"]]},
+      "canteen": {
+        "shown": ["ui419_l_bg"],
+        "panels": [["ui418_*", "ui419_l_fukidashi", "ui006_button0[0-2]"],
+                   ["ui419_l_kami", "ui419_l_tab*", "ui419_l_top_*", "ui419_yajirushi", "ui006_help0[01]"]]
+      },
+      "skills list": {
+        "shown": ["ui412_shitawaku00", "ui034_b_waku00"],
+        "panels": [["ui412_shitawaku00", "ui006_key_assign"], ["ui034_b_waku00", "ui412_hatudo00", "ui006_help0[01]"]]
+      },
+      "trades claim": {
+        "shown": ["ui404_subwaku01", "ui405_l_bg"],
+        "panels": [["ui404_subwaku01", "ui404_item_syousai01", "ui404_item_b01", "ui404_mozi", "ui404_line",
+                    "ui404_pouch_box"], ["ui404_l_*"]]
+      },
+      "world map": {
+        "shown": ["ui430_l_worldmap"],
+        "panels": [["ui430_l_uraita", "ui430_l_worldmap", "ui430_l_kami_*", "ui430_l_tansaku"]]
+      },
+      "palico gear": {"shown": ["ui470_base", "ui470_top"], "panels": [["ui470_top", "ui470_sub"]]},
+      "palico lists": {
+        "shown": ["ui470_base", "ui470_regular01"],
+        "panels": [["ui470_main_waku01", "ui470_regular01", "ui470_soubi_naiyo", "ui470_set00"]]
+      },
+      "meownster hunters": {
+        "shown": ["ui480_otomo_stu_kyotu"],
+        "panels": [["ui480_otomo_stu_kyotu", "ui481_otomo_list", "ui481_l_menu", "ui481_neko_event", "ui481_yajiL",
+                    "ui036_yazi00"],
+                   ["ui480_neko_event", "ui480_ryo_ori", "ui480_mon_ori", "ui481_page", "ui481_rank"]]
+      },
+      "saved games": {"shown": ["ui803_continue"], "panels": [["ui803_continue", "ui803_convertmark"]]},
+      "guild card list": {"shown": ["ui504_BG"], "panels": [["ui504_guildcard_list", "ui036_yazi00"]]},
+      "guild card titles": {"shown": ["ui503_BG"], "panels": [["ui503_syogo_window", "ui036_yazi00"]]}
+    },
+    "columns": ["ui036", "ui404", "ui419", "ui430", "ui470", "ui480", "ui481", "ui498", "ui803", "help: canteen",
+                "help: item box", "frames: equip box", "frames: my set prompt", "frames: skills list"],
+    "left_out": {
+      "8[4-9] courier*": ["ui510_otomo_status"],
+      "90 guild_quests": ["ui510_otomo_status"],
+      "frames: palico sets*": ["ui470_main_waku01", "ui417_p_cursor"],
+      "layout ui400": ["ui400_slot0[0-2]"],
+      "layout ui421": ["ui421_bg_mark"],
+      "frames: palico gear": ["ui006_key_assign"],
+      "frames: layered sets": ["ui031_hatudo00", "ui031_antivirus"],
+      "frames: my set*": ["ui031_hatudo00", "ui031_antivirus"],
+      "DLC *": ["ui006_help0[01]"],
+      "frames: quest chat": ["ui038_shadow01", "ui005_kaiwa04"]
+    },
+    "runs_on": ["ui006_key_assign", "ui026_yazi0*", "ui036_yazi0*", "ui409_list", "ui520_*",
+                "ui540_*", "ui700_search", "ui803_top_menu"],
+    "apart": ["melding pot", "melding pot question"],
+    "window_gap": 8,
+    "window_edge": 24
+  }
 }

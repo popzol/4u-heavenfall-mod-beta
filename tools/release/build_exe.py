@@ -64,6 +64,7 @@ ASSET_FOLDERS = (
     "interface/radial_menu/art",    # the item wheel's picture and its cells
     "interface/hud/art",            # the target hint's HD glyph
     "interface/weapon_tree/art",    # the weapon tree's HD marks
+    "interface/button_icons/art",   # the other pads' buttons, small and HD
     "interface/item_marks/art",     # the item marks' HD stars and halo
     "gameplay/ultimate/art",        # the Ultimate Move's ring and its HD picture
 )
@@ -74,10 +75,11 @@ RESOURCES = ASSET_FOLDERS + (
     "install/title/icon_48.png",
     "install/title/icon_24.png",
     "install/title/certs.bin",      # the CIA's certificate chain (install/title/cia.py)
-    # code_space.json: the code added to the executable, and the game versions' maps
+    # code_space/: the code added to the executable, and the game versions' maps
     "game/executable/generated",
     # the RAM manager's log's row numbers (diagnostics/memory_diag.py reads them; the Debug tab's option)
     "diagnostics/memory_diag.h",
+    "diagnostics/monster_debug/health.json",
     # the ported monsters' recordings of what the game's code does with its files
     "monsters/alatreon/recordings.json",
     "monsters/glavenus/recordings_em080.json",
@@ -88,12 +90,16 @@ RESOURCES = ASSET_FOLDERS + (
     "monsters/astalos/recordings_em081.json",
     "monsters/nargacuga/recordings_em037_00.json",
     "monsters/lagiacrus/recordings_em046_00.json",
+    "monsters/barioth/recordings_em042_00.json",
     # the Deviants' own recordings (their statics.c are their bases')
     "monsters/boltreaver/recordings_em081_04.json",
     "monsters/hellblade/recordings_em080_04.json",
     "monsters/soulseer/recordings_em082_04.json",
     "monsters/silverwind/recordings_em037_04.json",
     "monsters/thunderlord/recordings_em057_04.json",
+    "monsters/grimclaw/recordings_em032_04.json",
+    "monsters/shogun_ceanataur/recordings_em020_00.json",
+    "monsters/malfestio/recordings_em079_00.json",
     # read for the sizes of the shells' point tables (monsters/porting/proof_blocks.py)
     "monsters/alatreon/em050/statics.c",
     "monsters/glavenus/em080/statics.c",
@@ -105,6 +111,10 @@ RESOURCES = ASSET_FOLDERS + (
     "monsters/nargacuga/em037/static.c",
     "monsters/lagiacrus/em046/static.c",
     "monsters/thunderlord/em057/static.c",    # his base is not ported: his own, which his module data also reads
+    "monsters/grimclaw/em032/static.c",       # the same: Tigrex's class is not ported, his own
+    "monsters/barioth/em042/static.c",        # the same: his host Tigrex's class is not ported
+    "monsters/shogun_ceanataur/em020/static.c",   # his module data's writes (em020/statics.py)
+    "monsters/malfestio/em079/static.c",     # the same (em079/statics.py)
     "native/lib",                   # the native kernels' library
     "interface/mh4g_english",       # MH4G's English translation: its index and data (interface/mh4g_english/)
 )
@@ -113,20 +123,26 @@ ROOT_RESOURCES = ("extra_ost_volumes.json",)
 # Notices that go next to the exe in the zip.
 NOTICES = (("LICENSE", "LICENSE.txt"), ("tools/release/exe/THIRD_PARTY.txt", "THIRD_PARTY.txt"))
 
-# Not needed in the bundle: the music encoder's numpy (only tools use it), the test and research packages.
-EXCLUDES = ("numpy", "pytest", "_pytest", "xdist", "execnet", "unicorn", "capstone", "tkinter", "PySide6.QtNetwork")
+# Not needed in the bundle: the test and research packages. (numpy and QtMultimedia are: the Songs page reads the
+# player's audio with them; QtMultimedia does not load without QtNetwork.)
+EXCLUDES = ("pytest", "_pytest", "xdist", "execnet", "unicorn", "capstone", "tkinter")
 # Modules of the package only the tools use, left out of the bundle: the game GUI's pictures, checker, gallery and
-# the commands of tools/ui/ui.py, which need numpy. Nothing the program runs may import them
+# the commands of tools/ui/ui.py. Nothing the program runs may import them
 # (tests/tools/release/test_packaging.py).
 TOOLS_ONLY = ("core.interface.game_gui.check", "core.interface.game_gui.edit", "core.interface.game_gui.fidelity",
               "core.interface.game_gui.gallery", "core.interface.game_gui.render",
-              "core.install.title.patchset",           # the release patch sets' writer (numpy): tools/release only
-              "core.equipment.layered.alike",          # the Layered Gear looks' comparer (numpy, B115): its
+              "core.install.title.patchset",           # the release patch sets' writer: tools/release only
+              "core.equipment.layered.alike",          # the Layered Gear looks' comparer (B115): its
 #                                                        generated file is tools/build/build_layered_alike.py's
-              "core.equipment.mhgen.felyne_body_measure")   # the Felyne body's measures (numpy): its generated
+              "core.equipment.mhgen.felyne_body_measure")   # the Felyne body's measures: its generated
 #                                                        file is tools/build/build_felyne_body_skin.py's
-# The command line has no Qt.
-CLI_EXCLUDES = ("PySide6", "shiboken6")
+# The command line has no Qt and adds no songs.
+CLI_EXCLUDES = ("PySide6", "shiboken6", "numpy")
+# What the Songs page needs in the finished folder (globs under _internal/): `check` looks for each, because a missing
+# one only shows when a player adds a song.
+SONG_PARTS = ("numpy/_core/_multiarray_umath*", "PySide6/QtMultimedia*", "PySide6/QtNetwork*",
+              "PySide6/Qt6Multimedia.dll", "PySide6/Qt6Network.dll", "PySide6/avcodec-*.dll", "PySide6/avformat-*.dll",
+              "PySide6/avutil-*.dll", "PySide6/swresample-*.dll", "PySide6/plugins/multimedia/ffmpegmediaplugin.dll")
 # The updater (tools/release/exe/heavenfall_update.py) is one file with the standard library, these modules of the
 # package (tests/tools/release/test_packaging.py checks that it imports nothing else of `core`) and the packages of
 # its certificate check (install/self_update.py `trust_contexts`, B365; pinned in requirements-build.txt, the build
@@ -141,7 +157,7 @@ UPDATER_EXCLUDES = (*EXCLUDES, *CLI_EXCLUDES, "sqlite3", "unittest")
 # shows PNGs and its own texts): matched against the file's place in the bundle, `PySide6/...`. Without them the
 # folder is about 50 MB smaller.
 QT_DROPPED = (
-    r"PySide6/Qt6(Quick|Qml|Pdf|Svg|VirtualKeyboard|Network|OpenGL)",    # Qt modules the plugins depend on
+    r"PySide6/Qt6(Quick|Qml|Pdf|Svg|VirtualKeyboard|OpenGL)",    # Qt modules the plugins depend on
     r"PySide6/opengl32sw\.dll",                                          # the software OpenGL (20 MB)
     r"PySide6/translations/",                                            # Qt's own texts: the app has its own
     r"PySide6/plugins/(generic|iconengines|platforminputcontexts|networkinformation|tls)/",
@@ -285,12 +301,14 @@ def build(work: Path) -> Path:
 
 
 def check(folder: Path) -> None:
-    """Every resource is in the bundle, and the command line and the updater start."""
+    """Every resource and what the songs need are in the bundle, and the command line starts."""
     inner = folder / "_internal"
     missing = [str(Path(dest) / Path(src).name) for src, dest in data_files()
                if not (inner / dest / Path(src).name).is_file()]
     if missing:
         raise SystemExit(f"missing from the bundle ({len(missing)}): {missing[:5]}")
+    if missing := [part for part in SONG_PARTS if not any(inner.glob(part))]:
+        raise SystemExit(f"the Songs page would not work, the bundle lacks: {', '.join(missing)}")
     done = subprocess.run([str(folder / f"{CLI_NAME}.exe"), "--help"], capture_output=True, text=True, timeout=120)
     if done.returncode != 0 or "--rom" not in done.stdout:
         raise SystemExit(f"{CLI_NAME}.exe --help failed ({done.returncode}):\n{done.stdout}\n{done.stderr}")

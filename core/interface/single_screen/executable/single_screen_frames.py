@@ -51,8 +51,14 @@ PARAMS_AT = 4 + SCENE_SIZE * MAX_SCENES
 NAMES_AT = PARAMS_AT + PARAM_SIZE * MAX_SETS * MAX_SCENES
 WIDE_AT = NAMES_AT + NAME_SIZE * (MAX_NAMES + 1)     # the wide points' count, then the points
 PROMPT_RULE_AT = WIDE_AT + 4 + WIDE_SIZE * MAX_WIDE  # 1 + the bit of PROMPT_RULE in the scenes' masks, 0: none
-TABLE_SIZE = PROMPT_RULE_AT + 4
+CHAT_PANES = ("ui038_ui038", "ui038_m_panel_1", "ui038_boundary02", "ui038_m_panel_2",
+              "ui038_sel_flame_01_ss", "ui038_sel_flame_02_ss",
+              *(f"ui038_boundary_b_0{i}" for i in range(6, 9)),
+              *(f"ui038_boundary1_b_0{i}" for i in range(1, 7)))
+OVERLAYS_AT = PROMPT_RULE_AT + 4 + 4 * (1 + len(CHAT_PANES))      # the number of the first overlay
+TABLE_SIZE = OVERLAYS_AT + 4
 IDENTITY = (0.0, 0.0, 1.0, 0.0)
+OVERLAY = 0x200                  # in a name's set field: the set is framed by the overlays, not by the scenes
 PROMPT_OFF = 0x100               # in a name's set field: the set is left alone while a yes / no prompt is open
 assert TABLE_SIZE == SINGLE_SCREEN_FRAME_TABLE_SIZE, "game/executable/blocks.py and the block's table disagree"
 
@@ -70,25 +76,30 @@ def frame_table(frames: Frames) -> bytes:
     (`null_place`; way: the frame's, the block takes way times aspect_side_way from cx), the identity where the scene
     does not frame the set; per name, in ascending hash order (the block's binary search B230), its hash,
     1 + the number of its rule bit (0: no scene reads it), its set + 1 (0: a rule only; bit 8 more for a set of
-    `prompt_off`) and its null's hash; a 0 hash after the last name; then the wide points' count and per wide point,
-    by set and scene and then ascending width, its set << 16 | scene, its aspect_side_way (200 (width - 1)) and its
-    null's (cx, cy, scale), which the block goes through in straight lines from the frame's as aspect_side_way grows;
+    `prompt_off`, bit 9 for an overlay's) and its null's hash; a 0 hash after the last name; then the wide points'
+    count and per wide point, by set and scene and then ascending width, its set << 16 | scene, its aspect_side_way
+    (200 (width - 1)) and its null's (cx, cy, scale), which the block goes through in straight lines from the frame's as
+    aspect_side_way grows;
     then 1 + the rule bit of `PROMPT_RULE` (0: no scene reads it; the block sets that bit while a yes / no prompt is
-    open), which has no name entry (no group)."""
+    open), which has no name entry (no group). The overlays are the last scenes, the table's last word the number of the
+    first; their sets' names carry OVERLAY."""
     rules = frames.rules()
+    scenes = (*frames.scenes, *frames.overlays)
+    apart = {name for scene in frames.overlays for name, _frame in scene.frames}
     bit = {name: 1 << n for n, name in enumerate(rules)}
-    if len(frames.scenes) > MAX_SCENES or len(frames.sets) > MAX_SETS or len(rules) > MAX_RULES:
+    if len(scenes) > MAX_SCENES or len(frames.sets) > MAX_SETS or len(rules) > MAX_RULES:
         raise CodeSpaceError("frames: more scenes, sets or scene groups than the block holds")
     out = bytearray(TABLE_SIZE)
-    struct.pack_into("<I", out, 0, len(frames.scenes))
-    for j, scene in enumerate(frames.scenes):
+    struct.pack_into("<I", out, 0, len(scenes))
+    struct.pack_into("<I", out, OVERLAYS_AT, len(frames.scenes))
+    for j, scene in enumerate(scenes):
         masks = [sum(bit[name] for name in names) for names in (scene.all, scene.any, scene.none)]
         words = [mask >> 32 * w & 0xFFFFFFFF for mask in masks for w in range(RULE_WORDS)]
         struct.pack_into(f"<{3 * RULE_WORDS}I", out, 4 + SCENE_SIZE * j, *words)
     wides = []
     for i, (set_name, _groups) in enumerate(frames.sets):
         for j in range(MAX_SCENES):
-            frame = frames.scenes[j].frame(set_name) if j < len(frames.scenes) else None
+            frame = scenes[j].frame(set_name) if j < len(scenes) else None
             values = IDENTITY
             if frame is not None:
                 values = (*null_place(frame.scale, frame.at), float(frame.way))
@@ -101,10 +112,13 @@ def frame_table(frames: Frames) -> bytes:
     for n, (key, way, cx, cy, s) in enumerate(wides):
         struct.pack_into("<I4f", out, WIDE_AT + 4 + WIDE_SIZE * n, key, way, cx, cy, s)
     struct.pack_into("<I", out, PROMPT_RULE_AT, 1 + rules.index(PROMPT_RULE) if PROMPT_RULE in rules else 0)
+    chat = sum(1 << i for i, scene in enumerate(frames.scenes) if scene.frame("chat panel"))
+    if chat:
+        struct.pack_into("<16I", out, PROMPT_RULE_AT + 4, chat, *map(name_hash, CHAT_PANES))
     names: dict[str, list[int]] = {name: [1 + n, 0, 0] for n, name in enumerate(rules) if name != PROMPT_RULE}
     for i, (set_name, groups) in enumerate(frames.sets):
         for group in groups:
-            flag = PROMPT_OFF if set_name in frames.prompt_off else 0
+            flag = (PROMPT_OFF if set_name in frames.prompt_off else 0) | (OVERLAY if set_name in apart else 0)
             names.setdefault(group, [0, 0, 0])[1:] = [i + 1 | flag, name_hash(group + FRAME_SUFFIX)]
     if len(names) > MAX_NAMES:
         raise CodeSpaceError(f"frames: {len(names)} group names, the block's table holds {MAX_NAMES}")
@@ -145,6 +159,7 @@ def patch_frames(code: bytes, hook: int, layout: Layout | None = None, frames: F
     try:
         layout.place(out, TABLE, frame_table(frames))
         layout.place(out, LABEL_TABLE, label_table(arranged_label(minimap)))
+        layout.reserve(out, "chat_state", "aspect_side_rise")
         layout.place(out, BLOCK)
         note_gui_fields(out, layout, BLOCK)
         layout.hook(out, hook, layout.symbol(BLOCK, ENTRY), calls=layout.symbol(MINIMAP_BLOCK, MINIMAP_ENTRY))

@@ -8,724 +8,172 @@ monsters always). The pieces other pages reuse live here: `Discovery` and `Jobs`
 from __future__ import annotations
 
 import dataclasses
-import os
 import threading
 from collections.abc import Callable
-from dataclasses import dataclass, replace
-from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton,
-    QScrollArea, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget,
+    QComboBox, QFrame, QHBoxLayout, QLabel, QScrollArea, QSizePolicy, QStackedWidget,
+    QVBoxLayout, QWidget,
 )
 
 from core.app.edition import edition
 from core.install import find_games
 from core.install.targets import mods_folder_for
 from core.gui.i18n import T
-from core.gui.strings import REGIONS, describe_problem
+from core.gui.strings import REGIONS, said, songs_notice
 from core.gui.qt import jobs
+from core.gui.qt.install_pc_mixin import PcPortMixin
+from core.gui.qt.install_texts import (  # noqa: F401
+    MH4G_LANGUAGES,
+    PC_STAGE_NAMES,
+    STAGE_NAMES,
+    TITLE,
+    T_ASK_RANDOM,
+    T_ASK_REMOVE,
+    T_ASK_REMOVE_MORE,
+    T_ASK_TITLE,
+    T_ASK_UNINSTALL,
+    T_ASK_UNKNOWN,
+    T_ASK_UNKNOWN_MORE,
+    T_BAD,
+    T_CHECKING,
+    T_CHOOSE,
+    T_DEST,
+    T_DONE_EMU,
+    T_DONE_EXPORT,
+    T_DONE_KEPT,
+    T_DONE_KEPT_NOTHING,
+    T_DONE_PC,
+    T_DONE_REMOVED,
+    T_DONE_SD,
+    T_EMU_FOLDER,
+    T_FAILED,
+    T_FILES,
+    T_FILES_FIRST,
+    T_FILES_HELP,
+    T_FILES_MORE,
+    T_FOUND,
+    T_FTP,
+    T_FTP_HELP,
+    T_FTP_TITLE,
+    T_GB,
+    T_INSTALL,
+    T_KIND_INSTALL,
+    T_KIND_RANDOMIZER,
+    T_LOG,
+    T_MB,
+    T_MH4G,
+    T_MH4G_LANGUAGE,
+    T_MH4G_LANGUAGE_HELP,
+    T_MH4U,
+    T_MHXX,
+    T_NOT_CHOSEN,
+    T_NO_EMU,
+    T_NO_TARGET,
+    T_OK,
+    T_OK_REGION,
+    T_OTHERS,
+    T_PC_ASK_SAVE,
+    T_PC_ASK_SAVE_MORE,
+    T_PC_COPY,
+    T_PC_COPY_DETAIL,
+    T_PC_EXTRAS,
+    T_PC_EXTRAS_HELP,
+    T_PC_FILES,
+    T_PC_FILES_HELP,
+    T_PC_FILES_MORE,
+    T_PC_FOLDER,
+    T_PC_GAME,
+    T_PC_HD,
+    T_PC_HD_NONE,
+    T_PC_HELP,
+    T_PC_HELP_MORE,
+    T_PC_INSTALLED,
+    T_PC_LINK,
+    T_PC_LINK_DETAIL,
+    T_PC_LINK_NEVER,
+    T_PC_NEW,
+    T_PC_REGION,
+    T_PC_REGION_NAMES,
+    T_PC_SAVE,
+    T_PC_SAVE_EUR,
+    T_PC_SAVE_ITEM,
+    T_PC_SAVE_ITEM_SD,
+    T_PC_SAVE_NONE,
+    T_PC_SAVE_NOTE,
+    T_PC_SAVE_USA,
+    T_PC_STEP,
+    T_PC_UPDATE,
+    T_PC_UPDATE_MORE,
+    T_REMOVE_FOR_NOW,
+    T_SD,
+    T_SD_HELP,
+    T_SD_PLACEHOLDER,
+    T_SEARCHING,
+    T_STATE_EMPTY,
+    T_STATE_OURS,
+    T_STATE_UNKNOWN,
+    T_UNINSTALL,
+    T_UPDATE,
+    T_WHY_BAD_MH4U,
+    T_WHY_BAD_MHXX,
+    T_WHY_BAD_PC_GAME,
+    T_WHY_BAD_PC_UPDATE,
+    T_WHY_BAD_PORT,
+    T_WHY_CHECKING,
+    T_WHY_NO_EMU,
+    T_WHY_NO_MH4U,
+    T_WHY_NO_MHXX,
+    T_WHY_NO_PC_GAME,
+    T_WHY_NO_PC_UPDATE,
+    T_WHY_NO_PORT,
+    T_WHY_NO_SD,
+    T_WHY_PC_MIXED,
+    T_XX_HELP,
+    T_XX_HELP_MORE,
+    T_XX_OPTIONAL,
+    T_XX_OPTIONAL_MORE,
+    _REGION_WORDS,
+    by_region,
+)
+from core.gui.qt.install_widgets import (  # noqa: F401
+    ProgressPanel,
+    button,
+    card,
+    fitting,
+    label,
+)
+from core.gui.qt.install_workers import (  # noqa: F401
+    Discovery,
+    ExportOutcome,
+    Failure,
+    InstallJob,
+    Jobs,
+    PcPack,
+    PcScan,
+    _file_filter,
+    ask,
+    choose_file,
+    choose_folder,
+    confirm_request,
+    describe_failure,
+    describe_target,
+    file_region,
+    resolve_request,
+    resolve_target,
+    rom_title,
+    same_path,
+)
 from core.gui.qt.page import Page
 from core.gui.qt.state import AppState
 from core.gui.qt.translate import translator
-from core.gui.qt.option_widgets import tip_html
 from core.gui.qt.widgets import PathField, Segments, StepCard, SwitchRow, muted, tooltip
-from core.gui.qt.worker import ProgressDriver, Reporter, Task
+from core.gui.qt.worker import Task
 
-TITLE = T("Instalar", "Install")
 
-# ---- texts ----------------------------------------------------------------------------------------------------------
-
-# The page's steps: a short line under each title, the rest in its tooltip
-T_FILES = T("Juego", "Game")
-T_FILES_HELP = T("Monster Hunter 4 Ultimate, europeo o americano, o 4G 1.2 (Rev 1), ya descifrado. Solo se lee.",
-                 "Monster Hunter 4 Ultimate, European or American, or 4G 1.2 (Rev 1), already decrypted. Only read.")
-T_FILES_MORE = T("Vale el .3ds, el .cia o los comprimidos de Azahar. El juego no se modifica, y el mod se instala para "
-                 "su región.",
-                 "A .3ds, a .cia or Azahar's compressed files will do. The game is never changed, and the mod is "
-                 "installed for its region.")
-T_MH4G = T("Monster Hunter 4G 1.2 (Rev 1)", "Monster Hunter 4G 1.2 (Rev 1)")
-T_MH4G_LANGUAGE = T("Idioma del juego", "Game language")
-T_MH4G_LANGUAGE_HELP = T("Monster Hunter 4G está en japonés. En inglés lleva la traducción de Klark231.",
-                         "Monster Hunter 4G is in Japanese. In English it carries Klark231's translation.")
-MH4G_LANGUAGES = {"eng": T("Inglés (traducción de Klark231)", "English (Klark231's translation)"),
-                  "jpn": T("Japonés (日本語)", "Japanese (日本語)")}
-T_XX_HELP = T("Hace falta con monstruos de otros juegos o con los modelos extra (página Opciones).",
-              "Needed with the extra monsters or the extra models (Options page).")
-T_XX_HELP_MORE = T("La versión japonesa de Monster Hunter XX, ya descifrada.",
-                   "The Japanese version of Monster Hunter XX, already decrypted.")
-T_XX_OPTIONAL = T("Opcional: añade al equipo superpuesto los aspectos de sus armas y armaduras.",
-                  "Optional: adds the looks of its weapons and armor to Layered Gear.")
-T_XX_OPTIONAL_MORE = T("Con él, el Wyporio canjea también los materiales raros nuevos que esos aspectos piden. Sin él, "
-                       "solo los de Monster Hunter 4 Ultimate. La versión japonesa, ya descifrada.",
-                       "With it, the Wyporium also trades the new rare materials those looks ask for. Without it, only "
-                       "Monster Hunter 4 Ultimate's. The Japanese version, already decrypted.")
-T_MH4U = T("Monster Hunter 4 Ultimate", "Monster Hunter 4 Ultimate")
-T_MHXX = T("Monster Hunter XX (japonés)", "Monster Hunter XX (Japanese)")
-T_CHOOSE = T("Elegir…", "Choose…")
-T_NOT_CHOSEN = T("Sin elegir", "Not chosen")
-T_CHECKING = T("Comprobando…", "Checking…")
-T_OK = T("✓ Correcto", "✓ Valid")
-T_BAD = T("✗ {problem}", "✗ {problem}")
-T_OK_REGION = T("✓ Correcto · {region}", "✓ Valid · {region}")
-
-# Where a game file was found (find_games.Candidate.source) and the other files found
-T_SEARCHING = T("Buscando tus juegos…", "Looking for your games…")
-T_FOUND = {
-    find_games.EMULATOR_FOLDER: T("Encontrado en la lista de juegos de {place}.", "Found in {place}'s game list."),
-    find_games.EMULATOR_INSTALLED: T("Encontrado entre los juegos instalados de {place}.",
-                                     "Found among the games installed in {place}."),
-    find_games.USER_FOLDER: T("Encontrado en tu carpeta {place}.", "Found in your {place} folder."),
-}
-T_OTHERS = T("Otros archivos encontrados", "Other files found")
-
-# Why Install is disabled (one sentence per cause, shown beside the button)
-T_WHY_NO_MH4U = T("Falta el archivo de Monster Hunter 4 Ultimate.", "The Monster Hunter 4 Ultimate file is missing.")
-T_WHY_BAD_MH4U = T("El archivo de Monster Hunter 4 Ultimate no sirve (mira el motivo arriba).",
-                   "The Monster Hunter 4 Ultimate file cannot be used (see the reason above).")
-T_WHY_NO_MHXX = T("Falta el archivo de Monster Hunter XX (tus opciones lo necesitan).",
-                  "The Monster Hunter XX file is missing (your options need it).")
-T_WHY_BAD_MHXX = T("El archivo de Monster Hunter XX no sirve (mira el motivo arriba).",
-                   "The Monster Hunter XX file cannot be used (see the reason above).")
-T_WHY_CHECKING = T("Comprobando los archivos del juego…", "Checking the game files…")
-T_WHY_NO_EMU = T("No hay un emulador donde instalar: elige su carpeta.",
-                 "There is no emulator to install into: choose its folder.")
-T_WHY_NO_SD = T("Elige primero la tarjeta SD de la 3DS.", "Choose the 3DS SD card first.")
-
-T_DEST = T("Destino", "Destination")
-T_EMU_FOLDER = T("Elegir carpeta…", "Choose folder…")
-T_NO_EMU = T("No se encontró ningún emulador (Azahar, Citra, Lime3DS). Elige su carpeta.",
-             "No emulator found (Azahar, Citra, Lime3DS). Choose its folder.")
-T_SD = T("Tarjeta SD de la 3DS", "3DS SD card")
-T_SD_PLACEHOLDER = T("— elige una tarjeta —", "— choose a card —")
-T_SD_HELP = T("Se copia a la carpeta luma de la tarjeta (Luma3DS).", "Copied to the card's luma folder (Luma3DS).")
-T_FTP = T("Exportar para FTP…", "Export for FTP…")
-T_FTP_TITLE = T("Sin sacar la tarjeta (FTP)", "Without removing the card (FTP)")
-T_FTP_HELP = T(
-    "1. Exporta y copia mh4u_luma.pack a la raíz de la tarjeta.\n"
-    "2. Copia 3ds/mh4u_installer.3dsx a la carpeta /3ds/.\n"
-    "3. Ejecuta el instalador desde el Homebrew Launcher.\n"
-    "En Luma activa «Enable game patching» (mantén SELECT al encender).",
-    "1. Export, then copy mh4u_luma.pack to the card's root.\n"
-    "2. Copy 3ds/mh4u_installer.3dsx to the /3ds/ folder.\n"
-    "3. Run the installer from the Homebrew Launcher.\n"
-    "In Luma enable \"Enable game patching\" (hold SELECT when powering on).")
-
-T_INSTALL = T("Instalar", "Install")
-T_UPDATE = T("Actualizar", "Update")
-T_UNINSTALL = T("Desinstalar", "Uninstall")
-T_LOG = T("Registro", "Log")
-
-T_ASK_RANDOM = T(
-    "Ahí hay un juego randomizado (semilla {seed}). Si sigues, se sustituye por la instalación normal. ¿Continuar?",
-    "A randomized game is installed there (seed {seed}). Continuing replaces it with the normal install. Continue?")
-T_ASK_UNKNOWN = T("Esa carpeta tiene archivos de otro mod. ¿Borrarlos e instalar?",
-                  "That folder holds another mod's files. Delete them and install?")
-T_ASK_UNKNOWN_MORE = T("No son de este instalador. Si sigues, se borra todo lo que hay en ella, sin copia.",
-                       "They are not from this installer. Continuing deletes everything in it, with no backup.")
-T_ASK_UNINSTALL = T(f"Se quitará {edition().name} de esa carpeta. ¿Continuar?",
-                    f"{edition().name} will be removed from that folder. Continue?")
-T_REMOVE_FOR_NOW = T(f"Quitar {edition().name} por ahora", f"Remove {edition().name} for now")
-T_ASK_REMOVE = T(f"¿Quitar {edition().name} por ahora para jugar a MH4U sin el mod con tus mismos cazadores?",
-                 f"Remove {edition().name} for now, to play MH4U without the mod with the same hunters?")
-T_ASK_REMOVE_MORE = T(
-    f"Lo que solo tiene {edition().name} (equipo superpuesto comprado, materiales nuevos, ajustes, gramola) se guarda "
-    "en una carpeta. Al instalarlo otra vez, vuelve solo.",
-    f"What only {edition().name} has (Layered Gear bought, new materials, settings, the Jukebox) is kept in a folder. "
-    "Installing it again brings it back.")
-T_ASK_TITLE = T("Confirmar", "Confirm")
-
-T_DONE_EMU = T("Listo. Reinicia la emulación para jugar.", "Done. Restart the emulation to play.")
-T_DONE_SD = T(
-    "Listo. Pon la tarjeta en la 3DS y activa «Enable game patching» en Luma (mantén SELECT al encender).",
-    "Done. Put the card in the 3DS and enable \"Enable game patching\" in Luma (hold SELECT when powering on).")
-T_DONE_EXPORT = T("Exportado en {folder}. Sigue los 3 pasos de arriba.",
-                  "Exported to {folder}. Follow the 3 steps above.")
-T_DONE_REMOVED = T("Desinstalado.", "Uninstalled.")
-T_DONE_KEPT = T(
-    f"Quitado. Los datos de {edition().name} están guardados en {{folder}}; al instalarlo otra vez vuelven solos. Ya "
-    "puedes jugar a MH4U sin el mod: reinicia la emulación.",
-    f"Removed. {edition().name}'s data is kept in {{folder}}; installing it again brings it back. You can play MH4U "
-    "without the mod now: restart the emulation.")
-T_DONE_KEPT_NOTHING = T(
-    f"Quitado. Esa partida no tenía datos de {edition().name} que guardar. Reinicia la emulación.",
-    f"Removed. That save held no {edition().name} data to keep. Restart the emulation.")
-T_FAILED = T("No se pudo completar: {reason}", "Could not finish: {reason}")
-T_NO_TARGET = T("Elige primero dónde instalar.", "Choose where to install first.")
-T_FILES_FIRST = T("Elige primero los archivos del juego en la página Instalar.",
-                  "Choose the game files on the Install page first.")
-
-T_STATE_EMPTY = T("Vacío: no hay nada instalado.", "Empty: nothing is installed.")
-T_STATE_OURS = T(f"{edition().name} instalado ({{kind}}{{seed}}).",
-                 f"{edition().name} installed ({{kind}}{{seed}}).")
-T_KIND_INSTALL = T("instalación normal", "normal install")
-T_KIND_RANDOMIZER = T("randomizer", "randomizer")
-T_STATE_UNKNOWN = T("Hay archivos de otro mod. Se pedirá confirmación antes de reemplazarlos.",
-                    "There are files from another mod. You will be asked before they are replaced.")
-
-# The PC port target (install/pc_port.py). The texts that name the game say its region, the one
-# chosen (InstallPage._pc_region): `by_region` makes one T for each, with the adjective in Spanish's two genders
-# ({m} juego, {f} actualización) and English's ({en}).
-_REGION_WORDS = {"eur": ("europeo", "europea", "European"), "usa": ("americano", "americana", "American")}
-
-
-def by_region(es: str, en: str) -> dict[str, T]:
-    return {region: T(es.format(m=m, f=f), en.format(en=name)) for region, (m, f, name) in _REGION_WORDS.items()}
-
-
-T_PC_STEP = T("Port de PC", "PC port")
-T_PC_HELP = T("Una carpeta nueva o vacía (ahí se descarga el port) o la del port que ya tienes.",
-              "A new or empty folder (the port is downloaded there) or the one of the port you have.")
-T_PC_HELP_MORE = by_region(
-    "Ahí se pone tu Monster Hunter 4 Ultimate {m} con su actualización 1.1, el programa del port hace el mod y, si "
-    "quieres, se usan tu pack HD y tu partida. Después el port se actualiza solo al abrirlo.",
-    "Your {en} Monster Hunter 4 Ultimate and its 1.1 update are put there, the port's program makes the mod and, if "
-    "you want, your HD pack and your save are used. After that the port updates itself when it opens.")
-T_PC_REGION = T("Versión del juego", "Game version")
-T_PC_REGION_NAMES = {region: T(m.capitalize(), name) for region, (m, _, name) in _REGION_WORDS.items()}
-T_PC_NEW = T("✓ El port de PC se descargará e instalará en esta carpeta.",
-             "✓ The PC port will be downloaded and installed in this folder.")
-T_PC_FOLDER = T("Carpeta del port", "Port folder")
-T_PC_GAME = by_region("Monster Hunter 4 Ultimate {m}", "{en} Monster Hunter 4 Ultimate")
-T_PC_UPDATE = by_region("Actualización 1.1 {f}", "{en} 1.1 update")
-T_PC_UPDATE_MORE = {
-    "usa": T("Algunos programas la llaman 1.3.0.", "Some programs call it 1.3.0."),
-    "eur": T("Algunos programas la llaman 1.1.0.", "Some programs call it 1.1.0.")}
-T_PC_FILES_HELP = by_region(
-    "El port juega con el juego {m} y su actualización 1.1, los dos descifrados. Solo se leen.",
-    "The port plays the {en} game and its 1.1 update, both decrypted. They are only read.")
-T_PC_FILES_MORE = T("Valen .3ds, .cci, .cxi o .cia, o los juegos instalados en Azahar y Citra.",
-                    "A .3ds, .cci, .cxi or .cia will do, or the games installed in Azahar and Citra.")
-T_PC_EXTRAS = T("Extras", "Extras")
-T_PC_EXTRAS_HELP = T("Las opciones de la página Opciones (las que tiene el port) se escriben al instalar.",
-                     "The Options page's options (the ones the port has) are written when you install.")
-T_PC_HD = T("Usar mi pack de texturas HD", "Use my HD texture pack")
-T_PC_HD_NONE = T("No hay uno del juego europeo ni del americano en tus emuladores.",
-                 "There is none of the European or the American game in your emulators.")
-T_PC_FILES = T("Archivos del juego en el port", "Game files in the port")
-T_PC_LINK = T("Enlazar", "Link")
-T_PC_LINK_DETAIL = T("No ocupan espacio de más. Solo se puede con el port en el mismo disco que tus archivos.",
-                     "No extra space. Only possible with the port on the same disk as your files.")
-T_PC_LINK_NEVER = T("Enlazar no se puede: el port está en otro disco que tus archivos.",
-                    "Linking is not possible: the port is on another disk than your files.")
-T_PC_COPY = T("Copiar ({size})", "Copy ({size})")
-T_PC_COPY_DETAIL = T("Ocupan {size} más: son archivos aparte de los tuyos.",
-                     "They take {size} more: files apart from yours.")
-T_GB = T("unos {n} GB", "about {n} GB")
-T_MB = T("unos {n} MB", "about {n} MB")
-T_PC_SAVE = T("Copiar mi partida al port", "Copy my save into the port")
-T_PC_SAVE_NOTE = T("La del emulador no se toca. Si el port ya tiene una, se pregunta antes.",
-                   "The emulator's is not touched. If the port has one already, you are asked first.")
-T_PC_SAVE_ITEM = T("{place}, {game} — jugada el {date}", "{place}, {game} — played on {date}")
-T_PC_SAVE_ITEM_SD = T("{place} (carpeta {folder}), {game} — jugada el {date}",
-                      "{place} (folder {folder}), {game} — played on {date}")
-T_PC_SAVE_USA = T("juego americano", "American game")
-T_PC_SAVE_EUR = T("juego europeo", "European game")
-T_PC_ASK_SAVE = T("El port ya tiene una partida. ¿Sustituirla por la de {place}?",
-                  "The port already has a save. Replace it with {place}'s?")
-T_PC_ASK_SAVE_MORE = T(
-    "Antes, el programa del port guarda la suya en su carpeta de copias (save_backups, en {folder}). Si respondes que "
-    "no, se instala sin tocar la partida del port.",
-    "Before that, the port's program keeps its own in its backups folder (save_backups, in {folder}). If you answer "
-    "no, the install goes ahead without touching the port's save.")
-T_PC_SAVE_NONE = T("No hay una partida con cazadores en tus emuladores.",
-                   "There is no save with hunters in your emulators.")
-T_PC_INSTALLED = T("El port ya tiene el mod: instalar de nuevo solo cambia sus opciones. El mod se actualiza solo.",
-                   "The port has the mod already: installing again only changes its options. The mod updates itself.")
-T_WHY_NO_PORT = T("Elige la carpeta del port de PC.", "Choose the PC port's folder.")
-T_WHY_BAD_PORT = T("La carpeta del port no sirve (mira el motivo arriba).",
-                   "The port's folder cannot be used (see the reason above).")
-T_WHY_NO_PC_GAME = by_region("Falta el Monster Hunter 4 Ultimate {m}.",
-                              "The {en} Monster Hunter 4 Ultimate is missing.")
-T_WHY_BAD_PC_GAME = by_region("El juego {m} no sirve (mira el motivo arriba).",
-                              "The {en} game cannot be used (see the reason above).")
-T_WHY_NO_PC_UPDATE = by_region("Falta la actualización 1.1 {f}.", "The {en} 1.1 update is missing.")
-T_WHY_BAD_PC_UPDATE = T("La actualización no sirve (mira el motivo arriba).",
-                        "The update cannot be used (see the reason above).")
-T_WHY_PC_MIXED = T("El juego y la actualización son de regiones distintas (mira el motivo arriba).",
-                   "The game and the update are of different regions (see the reason above).")
-T_DONE_PC = T("Listo. Abre MH4UHeavenfallPC.exe en la carpeta del port.",
-              "Done. Open MH4UHeavenfallPC.exe in the port's folder.")
-PC_STAGE_NAMES = {
-    "start": T("Comprobando…", "Checking…"),
-    "download": T("Descargando el port de PC…", "Downloading the PC port…"),
-    "rom": T("Preparando los archivos del juego…", "Preparing the game files…"),
-    "quests": T("Haciendo el mod…", "Making the mod…"),
-    "write": T("Texturas HD…", "HD textures…"),
-    "install": T("Copiando tu partida…", "Copying your save…"),
-}
-
-STAGE_NAMES = {
-    "start": T("Preparando…", "Preparing…"),
-    "rom": T("Leyendo el juego…", "Reading the game…"),
-    "quests": T("Preparando misiones…", "Preparing quests…"),
-    "write": T("Escribiendo archivos…", "Writing files…"),
-    "equipment": T("Equipo…", "Equipment…"),
-    "install": T("Copiando…", "Copying…"),
-    "done": T("Listo", "Done"),
-}
-
-# ---- seams ----------------------------------------------------------------------------------------------------------
-
-
-@dataclass
-class Discovery:
-    """What is found on this machine; tests pass their own."""
-
-    emulator_targets: Callable[[], list] | None = None
-    sd_cards: Callable[[], list] | None = None
-    game_finder: Callable[[], find_games.Found] | None = None
-    pc_game_finder: Callable[[], find_games.Found] | None = None     # the same with the 1.1 updates
-
-    def emulators(self) -> list:
-        if self.emulator_targets is not None:
-            return list(self.emulator_targets())
-        from core.install.targets import emulator_targets
-        return emulator_targets()
-
-    def cards(self) -> list:
-        if self.sd_cards is not None:
-            return list(self.sd_cards())
-        from core.install.targets import sd_cards
-        return sd_cards()
-
-    def games(self, stop: threading.Event | None = None) -> find_games.Found:
-        """The game files found in the emulators and the player's folders (a worker's job: it reads disks)."""
-        if self.game_finder is not None:
-            return self.game_finder()
-        if self.emulator_targets is None:
-            from core.install.targets import forget_portable
-            forget_portable()               # a new search looks for portable emulators again, off the window's thread
-        return find_games.find(emulators=self.emulators(), stop=stop)
-
-    def pc_games(self, stop: threading.Event | None = None) -> find_games.Found:
-        """`games`, with the European and American updates too (the PC port target)."""
-        if self.pc_game_finder is not None:
-            return self.pc_game_finder()
-        if self.emulator_targets is None:
-            from core.install.targets import forget_portable
-            forget_portable()
-        return find_games.find(emulators=self.emulators(), stop=stop, updates=True)
-
-    def pc_scan(self) -> PcScan:
-        """The emulators' HD packs of either game (their pictures not counted yet) and every save of either game in
-        every emulator, the last played first: quick, a few folders read."""
-        from core.install import pc_port
-        packs, saves = [], []
-        for target in self.emulators():
-            packs += [PcPack(target.name, title, found) for title in pc_port.PACK_TITLES
-                      if (found := pc_port.emulator_pack(target.base, title))]
-            saves += [(target.name, found) for found in pc_port.emulator_saves(target.base)]
-        times = {found: pc_port.save_time(found) for _, found in saves}
-        saves.sort(key=lambda save: times[save[1]], reverse=True)
-        return PcScan(packs, saves, pc_port.default_region(found for _, found in saves[:1]), times)
-
-    @staticmethod
-    def pc_count(scan: PcScan, stop: threading.Event | None = None) -> PcScan:
-        """`scan` with its packs' pictures counted: slow for a whole pack (tens of thousands of files), a worker's job
-        (B516); `stop` ends it when the window closes (B605)."""
-        from core.install import pc_port
-        return replace(scan, packs=[replace(pack, pictures=pc_port.pack_pictures(pack.folder, stop))
-                                    for pack in scan.packs])
-
-    @staticmethod
-    def pc_choice(scan: PcScan, region: str | None = None) -> tuple[tuple[str, Path] | None, list[tuple[str, Path]]]:
-        """(emulator's name, folder) of the HD pack the port takes: the game of `region`'s (None: the region of the save
-        played last, else the American), else the other region's game's; of that game's, the one with the most pictures
-        (while they are not counted, the first), and of equal ones the newest emulator's (None: none; `emulators()`
-        lists them newest first), and the saves (the player chooses which one is copied)."""
-        from core.install import pc_port
-        titles_in_order = pc_port.pack_titles(region or scan.last_region or "")
-        packs = [((rank, -(pack.pictures or 0)), pack.emulator, pack.folder)
-                 for pack in scan.packs for rank, title in enumerate(titles_in_order) if pack.title == title]
-        pack = min(packs, key=lambda found: found[0], default=None)           # min keeps the first of equal ones
-        return (pack[1], pack[2]) if pack else None, scan.saves
-
-    def pc_sources(self, region: str | None = None) -> tuple[tuple[str, Path] | None, list[tuple[str, Path]]]:
-        """`pc_choice` of a whole look at the emulators, pictures counted (all at once: not for the window's thread)."""
-        return self.pc_choice(self.pc_count(self.pc_scan()), region)
-
-
-@dataclass(frozen=True)
-class PcPack:
-    """An emulator's HD pack of one game: `pictures` None until counted (`Discovery.pc_count`)."""
-    emulator: str
-    title: str
-    folder: Path
-    pictures: int | None = None
-
-
-@dataclass(frozen=True)
-class PcScan:
-    """What `Discovery.pc_scan` read: the packs (emulators newest first), the saves (last played first) and the
-    region of the save played last (None: no save)."""
-    packs: list[PcPack]
-    saves: list[tuple[str, Path]]
-    last_region: str | None = None
-    times: dict[Path, float] = dataclasses.field(default_factory=dict)     # when each save was last written
-
-
-@dataclass
-class Failure:
-    problems: list[str]
-
-
-@dataclass
-class ExportOutcome:
-    pack: Path
-    app: Path | None
-    folder: Path
-
-
-class Jobs:
-    """The work run in workers (heavy imports inside); tests subclass it to record or replace calls."""
-
-    def check(self, rom: Path | None, xx: Path | None = None, need_xx: bool = False) -> list[str]:
-        from core.install.build import check_inputs
-        return check_inputs(rom, xx_rom=xx, need_xx=need_xx)
-
-    def install(self, request: jobs.InstallRequest, report: Reporter):
-        return jobs.run_install(request, report)
-
-    def pc_region(self, path: Path) -> str | None:
-        """The region ("eur" or "usa") of the file chosen as the port's game or update, None when it is neither."""
-        from core.install import pc_port
-        return pc_port.file_region(path)
-
-    def pc_check(self, which: str, path: Path) -> list[str]:
-        """What is wrong with the file chosen as the port's game ("pc_game") or update ("pc_update"), of either
-        region."""
-        from core.install import pc_port
-        return pc_port.game_problems(path) if which == "pc_game" else pc_port.update_problems(path)
-
-    def install_pc(self, request, report: Reporter):
-        from core.install import pc_port
-        return pc_port.install(request, report)
-
-    def uninstall(self, request: jobs.InstallRequest, report: Reporter):
-        return jobs.run_uninstall(request, report)
-
-    def remove_for_now(self, request: jobs.InstallRequest, report: Reporter):
-        return jobs.run_remove_for_now(request, report)
-
-    def export(self, request: jobs.InstallRequest, dest: Path, report: Reporter) -> ExportOutcome:
-        from core.install.build import build
-        from core.install.console import export_ftp
-        result = build(request.rom, request.settings, console=True, kind=request.kind,
-                       progress=report.progress, stage=report.stage, xx_rom=request.xx_rom)
-        code = result.checksum.code if result.checksum else ""
-        report.stage("install")
-        pack, app = export_ftp(result.output_dir, dest, request.kind, result.seed, code,
-                               request.settings.for_console().to_dict())
-        jobs.discard_build(request, result.output_dir)
-        report.stage("done")
-        return ExportOutcome(pack, app, Path(dest))
-
-
-# ---- file and message boxes (module functions so tests can answer them) ----------------------------------------------
-
-def _file_filter() -> str:
-    from core.game.executable.containers import EXTENSIONS
-    return "3DS (" + " ".join("*" + suffix for suffix in EXTENSIONS) + ");;*"
-
-
-FILE_FILTER = _file_filter()
-
-
-def choose_file(parent: QWidget, title: str) -> str:
-    path, _ = QFileDialog.getOpenFileName(parent, title, "", FILE_FILTER)
-    return path
-
-
-def choose_folder(parent: QWidget, title: str) -> str:
-    return QFileDialog.getExistingDirectory(parent, title)
-
-
-def ask(parent: QWidget, text: str, more: str = "") -> bool:
-    """A yes / no question: `text` short, `more` (its explanation) under it in the box's smaller text."""
-    box = QMessageBox(QMessageBox.Icon.Question, translator.text(T_ASK_TITLE), text,
-                      QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, parent)
-    box.setDefaultButton(QMessageBox.StandardButton.No)
-    if more:
-        box.setInformativeText(more)
-    return box.exec() == QMessageBox.StandardButton.Yes
-
-
-# ---- requests -------------------------------------------------------------------------------------------------------
-
-def rom_title(state: AppState) -> str:
-    """The mod folder's title for the MH4U file chosen (European when it cannot be read yet)."""
-    from core.game.executable import titles
-    found = titles.mod_title_of_file(state.rom_path) if state.rom_path else None
-    return found or titles.mod_title(titles.EUR)
-
-
-def resolve_target(state: AppState, discovery: Discovery) -> Path | None:
-    """Where the mod goes now: the SD card chosen (3DS), or the emulator's mod folder of the game's region ("auto":
-    the newest emulator found)."""
-    try:
-        return jobs.request_from_state(state, None, "install", emulators=discovery.emulators).target
-    except jobs.NoTarget:
-        return None
-
-
-def resolve_request(state: AppState, discovery: Discovery, kind: str = "install") -> jobs.InstallRequest:
-    """The request for the player's current choices (raises jobs.NoTarget)."""
-    from core.app.presets import install_settings
-    return jobs.request_from_state(state, state.run_settings(install_settings(state.personal, state.debug)), kind,
-                                   emulators=discovery.emulators)
-
-
-def confirm_request(parent: QWidget, request: jobs.InstallRequest) -> jobs.InstallRequest | None:
-    """Ask before replacing what is not a plain install of this program; None when the player declines."""
-    from core.install.deploy import State
-    state = jobs.target_state(request)
-    if state is State.UNKNOWN:
-        if not ask(parent, translator.text(T_ASK_UNKNOWN), translator.text(T_ASK_UNKNOWN_MORE)):
-            return None
-        return dataclasses.replace(request, replace_unknown=True)
-    if state is State.OURS:
-        marker = jobs.installed_marker(request) or {}
-        if marker.get("kind") == "randomizer":
-            if not ask(parent, T_ASK_RANDOM.format(translator.language, seed=marker.get("seed", ""))):
-                return None
-    return request
-
-
-def describe_target(request: jobs.InstallRequest, language: str) -> str:
-    """What is in the install folder, as a sentence."""
-    from core.install.deploy import State
-    state = jobs.target_state(request)
-    if state is State.EMPTY:
-        return T_STATE_EMPTY(language)
-    if state is State.UNKNOWN:
-        return T_STATE_UNKNOWN(language)
-    marker = jobs.installed_marker(request) or {}
-    kind = (T_KIND_RANDOMIZER if marker.get("kind") == "randomizer" else T_KIND_INSTALL)(language)
-    seed = f", {marker['seed']}" if marker.get("seed") else ""
-    code = f" {marker['checksum']}" if marker.get("checksum") else ""
-    return T_STATE_OURS.format(language, kind=kind, seed=seed + code)
-
-
-def same_path(a: str | Path, b: str | Path) -> bool:
-    """`a` and `b` name the same file (as the file system compares them: case on Windows, ..)."""
-    return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
-
-
-def file_region(path: str) -> T | None:
-    """The region (Europe / America) of a game file the mod knows, for the label beside its picker."""
-    from core.game.executable import titles
-    kind = titles.file_kind(path)
-    if kind == (titles.MH4U, titles.JPN):
-        return T_MH4G
-    return REGIONS[kind[1]] if kind else None
-
-
-def describe_failure(failure: Failure | str, language: str) -> str:
-    if isinstance(failure, Failure):
-        return "; ".join(describe_problem(problem, language) for problem in failure.problems)
-    return describe_problem(failure, language)
-
-
-# ---- one run ---------------------------------------------------------------------------------------------------------
-
-class InstallJob(QObject):
-    """Install, update, uninstall or export, one at a time (the AppState's busy claim). `finished(ok, payload)`:
-    the outcome, or a `Failure` / the error's last line."""
-
-    stage = Signal(str)
-    progress = Signal(int, int)
-    finished = Signal(bool, object)
-
-    def __init__(self, state: AppState, runner: Jobs | None = None, parent: QObject | None = None):
-        super().__init__(parent)
-        self.state = state
-        self.runner = runner or Jobs()
-        self._task: Task | None = None
-        self.log: list[str] = []
-
-    def start(self, action: str, request: jobs.InstallRequest, dest: Path | None = None) -> bool:
-        if not self.state.claim():
-            return False
-        self.log = []
-        runner = self.runner
-
-        def work(report: Reporter):
-            from core.game.executable.rebase import RebaseError
-            from core.game.executable.versions import UnsupportedVersion
-            from core.install.build import InputsError
-            from core.install.deploy import ForeignContent, UnsafeTarget
-            from core.install.pc_port import PcPortError
-            try:
-                if action == "pc_install":
-                    return runner.install_pc(request, report)
-                if action == "uninstall":
-                    return runner.uninstall(request, report)
-                if action == "remove":
-                    return runner.remove_for_now(request, report)
-                if action == "export":
-                    return runner.export(request, dest, report)
-                return runner.install(request, report)
-            except InputsError as error:
-                return Failure(error.problems)
-            except (ForeignContent, UnsafeTarget, UnsupportedVersion, RebaseError, jobs.SavesNotMoved,
-                    jobs.StillRunning, jobs.SaveNotFound, PcPortError) as error:
-                return Failure([str(error)])    # an unknown game version: INSTALL_ERRORS says it in his language
-
-        self._task = Task(work, self)
-        self._task.stage.connect(self._on_stage)
-        self._task.progress.connect(self.progress)
-        self._task.done.connect(self._on_done)
-        self._task.failed.connect(self._on_failed)
-        self._task.start()
-        return True
-
-    def wait(self, msecs: int = 10_000) -> bool:
-        return self._task.wait(msecs) if self._task else True
-
-    def _on_stage(self, name: str) -> None:
-        self.log.append(name)
-        self.stage.emit(name)
-
-    def _on_done(self, outcome) -> None:
-        self.state.release()
-        self.finished.emit(not isinstance(outcome, Failure), outcome)
-
-    def _on_failed(self, text: str) -> None:
-        self.state.release()
-        self.log.append(text)
-        lines = [line for line in text.strip().splitlines() if line.strip()]
-        self.finished.emit(False, lines[-1] if lines else text)
-
-
-# ---- widgets ---------------------------------------------------------------------------------------------------------
-
-def card(title: T | None = None) -> tuple[QFrame, QVBoxLayout]:
-    frame = QFrame()
-    frame.setObjectName("card")
-    layout = QVBoxLayout(frame)
-    layout.setContentsMargins(18, 14, 18, 14)
-    layout.setSpacing(8)
-    if title is not None:
-        heading = QLabel()
-        heading.setProperty("role", "subtitle")
-        translator.bind(heading, heading.setText, title)
-        layout.addWidget(heading)
-    return frame, layout
-
-
-def label(text: T | Callable[[str], str], role: str | None = None) -> QLabel:
-    widget = QLabel()
-    widget.setWordWrap(True)
-    widget.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-    if role:
-        widget.setProperty("role", role)
-    translator.bind(widget, widget.setText, text)
-    return widget
-
-
-def fitting(combo: QComboBox) -> QComboBox:
-    """`combo` as wide as its row lets it, however long its items (a folder's path): its longest item set its least
-    width and widened the whole page past the window (B513). Its open list still shows every item whole. (The size
-    policy, not the combo's own size adjustment, which builds each list's view up front: the window's start counts
-    its widgets.)"""
-    combo.setSizePolicy(QSizePolicy.Policy.Ignored, combo.sizePolicy().verticalPolicy())
-    combo.setMinimumWidth(160)
-    return combo
-
-
-def button(text: T, role: str | None = None) -> QPushButton:
-    widget = QPushButton()
-    widget.setCursor(Qt.CursorShape.PointingHandCursor)
-    if role:
-        widget.setProperty("role", role)
-    translator.bind(widget, widget.setText, text)
-    return widget
-
-
-class ProgressPanel(QWidget):
-    """A progress bar, the stage text and (optionally) a collapsible log; driven by an `InstallJob`'s signals."""
-
-    def __init__(self, with_log: bool = True, parent: QWidget | None = None):
-        super().__init__(parent)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(6)
-        self.bar = QProgressBar()
-        self.bar.setTextVisible(False)
-        self.bar.setFixedHeight(10)
-        layout.addWidget(self.bar)
-        self.driver = ProgressDriver(self.bar, parent=self)
-        self.stage_name = ""
-        self.stage_labels: dict[str, T] = {}        # a run's own words for its stages (the PC port's), over STAGE_NAMES
-        self.stage_label = QLabel()
-        self.stage_label.setProperty("role", "muted")
-        layout.addWidget(self.stage_label)
-        self.message = QLabel()
-        self.message.setWordWrap(True)
-        self.message.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        layout.addWidget(self.message)
-        self._message_text: Callable[[str], str] = lambda _lang: ""
-        self.log_toggle = button(T_LOG)
-        self.log_toggle.setCheckable(True)
-        self.log_view = QPlainTextEdit()
-        self.log_view.setReadOnly(True)
-        self.log_view.setMaximumHeight(140)
-        self.log_view.setVisible(False)
-        self.log_toggle.toggled.connect(self.log_view.setVisible)
-        self.with_log = with_log
-        if with_log:
-            layout.addWidget(self.log_toggle, 0, Qt.AlignmentFlag.AlignLeft)
-            layout.addWidget(self.log_view)
-        else:
-            self.log_toggle.hide()
-        self.reset()
-        self.bar.hide()                     # nothing has run yet: no empty bar, no empty log (shown by `begin`)
-        self.log_toggle.hide()
-        translator.bind(self, lambda _s: self._show_stage(), lambda lang: lang)
-
-    def reset(self) -> None:
-        self.bar.setValue(0)
-        self.stage_name = ""
-        self._message_text = lambda _lang: ""
-        self.log_view.clear()
-        self._show_stage()
-        self.message.setText("")
-
-    def begin(self) -> None:
-        self.reset()
-        self.bar.show()
-        self.log_toggle.setVisible(self.with_log)
-        self.driver.start()
-
-    def on_stage(self, name: str) -> None:
-        self.stage_name = name
-        self.driver.push_stage(name)
-        self.log_view.appendPlainText(name)
-        self._show_stage()
-
-    def on_progress(self, done: int, total: int) -> None:
-        self.driver.set_fraction(done, total)
-
-    def show_message(self, text: Callable[[str], str], error: bool = False) -> None:
-        self._message_text = text
-        self.message.setProperty("role", "error" if error else "muted")
-        self.message.setStyleSheet("color: #d9534f;" if error else "")
-        self.message.setText(text(translator.language))
-
-    def stop(self) -> None:
-        self.driver.timer.stop()
-        self.bar.setValue(0)
-
-    def _show_stage(self) -> None:
-        name = self.stage_labels.get(self.stage_name) or STAGE_NAMES.get(self.stage_name)
-        self.stage_label.setText(name(translator.language) if name else self.stage_name)
-        self.message.setText(self._message_text(translator.language))
-
-
-class InstallPage(Page):
+class InstallPage(PcPortMixin, Page):
     title = TITLE
 
     def __init__(self, state: AppState, finder: Discovery | None = None, runner: Jobs | None = None):
@@ -959,38 +407,6 @@ class InstallPage(Page):
         layout.addWidget(self.dest_card)
         self._build_extras(layout)
 
-    def _build_pc(self) -> QWidget:
-        """The PC port's step 2: its folder, and the game and update linked or copied into it."""
-        holder = QWidget()
-        box = QVBoxLayout(holder)
-        box.setContentsMargins(0, 0, 0, 0)
-        box.setSpacing(6)
-        self.pc_help = label(T_PC_HELP, "muted")
-        tooltip(self.pc_help, lambda language: T_PC_HELP_MORE[self._pc_region()](language))
-        box.addWidget(self.pc_help)
-        box.addWidget(label(T_PC_FOLDER))
-        row = QHBoxLayout()
-        row.setSpacing(8)
-        self.pc_folder_edit = PathField(T_NOT_CHOSEN)
-        self.pc_folder_pick = button(T_CHOOSE)
-        self.pc_folder_pick.clicked.connect(self._pick_pc_folder)
-        row.addWidget(self.pc_folder_edit, 1)
-        row.addWidget(self.pc_folder_pick, 0, Qt.AlignmentFlag.AlignVCenter)
-        box.addLayout(row)
-        self.pc_folder_status = label(lambda _lang: "")
-        box.addWidget(self.pc_folder_status)
-        self._status_updaters.append(self._show_pc_folder)
-        box.addSpacing(6)
-        box.addWidget(label(T_PC_FILES))
-        self.pc_files_choice = Segments()
-        self.pc_files_choice.set_choices([("link", ""), ("copy", "")])
-        self.pc_files_choice.picked.connect(self._pc_files_picked)
-        self.pc_link_button = self.pc_files_choice.buttons["link"]
-        self.pc_copy_button = self.pc_files_choice.buttons["copy"]
-        box.addWidget(self.pc_files_choice)
-        self._status_updaters.append(self._show_pc_files)
-        self._status_updaters.append(self._show_pc_region)
-        return holder
 
     def _build_extras(self, layout: QVBoxLayout) -> None:
         """The PC port's step 3: the HD pack and the save, a switch each."""
@@ -1121,167 +537,19 @@ class InstallPage(Page):
         self._update_texts()
         self._update_buttons()
 
-    def _find_pc_games(self) -> None:
-        """Search the emulators and the player's folders for the European and American games and updates (the list of
-        games), and fill the port's game and update when empty or gone with those of the region chosen (`_pc_region`),
-        in a format the port reads."""
-        self._pc_searched = True
-        started = {"pc_game": self.state.pc_port_game, "pc_update": self.state.pc_port_update}
-        finder, stop = self.finder, self._stop_search
 
-        def work(report):
-            # the search runs even when both files are kept from another run: the list of games needs what it finds
-            # (the European game beside a kept American one, B510); only the files gone are replaced
-            gone = [which for which, path in started.items() if not path or not Path(path).is_file()]
-            return gone, finder.pc_games(stop)
 
-        self._searching = not all(started.values())
-        task = Task(work, self)
-        self._tasks.append(task)
-        task.done.connect(lambda result: self._pc_games_found(result, started, task))
-        task.failed.connect(lambda _text: self._pc_games_found(([], None), started, task))
-        task.start()
-        self._update_texts()
 
-    def _pc_games_found(self, result, started: dict[str, str], task: Task) -> None:
-        from core.game.executable import titles
-        if task in self._tasks:
-            self._tasks.remove(task)
-        self._searching = False
-        gone, found = result
-        shown = self._pc_region()
-        if found is not None:
-            regions = (titles.EUR, titles.USA)           # (MH4G, the Japanese game, is not one the port plays)
-            self._pc_all = {"pc_game": [c for c in found.mh4u if c.region in regions],
-                            "pc_update": [c for c in found.updates if c.region in regions]}
-            # a file kept from another run decides the region (a pair of two regions cannot play); else the player's
-            # choice, else the save played last
-            kept = [which for which in ("pc_game", "pc_update") if which not in gone]
-            region = next((r for which in kept if (r := self._pc_file_region(which))), None) or \
-                self._pc_default_region()
-            for which in gone:
-                candidates = self._pc_candidates(which, region)
-                if candidates and self._path(which) == started[which]:
-                    self._set_path(which, str(candidates[0].path))
-            self._pc_filter_found()
-            if self._pc_region() != shown:          # the files found say the other game: its HD pack first
-                self._pc_reload_pack()
-        self._update_texts()
-        self._update_buttons()
 
-    # -- the region of the port's game: the European and the American game each with its own
-    # update; one list of the games found when both are
-    def _pc_candidates(self, which: str, region: str) -> list[find_games.Candidate]:
-        """The game or update files found for `region`: the ones the port reads first (.cia, .3ds...), an installed
-        one (a bare NCCH) after."""
-        from core.install.pc_port import LINKABLE
-        return sorted((c for c in self._pc_all[which] if c.region == region),
-                      key=lambda c: c.path.suffix.lower() not in LINKABLE)
 
-    def _pc_filter_found(self) -> None:
-        """The pickers' lists of the other files found: those of the region in use."""
-        region = self._pc_region()
-        for which in ("pc_game", "pc_update"):
-            self._found[which] = self._pc_candidates(which, region)
 
-    def _pc_available(self) -> list[str]:
-        """The regions whose game and update were both found, the European first (as the search ranks them)."""
-        from core.game.executable import titles
-        games = {c.region for c in self._pc_all["pc_game"]}
-        updates = {c.region for c in self._pc_all["pc_update"]}
-        return [region for region in (titles.EUR, titles.USA) if region in games and region in updates]
 
-    def _pc_file_region(self, which: str) -> str | None:
-        """The region of the file in picker `which`: the search's, else what its last check read; None when not known
-        (no file, or not checked yet)."""
-        path = self._path(which)
-        if not path:
-            return None
-        for candidate in self._pc_all[which]:
-            if same_path(candidate.path, path):
-                return candidate.region
-        kept = self._pc_file_regions.get(which)
-        return kept[1] if kept and kept[0] == path else None
 
-    def _pc_default_region(self) -> str:
-        """The region when no file decides it: the player's choice, else the one of the save played last in their
-        emulators, either only when its game and update were found; else the first found (American when none is)."""
-        from core.game.executable import titles
-        available = self._pc_available() or [titles.USA, titles.EUR]
-        saved = self._pc_scan.last_region if self._pc_scan is not None else None
-        return next((region for region in (self.state.pc_port_region, saved) if region in available), available[0])
 
-    def _pc_region(self) -> str:
-        """The region the page works for ("eur" or "usa"): that of the game chosen (the update's when there is none),
-        else `_pc_default_region`. It names the game in the texts and orders the HD packs."""
-        return self._pc_file_region("pc_game") or self._pc_file_region("pc_update") or self._pc_default_region()
 
-    def _pc_region_picked(self, region: str) -> None:
-        """The player chose a game version: its game and update fill the pickers, the choice is kept."""
-        if region not in self._pc_available():
-            return
-        self.state.pc_port_region = region
-        for which in ("pc_game", "pc_update"):
-            if candidates := self._pc_candidates(which, region):
-                self._set_path(which, str(candidates[0].path))
-        self._pc_reload_pack()
-        self._update_texts()
-        self._update_buttons()
 
-    def _pc_reload_pack(self) -> None:
-        """The HD pack again, the region's game's first (the region changed): chosen among the packs already read."""
-        if self._pc_scan is not None:
-            self._pick_pc_sources()
 
-    def _pick_pc_sources(self) -> None:
-        self._pc_pack, self._pc_saves = self.finder.pc_choice(self._pc_scan, self._pc_region())
 
-    def _count_pc_pictures(self, scan: PcScan) -> None:
-        """The packs' pictures counted in a worker; then the fullest pack of the game is taken (B516)."""
-        if all(pack.pictures is not None for pack in scan.packs):
-            return
-        task = Task(lambda report: self.finder.pc_count(scan, self._stop_search), self)
-        self._tasks.append(task)
-
-        def counted(result) -> None:
-            if task in self._tasks:
-                self._tasks.remove(task)
-            if self._pc_scan is scan:               # (not read again meanwhile)
-                self._pc_scan = result
-                self._pick_pc_sources()
-                self._update_texts()
-                self._update_buttons()
-
-        task.done.connect(counted)
-        task.failed.connect(lambda _text: self._tasks.remove(task) if task in self._tasks else None)
-        task.start()
-
-    def _show_pc_region(self) -> None:
-        """The list of games (only when both regions' games and updates were found) and the texts that name the game's
-        region."""
-        language, region, available = translator.language, self._pc_region(), self._pc_available()
-        self.pc_region_row.setVisible(self.platform == "pc_port" and len(available) > 1)
-        choice = self.pc_region_choice
-        choice.set_choices([(found, T_PC_REGION_NAMES[found](language)) for found in available])
-        choice.set_value(region if region in available else None)
-        choice.setEnabled(not self.state.busy)
-        self.pc_help.setToolTip(tip_html(T_PC_HELP_MORE[region](language)))
-        self.pc_game_title.setText(T_PC_GAME[region](language))
-        self.pc_update_title.setText(T_PC_UPDATE[region](language))
-        self.pc_update_title.setToolTip(tip_html(T_PC_UPDATE_MORE[region](language)))
-        self._show_files_help()
-
-    def _pc_mixed(self) -> str | None:
-        """The message for a game and an update of different regions (both files good, their regions known), else
-        None."""
-        from core.install import pc_port
-        if self._problems["pc_game"] != [] or self._problems["pc_update"] != []:
-            return None
-        game_region, update_region = self._pc_file_region("pc_game"), self._pc_file_region("pc_update")
-        if game_region and update_region and game_region != update_region:
-            return pc_port.mixed_problem(Path(self.state.pc_port_game).name, game_region,
-                                         Path(self.state.pc_port_update).name, update_region)
-        return None
 
     def _show_found(self, which: str) -> None:
         """Beside a picker: where its file was found, and the list of the other files found."""
@@ -1481,183 +749,6 @@ class InstallPage(Page):
         self._update_texts()
         self._update_buttons()
 
-    def _validate_pc(self) -> None:
-        """Show the port's two files in their boxes (B501) and check (a worker: a header read) those whose path changed
-        since their last check."""
-        self.pc_game_edit.setText(self.state.pc_port_game)
-        self.pc_update_edit.setText(self.state.pc_port_update)
-        for which in ("pc_game", "pc_update"):
-            path = self._path(which)
-            before = self._pc_checked.get(which, ("", 0))
-            if path == before[0] and self._problems[which] is not None:
-                continue
-            serial = before[1] + 1
-            self._pc_checked[which] = (path, serial)
-            self._problems[which] = None
-            if not path:
-                continue
-            task = Task(lambda report, w=which, p=path: self._pc_check_file(w, p), self)
-            self._tasks.append(task)
-            task.done.connect(lambda result, w=which, s=serial, t=task: self._pc_file_checked(w, s, result, t))
-            task.failed.connect(lambda text, w=which, s=serial, t=task:
-                                self._pc_file_checked(w, s, ([text.strip().splitlines()[-1]], None), t))
-            task.start()
-        self._update_texts()
-
-    def _pc_check_file(self, which: str, path: str) -> tuple[list[str], str | None]:
-        """(a worker) What is wrong with the file, and its region."""
-        return self.runner.pc_check(which, Path(path)), self.runner.pc_region(Path(path))
-
-    def _pc_file_checked(self, which: str, serial: int, result: tuple[list[str], str | None], task: Task) -> None:
-        """The check of a file came back: its problems and its region (a file browsed for is not one the search
-        knows, so this is how the page learns which game it is of)."""
-        if task in self._tasks:
-            self._tasks.remove(task)
-        if self._pc_checked.get(which, ("", 0))[1] == serial:
-            problems, found = result
-            before = self._pc_region()
-            self._problems[which] = problems
-            self._pc_file_regions[which] = (self._pc_checked[which][0], found)
-            if self._pc_region() != before:
-                self._pc_reload_pack()
-            self._update_texts()
-            self._update_buttons()
-
-    def _show_pc_folder(self) -> None:
-        from core.install import pc_port
-        folder = self.state.pc_port_folder
-        self.pc_folder_edit.setText(folder)
-        problems = pc_port.port_problems(folder) if folder else []
-        language = translator.language
-        if not folder:
-            text = ""                       # (the field says "Not chosen")
-        elif problems:
-            text = T_BAD.format(language, problem=describe_failure(Failure(problems), language))
-        else:
-            text = (T_OK if pc_port.has_program(folder) else T_PC_NEW)(language)
-        self.pc_folder_status.setText(text)
-        self.pc_folder_status.setVisible(bool(text))
-
-    def _show_pc_sources(self) -> None:
-        """The HD pack and the saves the emulators have: a switch each, its line saying which pack or that there is
-        none, and under the save's switch, while it is on, the list of the saves to choose which one is copied."""
-        from core.game.executable import titles
-        language, idle = translator.language, not self.state.busy
-        save = self._pc_save()
-        pack = self._pc_pack
-        hd_detail = T_PC_HD_NONE(language)
-        if pack is not None:            # which game's pack it is: the European game's is taken when it is the only one
-            game = T_PC_SAVE_EUR if pack[1].name.lower() == titles.MH4U_EUR else T_PC_SAVE_USA
-            hd_detail = f"{pack[0]}, {game(language)}"
-        self.pc_hd_check.setText(T_PC_HD(language))
-        self.pc_hd_check.set_detail(hd_detail)
-        self.pc_save_check.setText(T_PC_SAVE(language))
-        self.pc_save_check.set_detail((T_PC_SAVE_NOTE if save is not None else T_PC_SAVE_NONE)(language))
-        for row, state_value, source in ((self.pc_hd_check, self.state.pc_port_hd, pack),
-                                         (self.pc_save_check, self.state.pc_port_save, save)):
-            row.set_quietly(source is not None and bool(state_value))
-            row.setEnabled(source is not None and idle)
-        from core.install.pc_port import save_time, save_title
-        combo = self.pc_save_combo
-        combo.blockSignals(True)
-        combo.clear()
-        kinds = [(name, save_title(folder)) for name, folder in self._pc_saves]
-        for name, folder in self._pc_saves:
-            played = self._pc_scan.times.get(folder) if self._pc_scan is not None else None
-            when = datetime.fromtimestamp(save_time(folder) if played is None else played).strftime(
-                "%d/%m/%Y %H:%M" if language == "es" else "%Y-%m-%d %H:%M")
-            title = save_title(folder)
-            game = (T_PC_SAVE_EUR if title == titles.MH4U_EUR else T_PC_SAVE_USA)(language)
-            # two SD folders of one emulator: the one each save is in tells them apart
-            if kinds.count((name, title)) > 1:
-                text = T_PC_SAVE_ITEM_SD.format(language, place=name, folder=folder.parents[5].name[:8], game=game,
-                                                date=when)
-            else:
-                text = T_PC_SAVE_ITEM.format(language, place=name, game=game, date=when)
-            combo.addItem(text, str(folder))
-        combo.setCurrentIndex(self._pc_saves.index(save) if save is not None else -1)
-        combo.setVisible(bool(self._pc_saves) and self.pc_save_check.isChecked())
-        combo.setEnabled(idle)
-        combo.blockSignals(False)
-
-    def _pc_save_switched(self, on: bool) -> None:
-        self.state.pc_port_save = on
-        self._show_pc_sources()
-
-    def _pc_save(self) -> tuple[str, Path] | None:
-        """(emulator's name, folder) of the save to copy: the one the player picked while the emulators still have it,
-        else the last played."""
-        return next((save for save in self._pc_saves if save[1] == self._pc_save_chosen),
-                    self._pc_saves[0] if self._pc_saves else None)
-
-    def _pc_save_picked(self, index: int) -> None:
-        if 0 <= index < len(self._pc_saves):
-            self._pc_save_chosen = self._pc_saves[index][1]
-            self._show_pc_sources()
-
-    def _pc_files(self) -> str:
-        """How the game and the update go into the port: the player's choice, or a copy where a link cannot be made
-        (the port on another disk than the files)."""
-        from core.install import pc_port
-        folder = self.state.pc_port_folder
-        sources = [path for path in (self.state.pc_port_game, self.state.pc_port_update) if path]
-        if self.state.pc_port_files == pc_port.COPY or (folder and sources and not pc_port.can_link(sources, folder)):
-            return pc_port.COPY
-        return pc_port.LINK
-
-    def _pc_files_picked(self, mode: str) -> None:
-        self.state.pc_port_files = mode                 # the player's choice
-        self._show_pc_files()
-
-    def _show_pc_files(self) -> None:
-        """Link or Copy: the choice in force pressed, its line under the buttons, Link off where it cannot be made,
-        Copy saying the room it takes."""
-        from core.install import pc_port
-        language, idle = translator.language, not self.state.busy
-        folder = self.state.pc_port_folder
-        sources = [path for path in (self.state.pc_port_game, self.state.pc_port_update) if path]
-        linkable = not folder or not sources or pc_port.can_link(sources, folder)
-        size = pc_port.files_size(sources)
-        gb = size / (1 << 30)
-        amount = (T_GB.format(language, n=f"{gb:.1f}".replace(".", "," if language == "es" else "."))
-                  if gb >= 1 else T_MB.format(language, n=max(1, size >> 20)))
-        choice = self.pc_files_choice
-        choice.set_choices([(pc_port.LINK, T_PC_LINK(language)),
-                            (pc_port.COPY, T_PC_COPY.format(language, size=amount))])
-        choice.set_choice_enabled(pc_port.LINK, linkable and idle)
-        choice.set_choice_enabled(pc_port.COPY, idle)
-        mode = self._pc_files()
-        choice.set_value(mode)
-        if mode == pc_port.COPY:
-            detail = T_PC_COPY_DETAIL.format(language, size=amount)
-            if not linkable:
-                detail = f"{T_PC_LINK_NEVER(language)} {detail}"
-        else:
-            detail = T_PC_LINK_DETAIL(language)
-        choice.set_detail(detail)
-
-    @property
-    def pc_ready(self) -> bool:
-        """The PC port can be made: its folder, its two files and, when it is used, MH XX."""
-        return not self._pc_blockers()
-
-    def _pc_blockers(self) -> list[T]:
-        from core.install import pc_port
-        reasons = []
-        folder = self.state.pc_port_folder
-        if not folder:
-            reasons.append(T_WHY_NO_PORT)
-        elif pc_port.port_problems(folder):
-            reasons.append(T_WHY_BAD_PORT)
-        region = self._pc_region()
-        reasons += self._file_blockers("pc_game", T_WHY_NO_PC_GAME[region], T_WHY_BAD_PC_GAME[region])
-        reasons += self._file_blockers("pc_update", T_WHY_NO_PC_UPDATE[region], T_WHY_BAD_PC_UPDATE)
-        if self._pc_mixed():
-            reasons.append(T_WHY_PC_MIXED)
-        if self.uses_xx:
-            reasons += self._file_blockers("xx", T_WHY_NO_MHXX, T_WHY_BAD_MHXX)
-        return reasons
-
     @property
     def files_ok(self) -> bool:
         needed = ("rom", "xx") if self.uses_xx else ("rom",)
@@ -1751,31 +842,7 @@ class InstallPage(Page):
         if request is not None:
             self._start("install", request)
 
-    def _run_pc(self) -> None:
-        """Make the PC port: the request from the player's choices, run in a worker."""
-        from core.app.presets import install_settings
-        from core.install import pc_port
-        settings = install_settings(self.state.personal, self.state.debug)
-        xx = self.state.xx_rom_for(settings)
-        port = Path(self.state.pc_port_folder)
-        chosen = self._pc_save() if self.state.pc_port_save else None
-        save = chosen[1] if chosen else None
-        if save is not None and (own := pc_port.port_save(port)) is not None:
-            if not ask(self, T_PC_ASK_SAVE.format(translator.language, place=chosen[0]),
-                       T_PC_ASK_SAVE_MORE.format(translator.language, folder=own)):
-                save = None                         # No: the port's save stays as it is, the rest is installed
-        request = pc_port.PortRequest(
-            port, Path(self.state.pc_port_game), Path(self.state.pc_port_update),
-            pc_port.options_from(settings), xx=Path(xx) if xx else None,
-            pack=self._pc_pack[1] if self.state.pc_port_hd and self._pc_pack else None, save=save,
-            language=translator.language, files=self._pc_files())
-        self._start("pc_install", request)
 
-    def _pick_pc_folder(self) -> None:
-        folder = choose_folder(self, translator.text(T_PC_FOLDER))
-        if folder:
-            self.state.pc_port_folder = folder
-            self._reload()
 
     def uninstall(self) -> None:
         try:
@@ -1835,7 +902,8 @@ class InstallPage(Page):
             return
         self.progress.on_stage("done")
         if self._action == "pc_install":
-            self.progress.show_message(T_DONE_PC)
+            songs = songs_notice(getattr(payload, "songs", ""))
+            self.progress.show_message(lambda lang: "\n".join([T_DONE_PC(lang), *said(songs, lang)]))
             if self._request.save is not None:
                 self.state.pc_port_save = False         # imported once: the next Update does not import it again
                 self._show_pc_sources()
@@ -1851,7 +919,6 @@ class InstallPage(Page):
             done = T_DONE_SD if self._request.console else T_DONE_EMU
             notices = getattr(payload, "notices", ())      # what the install itself has to tell (the saves' backup...)
             if notices:
-                self.progress.show_message(lambda lang: "\n".join(
-                    [done(lang), *(notice(lang) if callable(notice) else notice for notice in notices)]))
+                self.progress.show_message(lambda lang: "\n".join([done(lang), *said(notices, lang)]))
             else:
                 self.progress.show_message(done)

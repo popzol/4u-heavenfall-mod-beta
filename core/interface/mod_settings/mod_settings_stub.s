@@ -11,8 +11,8 @@
 @   on this way and its callers may rely on.
 @
 @ stub_pick: FUN_005f6c8c, an action past its table of actions, `b 0x5F746C` with r0 the action, r4 the menu and r5 = 1,
-@   the decide sound. Calls mod_menu_pick(menu, action) on our actions (Mod Settings' and the touch rows' after it:
-@   touch_rows.c); the sound comes from the game's code in every case. r1-r3 and r12 are not read again (0x5F746C loads
+@   the decide sound. Calls mod_menu_pick(menu, action) on our actions (Mod Settings', then the touch rows' and the
+@   Jukebox's: touch_rows.c); the sound comes from the game's code in every case. r1-r3 and r12 are not read again (0x5F746C loads
 @   r0 and r1, then calls the sound).
 @
 @ stub_desc: FUN_0060fc2c, a line's description, its first instruction `str lr,[sp,#-4]!` with r0 the action. An action
@@ -39,7 +39,7 @@
     .global stub_page, stub_action, stub_pick, stub_desc, stub_frame, stub_close, stub_bar
 
     .equ ACTION, 0x14           @ mod_settings.py ACTION
-    .equ ACTIONS, 4             @ ACTION and the touch rows' three (touch_rows.h TOUCH_KINDS)
+    .equ ACTIONS, 5             @ ACTION, the touch rows' three and the Jukebox's (touch_rows.h JUKEBOX_ROW_ACTION)
     .equ KIND, 0x2F             @ mod_settings.py KIND
     .equ HIDE, 0xFF             @ FUN_0060fc2c hides the description
 

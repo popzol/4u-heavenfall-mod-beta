@@ -10,6 +10,9 @@
  * Build: tools/build/build_code_space.py (arm-none-eabi-gcc, ARM; key_quests.ld).
  */
 
+#define OPT_QUEST_STARS 62      /* mod_options.py OPTION_IDS */
+extern int mod_option_value(int id);
+
 typedef unsigned int u32;
 typedef unsigned short u16;
 
@@ -44,7 +47,7 @@ __attribute__((used, section(".text.entry"))) void key_marks_row(u32 row, const 
                                                                    u32 group)
 {
     u32 quest = controller[QUEST_IDS / 2 + row];
-    u32 kind = kind_of(quest);
+    u32 kind = mod_option_value(OPT_QUEST_STARS) ? kind_of(quest) : KIND_NONE;
     if (kind != KIND_NONE && quest_cleared(save_control, quest))
         kind = KIND_NONE;
     gui_null(layout, group, key_mark_hashes[row], kind == KIND_KEY);

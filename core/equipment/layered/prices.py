@@ -799,7 +799,7 @@ def generated_prices(tables, data, drops: dict, item_monsters: dict | None, item
     from core.equipment.layered.ported_prices import ported_first_materials
     from core.equipment.layered.xx_materials import load_materials, traded_materials   # they need this module's rules
     from core.equipment.layered.xx_prices import (
-        material_records, mh4u_items, recipe_owners, recipe_records, xx_materials_at, xx_records,
+        kept_ported, material_records, mh4u_items, recipe_owners, recipe_records, xx_materials_at, xx_records,
     )
     catalog = build_catalog(tables, names)
     armor, weapons = game_pieces(tables, data, names)
@@ -901,6 +901,8 @@ def generated_prices(tables, data, drops: dict, item_monsters: dict | None, item
         out["xx"][kind].update(records)
     for kind, records in unrecorded_records(rest, out["xx"], items, generic).items():
         out["xx"][kind].update(records)
+    kept_ported(of_xx, {name: (key, ported[key]) for name, key in curated["xx"].get("ported_kept", {}).items()
+                        if ported and key in ported}, families, rules)   # his XX materials stay in every run
     for kind, records in of_xx.items():
         out["xx"][kind].update(records)
     xx_names = {key: [look.get("name", "")] for kind in ("armor", "weapons")

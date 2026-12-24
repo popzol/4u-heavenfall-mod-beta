@@ -35,7 +35,8 @@ typedef unsigned int u32;
 #define RESOURCE_GET 0x38       /* sResource's vtable: the load of a resource by its type and name */
 #define HANDLE_NAME 8           /* a file handle: its name */
 #define LOAD_SYNC 1             /* sResource's load mode that reads before it returns (2: queued; B127) */
-#define QUEST_MAP 0xAD1A        /* the quest manager: the quest's map (a byte) */
+#define QUEST_MAP 0xAD1A        /* the quest manager: the quest's map (a byte), at the same place in MH4G, whose loader
+                                 * reads it there too (FUN_00be8e94) */
 
 struct quest_layout {
     u32 frame;                  /* void (*)(void), 0: an empty entry */
@@ -81,13 +82,6 @@ typedef u32 (*resource_get)(u32 manager, const u32 *type, const char *name, u32 
 #define W(p, off) (*(volatile u32 *)((p) + (off)))
 #define B(p, off) (*(volatile unsigned char *)((p) + (off)))
 
-#ifdef DIRECT_LOAD
-/* MH4G's quest manager is not read: an entry with a map loads nothing there */
-static int on_its_map(const struct quest_layout *entry)
-{
-    return MAP(entry) == 0;
-}
-#else
 extern u32 quest_manager_4u;    /* the variable holding the quest manager */
 
 /* the entry's layout belongs in this quest: it has no map, or the quest is on its map */
@@ -97,7 +91,6 @@ static int on_its_map(const struct quest_layout *entry)
 
     return MAP(entry) == 0 || (quest != 0 && B(quest, QUEST_MAP) + 1u == MAP(entry));
 }
-#endif
 
 void quest_frame(void)
 {

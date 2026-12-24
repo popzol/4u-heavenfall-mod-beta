@@ -8,8 +8,11 @@ checker, the marks you saved while recording and the recording probe.
         output/ui/gallery/index.html (local, never published); --reviewed marks this build's pictures as reviewed
     python tools/ui/ui.py compare REF SCREENSHOT [--arranged]
         how far a picture is from the emulator's screenshot of the same moment
-    python tools/ui/ui.py check [--json] [--no-pictures]
-        the arrangement checker (as text, or JSON for scripts); exit code 1 when it finds problems
+    python tools/ui/ui.py check [--json] [--no-pictures] [--ratio R] [--installed R] [--all-ratios]
+        the arrangement checker (as text, or JSON for scripts); exit code 1 when it finds problems. --ratio: every
+        screen the mod arranges on a picture of that aspect ratio too (21:9), with the mod installed for it or for
+        --installed's and switched to it in the game; --all-ratios: the 8 of them, installed and switched to from 5:3
+        and from 21:9
     python tools/ui/ui.py marks [--json]
         the marks not done yet, newest first: picture, note, recorded screen, the screens it matches
     python tools/ui/ui.py show REF [--mode M]
@@ -35,7 +38,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from core.app import local_config  # noqa: E402
-from core.interface.game_gui import check, edit, fidelity, gallery, render  # noqa: E402
+from core.game.files import game_layout  # noqa: E402
+from core.interface.game_gui import aspect, check, edit, fidelity, gallery, render  # noqa: E402
 from core.interface.game_gui import strings as S  # noqa: E402
 from core.interface.game_gui.config import ARRANGEMENT_DIR, MODES, load_arrangement  # noqa: E402
 from core.interface.game_gui.engine import unwrap_snapshot  # noqa: E402
@@ -157,9 +161,35 @@ def cmd_check(args, root: Path) -> int:
     settings = check.load_check_settings(folder / "check.json")
     found = None if args.no_pictures else _assets_or_none()
     from core.interface.game_gui.recorder.coverage import load_coverage
-    report = check.run(arrangement, root, settings, found, pool_inputs(), coverage=load_coverage())
+    pictures = _pictures(args)
+    report = check.run(arrangement, root, settings, found, pool_inputs(), coverage=load_coverage(), pictures=pictures,
+                       interface=_interfaces() if pictures else None)
     print(json.dumps(report.to_json(), ensure_ascii=False, indent=1) if args.json else report.text())
     return 0 if report.ok else 1
+
+
+def _pictures(args) -> list[aspect.Picture]:
+    """The pictures `check`'s options name: none, one, or every ratio installed and switched to."""
+    if args.all_ratios:
+        return list(dict.fromkeys(aspect.Picture(ratio, start or aspect.installed_for(ratio))
+                                  for start in (None, aspect.GAME_RATIO, aspect.ratio_named("21:9"))
+                                  for ratio in aspect.ratios()))
+    if not args.ratio and not args.installed:
+        return []
+    ratio = aspect.ratio_named(args.ratio or args.installed)
+    installed = aspect.ratio_named(args.installed) if args.installed else aspect.installed_for(ratio)
+    if aspect.installed_for(installed) != installed:
+        raise SystemExit(f"--installed: the installer does not offer {installed.name}")
+    return [aspect.Picture(ratio, installed)]
+
+
+def _interfaces():
+    """ratio -> the interface of the mod installed for it, from local.ini's game and in one language; None without."""
+    from core.game.executable.romfs import RomFS
+    path = local_config.load().get("mh4u_rom")
+    if path is None:
+        return None
+    return aspect.Runs(RomFS(path), game_layout.MH4U)
 
 
 def _assets_or_none():
@@ -280,6 +310,10 @@ def main(argv=None) -> int:
     command = commands.add_parser("check")
     command.add_argument("--json", action="store_true", help="machine-readable")
     command.add_argument("--no-pictures", action="store_true", help="skip the names, overlaps and edges")
+    names = [ratio.name for ratio in aspect.ratios()]
+    command.add_argument("--ratio", choices=names, help="check the picture of this aspect ratio too")
+    command.add_argument("--installed", choices=names, help="the ratio the mod is installed for (default: --ratio's)")
+    command.add_argument("--all-ratios", action="store_true", help="every ratio, installed and switched to")
     command = commands.add_parser("marks")
     command.add_argument("--json", action="store_true")
     command = commands.add_parser("show")

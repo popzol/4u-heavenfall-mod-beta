@@ -1,0 +1,24 @@
+{
+ "description": "Names for the rows of the Jukebox's Battle lists (core/music/battle/names.py) that the game's own names do not tell apart: emName calls 42, 43 and 113 all 'Deviljho', and mapName calls 14 and 21 both 'Great Sea'. Every other row shows the game's own name. monsters, maps: by id, in the five languages and Japanese (MH4G), within a row's 112 px (jukebox_menu.json, widths.row). The words are the game's own where it has them: the Guild Card's medals (GuildCard 613, 620, 701, 730: Furious, Savage, Raging, Chaotic), the notes and the quests on the Apex monsters (HunterNote 147, 'Apex Deviljho'), the weapons' and the armour's texts (HammerExp 90, BodyName 295 and 704: Rusted, Crimson, White), shortened where a row has no room; Japanese has the names the Jukebox's songs have (jukebox.json, jpn). The game names neither 117, the stronger Crimson Fatalis, nor the Great Sea in a storm (21), nor the Chaotic Gore Magala in German.",
+ "monsters": {
+  "43": {"eng": "Savage Deviljho", "fre": "Deviljho sauvage", "ger": "Wilder Dämonjho", "ita": "Deviljho selvaggio", "spa": "Deviljho despiadado", "jpn": "怒り喰らうジョー"},
+  "45": {"eng": "Furious Rajang", "fre": "Rajang furieux", "ger": "Zorniger Rajang", "ita": "Rajang infuriato", "spa": "Rajang furioso", "jpn": "激昂したラージャン"},
+  "78": {"eng": "Crimson Fatalis", "fre": "Fatalis rouge", "ger": "Karmesin-Fatalis", "ita": "Fatalis cremisi", "spa": "Fatalis carmesí", "jpn": "ミラバルカン"},
+  "79": {"eng": "White Fatalis", "fre": "Fatalis blanc", "ger": "Weißer Fatalis", "ita": "Fatalis bianco", "spa": "Fatalis blanco", "jpn": "ミラルーツ"},
+  "82": {"eng": "Rusted Kushala Daora", "fre": "Kushala D. de cuivre", "ger": "Rostiger K. Daora", "ita": "Kushala D. ruggine", "spa": "Kushala D. oxidado", "jpn": "錆びたクシャルダオラ"},
+  "97": {"eng": "Chaotic Gore Magala", "fre": "Gore Magala du chaos", "ger": "Chaos-Gore Magala", "ita": "Gore Magala caotico", "spa": "Gore Magala caótico", "jpn": "渾沌ゴア・マガラ"},
+  "98": {"eng": "Raging Brachydios", "fre": "Brachydios enragé", "ger": "Wütiger Brachydios", "ita": "Brachydios brutale", "spa": "Brachydios colérico", "jpn": "猛り爆ぜるブラキ"},
+  "112": {"eng": "Apex Rajang", "fre": "Rajang Apex", "ger": "Apex-Rajang", "ita": "Rajang Apex", "spa": "Rajang Apex", "jpn": "極限ラージャン"},
+  "113": {"eng": "Apex Deviljho", "fre": "Deviljho Apex", "ger": "Apex-Dämonjho", "ita": "Deviljho Apex", "spa": "Deviljho Apex", "jpn": "極限イビルジョー"},
+  "114": {"eng": "Apex Zinogre", "fre": "Zinogre Apex", "ger": "Apex-Zinogre", "ita": "Zinogre Apex", "spa": "Zinogre Apex", "jpn": "極限ジンオウガ"},
+  "115": {"eng": "Apex Gravios", "fre": "Gravios Apex", "ger": "Apex-Gravios", "ita": "Gravios Apex", "spa": "Gravios Apex", "jpn": "極限グラビモス"},
+  "117": {"eng": "Crimson F. (Super)", "fre": "Fatalis rouge (Super)", "ger": "Karmesin-F. (Super)", "ita": "Fatalis crem. (Super)", "spa": "Fatalis carm. (Super)", "jpn": "ミラバルカン（超）"},
+  "119": {"eng": "Apex Diablos", "fre": "Diablos Apex", "ger": "Apex-Diablos", "ita": "Diablos Apex", "spa": "Diablos Apex", "jpn": "極限ディアブロス"},
+  "120": {"eng": "Apex Tidal Najarala", "fre": "Najarala déluge Apex", "ger": "Apex-Gez.-Najarala", "ita": "Najarala abiss. Apex", "spa": "Najarala abisal Apex", "jpn": "極限ガララ亜種"},
+  "121": {"eng": "Apex Tigrex", "fre": "Tigrex Apex", "ger": "Apex-Tigrex", "ita": "Tigrex Apex", "spa": "Tigrex Apex", "jpn": "極限ティガレックス"},
+  "122": {"eng": "Apex Seregios", "fre": "Seregios Apex", "ger": "Apex-Seregios", "ita": "Seregios Apex", "spa": "Seregios Apex", "jpn": "極限セルレギオス"}
+ },
+ "maps": {
+  "21": {"eng": "Great Sea (storm)", "fre": "Grande mer (tempête)", "ger": "Großmeer / Sturm", "ita": "Mar grande (tempesta)", "spa": "M. inmenso (tormenta)", "jpn": "大海原＜嵐＞"}
+ }
+}

@@ -16,6 +16,8 @@ item of each slot (0 none), the position (0 centre, 1 right, 2 bottom
 #define CHOOSE_TRIGGER 12
 #define CHOOSE_TEXT 13
 #define POSITIONS 3             /* centre, right, bottom left */
+#define POSITION_RIGHT 1
+#define POSITION_BOTTOM_LEFT 2
 #define TRIGGERS 4              /* Tilt, Flick, Release, ZR */
 #define MAX_TEXTS 4             /* radial_draw.py MAX_TEXTS: the Text Size row's sizes the draw data holds */
 

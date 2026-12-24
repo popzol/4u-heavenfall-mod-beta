@@ -51,8 +51,8 @@ then checks the finished folder. `--work DIR` builds elsewhere; `--no-zip` skips
 Push a tag that starts with `v`:
 
 ```
-git tag v0.4.0
-git push origin v0.4.0
+git tag v0.5.0
+git push origin v0.5.0
 ```
 
 The workflow in `.github/workflows/release.yml` lints the code, builds `HeavenfallBeta-Installer-windows.zip` on Windows and the 3DS
@@ -109,8 +109,12 @@ The tool needs only the standard library. What runs where:
 | File | What it does |
 |---|---|
 | `web/index.html`, `page.js`, `style.css` | The page: its texts in both languages, the options, the install steps |
-| `web/worker.js` | Runs the engine outside the page, so the page keeps responding |
+| `web/worker.js` | Runs the engine outside the page, so the page keeps responding, and tells it each time the work advances |
+| `web/watch.js` | Tells slow work from work that has stopped, which the page ends with a message |
 | `web/engine.js` | Starts Python (Pyodide), mounts the game so that only the pieces asked for are read, calls `core/app/web.py` |
+| `web/songs.js`, `song_worker.js`, `song_kernel.js` | The player's own songs, loaded when that part is opened: the browser decodes each file, a worker of its own makes the song |
+| `web/song.wasm` | What makes a song from its samples: the C song kernel, already compiled to WebAssembly |
+| `core/app/web_songs.py` | The songs' library: their slots and names, their zip, reading an earlier one |
 | `web/pyodide.json` | The Pyodide version and the checksum of every file the site serves |
 | `core/app/web.py` | What the page asks of Python: the options, the check of the game, the mod as a zip. The run is the program's own |
 | `core/app/pipeline.py` and what it imports | The build: it must keep working without threads, subprocesses or native code other than `zstandard` |
@@ -119,6 +123,10 @@ The options come from the program's own list (`core/gui/options.py`), so a new o
 the player also changes during play is listed as `in_game` in `core/game/data/curated/gui_presets.json`: it is a row of the
 game's START menu too and has no widget in the Options page; the build writes its `gui_defaults.json` value into the mod,
 as what a character with no choice starts with.
+
+The songs' zip holds only `<title>/romfs/sound/bgm/custom/`: a `.mca` per song and `songs.bin`, the index the game reads.
+It is also the library: opened again in the page, each song keeps its slot, which is what the game's saved choices name.
+The zip's comment holds what the index does not say (the whole titles and the slots freed).
 
 The workflow in `.github/workflows/pages.yml` publishes the site on GitHub Pages for every tag, or by hand (Actions >
 Web page > Run workflow, on `main`). The repository's Settings > Pages > Source must be "GitHub Actions", and

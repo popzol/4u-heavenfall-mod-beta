@@ -6,6 +6,10 @@ the marker) so no stale `code.ips` / `code.bin` / `exheader.bin` or old archive 
 those. A folder with anything else in it is UNKNOWN: never touched unless the caller says `replace_unknown`.
 An install made under an old name of the marker (the edition's `legacy_markers`) is still ours: it is read, updated
 (the new marker replaces it) and uninstalled like any other.
+
+The player's songs (install/songs.py) are neither ours nor foreign: no plan and no marker holds them, a folder with
+nothing else counts as empty, an install keeps them and then brings the library's, and an uninstall takes them out when
+the library has them all.
 """
 
 import json
@@ -21,6 +25,8 @@ from core.app.edition import edition
 from core.game.executable import titles
 from core.install.hd_textures import clear_generated
 from core.install.luma import mod_titles
+from core.install.songs import export_songs, font_of, is_song, song_files, songs_to_remove, take_in_songs
+from core.music.custom.library import Library
 
 MARKER = edition().marker      # "heavenfall_mod.json" (game/data/curated/edition.json)
 LEGACY_MARKERS = edition().legacy_markers       # the names it had before: an install marked with one is still ours
@@ -31,7 +37,7 @@ Stage = Callable[[str], None]
 
 
 class State(Enum):
-    EMPTY = "empty"      # no folder, or no file in it
+    EMPTY = "empty"      # no folder, or no file in it but the player's songs
     OURS = "ours"        # holds our marker
     UNKNOWN = "unknown"  # anything else
 
@@ -77,8 +83,9 @@ def inspect_target(folder: Path) -> State:
         return State.EMPTY
     if read_marker(folder) is not None:
         return State.OURS
-    for _root, _dirs, files in os.walk(folder):
-        if files:
+    songs = {folder / rel for rel in song_files(folder)}
+    for root, _dirs, files in os.walk(folder):
+        if any(Path(root) / name not in songs for name in files):
             return State.UNKNOWN
     return State.EMPTY
 
@@ -144,6 +151,14 @@ def _remove_files(folder: Path, rels: list[str]) -> None:
         _prune(path.parent, folder)
 
 
+def _move(source: Path, target: Path, rels: list[str]) -> None:
+    """Move the files `rels` of the folder `source` that are there to the same paths in `target`."""
+    for rel in rels:
+        if (source / rel).is_file():
+            (target / rel).parent.mkdir(parents=True, exist_ok=True)
+            retrying(lambda rel=rel: os.replace(source / rel, target / rel))
+
+
 def _put_back(target: Path, aside: Path, moved: list[str], placed: list[str]) -> None:
     """Undo an install that failed while files moved: the new files go, the old ones come back from `aside`."""
     for rel in placed:
@@ -173,7 +188,8 @@ def deploy_files(plan: list[tuple[Path, str]], target: Path, kind: str, seed: st
     """Install `plan` ((source, relative path) pairs) as the mod in `target`. Files are copied to a temp folder
     beside `target` first; the previous install's files move aside only after every copy succeeded, and come back if a
     new one cannot go in; the marker is last. `title`: the build's own title, which `target` must be named after
-    (`assert_safe`)."""
+    (`assert_safe`). A song of the player's in `plan` is left out, and those in the folder stay."""
+    plan = [(source, rel) for source, rel in plan if not is_song(rel)]
     progress = progress or (lambda done, total: None)
     stage = stage or (lambda text: None)
     target = Path(target)
@@ -204,12 +220,18 @@ def deploy_files(plan: list[tuple[Path, str]], target: Path, kind: str, seed: st
             progress(done, total)
         stage("Installing")
         if state is not State.OURS:
-            if target.exists():
-                shutil.rmtree(target)  # empty, or foreign and replace_unknown
             write_marker(temp, kind, rels, seed, checksum, settings)
-            # another program (an antivirus scanning what was just copied) may hold a new file open a moment: Windows
-            # refuses to move the folder meanwhile (B384)
-            retrying(lambda: os.replace(temp, target), seconds=FOLDER_MOVE_WAIT)
+            songs = song_files(target)
+            try:
+                _move(target, temp, songs)
+                if target.exists():
+                    shutil.rmtree(target)  # empty, or foreign and replace_unknown
+                # another program (an antivirus scanning what was just copied) may hold a new file open a moment:
+                # Windows refuses to move the folder meanwhile (B384)
+                retrying(lambda: os.replace(temp, target), seconds=FOLDER_MOVE_WAIT)
+            except BaseException:
+                _move(temp, target, songs)
+                raise
         else:
             old_marker = (old.get("kind", kind), old_files, old.get("seed", ""), old.get("checksum", ""),
                           old.get("settings"))
@@ -254,17 +276,46 @@ def top_files(build_dir: Path, kind: str) -> list[tuple[Path, str]]:
 
 def install(build_dir: Path, mods_dir: Path, kind: str, seed: str = "", checksum: str = "",
             settings: dict | None = None, replace_unknown: bool = False, progress: Progress | None = None,
-            stage: Stage | None = None, title: str | None = None) -> None:
+            stage: Stage | None = None, title: str | None = None, library: Library | None = None) -> str | None:
     """Install a run's output folder (romfs/, exefs/, exheader.bin and `top_files`) into the emulator's
-    `mods_dir`. `kind` is "install" or "randomizer"; `title` the build's own (RunResult.mod_title): the folder
-    must be that one's."""
+    `mods_dir`, then the player's songs: `copy_songs`, whose answer comes back (the mod is in place whatever it is).
+    `kind` is "install" or "randomizer"; `title` the build's own (RunResult.mod_title): the folder must be that
+    one's."""
     build_dir = Path(build_dir)
     plan = tree_files(build_dir, "romfs", "exefs", "exheader.bin") + top_files(build_dir, kind)
     deploy_files(plan, mods_dir, kind, seed, checksum, settings, replace_unknown, progress, stage, title)
+    return copy_songs(mods_dir, library)
 
 
-def uninstall(mods_dir: Path) -> None:
-    """Remove what our install put in `mods_dir` (and then the empty folders); foreign files stay."""
+def _songs_mod(mods_dir: Path) -> Path | None:
+    """`mods_dir` when it gets the player's songs: an emulator's mod folder that holds our mod, not a 3DS' card."""
+    assert_safe(mods_dir)
+    folder = Path(mods_dir).resolve()
+    return folder if folder.parent.name.lower() == "mods" and inspect_target(folder) is State.OURS else None
+
+
+def copy_songs(mods_dir: Path, library: Library | None = None) -> str | None:
+    """Bring an installed mod's songs to those of the player's library (default: the program's): after an install, and
+    after the library changes. Only where `_songs_mod` says. The reason when it could not be done, else None."""
+    folder = _songs_mod(mods_dir)
+    return export_songs(folder, font_of(folder.name), library) if folder else None
+
+
+def take_songs(mods_dir: Path, library: Library) -> int:
+    """Add an installed mod's songs that the library lacks to it (songs.take_in_songs): how many."""
+    folder = _songs_mod(mods_dir)
+    return take_in_songs(folder, library) if folder else 0
+
+
+def has_jukebox(mods_dir: Path) -> bool:
+    """Whether the mod installed in `mods_dir` plays the player's songs: its marker does not say it has no Jukebox."""
+    marker = read_marker(mods_dir) or {}
+    return (marker.get("settings") or {}).get("jukebox") is not False
+
+
+def uninstall(mods_dir: Path, library: Library | None = None) -> None:
+    """Remove what our install put in `mods_dir` and the player's songs, when their library (default: the program's)
+    has them all (and then the empty folders); foreign files stay."""
     mods_dir = Path(mods_dir)
     assert_safe(mods_dir)
     state = inspect_target(mods_dir)
@@ -273,7 +324,7 @@ def uninstall(mods_dir: Path) -> None:
     clear_generated(mods_dir)
     if state is State.EMPTY:
         return
-    _remove_files(mods_dir, [str(rel) for rel in read_marker(mods_dir)["files"]])
+    _remove_files(mods_dir, [str(rel) for rel in read_marker(mods_dir)["files"]] + songs_to_remove(mods_dir, library))
     for name in (MARKER, *LEGACY_MARKERS):
         if (mods_dir / name).is_file():
             retrying((mods_dir / name).unlink)

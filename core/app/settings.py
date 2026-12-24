@@ -192,6 +192,42 @@ class ThunderlordMode(str, Enum):
     EXTENDED = "extended"        # as `randomized`, but without randomized monsters it stays `quests` (a built game)
 
 
+class GrimclawMode(str, Enum):
+    """Where Grimclaw Tigrex (MH XX's Deviant of Tigrex, a standalone port) is met: his one Gathering Hall quest (G★3,
+    on the Dunes by day), the randomizer's pool, or both."""
+    OFF = "off"
+    QUESTS = "quests"            # his one Gathering Hall quest (G★3 for now)
+    RANDOMIZED = "randomized"    # tier 6 among the randomized monsters, without his quest
+    EXTENDED = "extended"        # his quest, randomized as any quest, and he joins the randomized monsters
+
+
+class BariothMode(str, Enum):
+    """Where Barioth (MH XX's flying wyvern, a standalone port) is met: his two Gathering Hall quests (high rank 6 stars
+    and G rank 1 star, on the Frozen Seaway), the randomizer's pool, or both."""
+    OFF = "off"
+    QUESTS = "quests"            # his two Gathering Hall quests
+    RANDOMIZED = "randomized"    # tier 2 among the randomized monsters, without his quests
+    EXTENDED = "extended"        # his quests, randomized as any quest, and he joins the randomized monsters
+
+
+class ShogunCeanataurMode(str, Enum):
+    """Where Shogun Ceanataur (from MH XX) is met (core/monsters/shogun_ceanataur/shogun_ceanataur_quests.py). The
+    randomizer's modes (`randomized`,
+    `extended`) are his pool record's."""
+    OFF = "off"
+    QUESTS = "quests"            # two Gathering Hall quests: high rank on the Dunes, G rank on the Volcanic Hollow
+    RANDOMIZED = "randomized"    # tier 2 among the randomized monsters, without his quests
+    EXTENDED = "extended"        # his quests, randomized as any quest, and he joins the randomized monsters
+
+
+class MalfestioMode(str, Enum):
+    """Where Malfestio (from MH XX) is met."""
+    OFF = "off"
+    QUESTS = "quests"            # Gathering Hall quests on the Primal Forest: high rank 5 stars and G rank 1 star
+    RANDOMIZED = "randomized"    # tier 2 among the randomized monsters, without his quests
+    EXTENDED = "extended"        # his quests, randomized as any quest, and he joins the randomized monsters
+
+
 @dataclass(frozen=True)
 class PortedOption:
     """The option of one ported monster: an entry of PORTED_OPTIONS, the one place that names the
@@ -342,6 +378,47 @@ PORTED_OPTIONS: tuple[PortedOption, ...] = (
                  "Misty Peaks (G rank 3 stars), only among the randomized monsters on Zinogre's maps, or "
                  "`extended` (needs --rom and --xx-rom, MH XX's decrypted .3ds)",
         game="xx"),
+    # Grimclaw Tigrex: a standalone Deviant, as Lagiacrus on his own quests' table (one
+    # quest, `core/monsters/grimclaw/grimclaw_quests.TABLE`) and Thunderlord on his pool (`grimclaw_monster.RECORD`)
+    PortedOption(
+        "grimclaw", "Grimclaw Tigrex", GrimclawMode, GrimclawMode.OFF, pool=GrimclawMode.RANDOMIZED,
+        quests=GrimclawMode.QUESTS, extended=GrimclawMode.EXTENDED,
+        cli_help="add Grimclaw Tigrex from MH XX (switches the additional monsters on): a quest of his own on "
+                 "the Dunes (G rank 3 stars), only among the randomized monsters, or `extended`: his quest, "
+                 "randomized like any quest, and among the randomized monsters (needs --rom and --xx-rom, "
+                 "MH XX's decrypted .3ds)",
+        game="xx"),
+    # Barioth: a standalone class; his two quests are
+    # `core/monsters/barioth/barioth_quests.TABLE` and his pool record `barioth_monster.RECORD` (as Grimclaw Tigrex's)
+    PortedOption(
+        "barioth", "Barioth", BariothMode, BariothMode.OFF, pool=BariothMode.RANDOMIZED,
+        quests=BariothMode.QUESTS, extended=BariothMode.EXTENDED,
+        cli_help="add Barioth from MH XX (switches the additional monsters on): two quests of his own on the "
+                 "Frozen Seaway (high rank 6 stars and G rank 1 star), only among the randomized monsters, or "
+                 "`extended`: his quests, randomized like any quest, and among the randomized monsters (needs "
+                 "--rom and --xx-rom, MH XX's decrypted .3ds)",
+        game="xx"),
+    # Shogun Ceanataur: no installer or GUI option. He has his quests table
+    # (his save bits come after the places held for the other ports' quests: ported_quests.AFTER_RESERVED_QUESTS) and
+    # his pool record (`shogun_ceanataur_monster.RECORD`, as Barioth's)
+    PortedOption(
+        "shogun_ceanataur", "Shogun Ceanataur", ShogunCeanataurMode, ShogunCeanataurMode.OFF,
+        pool=ShogunCeanataurMode.RANDOMIZED, quests=ShogunCeanataurMode.QUESTS,
+        extended=ShogunCeanataurMode.EXTENDED,
+        cli_help="add Shogun Ceanataur from MH XX (switches the additional monsters on): two quests of his own in the "
+                 "Gathering Hall (high rank 6 stars on the Dunes, G rank 1 star on the Volcanic Hollow), only among "
+                 "the randomized monsters, or `extended`: his quests, randomized like any quest, and among the "
+                 "randomized monsters (needs --rom and --xx-rom, MH XX's decrypted .3ds)",
+        game="xx"),
+    # Malfestio: no installer or GUI option, fixed on by the GUI presets'
+    # `fixed` sections. His pool record is `malfestio_monster.RECORD`
+    PortedOption(
+        "malfestio", "Malfestio", MalfestioMode, MalfestioMode.OFF, pool=MalfestioMode.RANDOMIZED,
+        quests=MalfestioMode.QUESTS, extended=MalfestioMode.EXTENDED,
+        cli_help="add Malfestio from MH XX (switches the additional monsters on): quests of his own in the Gathering "
+                 "Hall, only among the randomized monsters, or `extended`: his quests, randomized like any quest, and "
+                 "among the randomized monsters (needs --rom and --xx-rom, MH XX's decrypted .3ds)",
+        game="xx"),
 )
 
 
@@ -383,6 +460,21 @@ class SmithyView(str, Enum):
     own list, or the tree of its upgrade lines. The START menu's Mod Settings page changes it in the game."""
     LIST = "list"
     TREE = "tree"
+
+
+class ButtonIcons(str, Enum):
+    """The pad whose buttons the game's screens show (core/interface/button_icons/), in
+    colour or in the game's black and white: the picture of the button in the same place of the pad. The START menu's
+    Mod Settings page changes it in the game."""
+    GAME = "3ds"
+    XBOX = "xbox"
+    XBOX_WHITE = "xbox_white"
+    PLAYSTATION = "playstation"
+    PLAYSTATION_WHITE = "playstation_white"
+    STEAM_DECK = "steam_deck"
+    STEAM_DECK_WHITE = "steam_deck_white"
+    SWITCH = "switch"
+    SWITCH_WHITE = "switch_white"
 
 
 class Cheat3D(str, Enum):
@@ -440,10 +532,12 @@ CAMERA_DISTANCE_GAME = next(iter(CameraDistance))
 
 PERSONAL_FIELDS = ("hud_scale", "new_monster_icons", "touchless_target", "autotarget_row", "single_screen",
                    "starting_kit", "skip_intro", "skip_caravan_tutorial", "fast_text", "hold_a", "scene_skip",
-                   "camera_speed",
+                   "quest_stars", "camera_speed",
                    "camera_distance", "box_equipment", "system_keyboard", "damage_numbers",
-                   "layered_equipment", "layered_by_rank", "rare_exchange", "smithy_view", "quality_of_life",
-                   "mhw_fatalis_music", "alatreon_music", "jukebox", "jukebox_xx", "radial_menu",
+                   "layered_equipment", "layered_by_rank", "rare_exchange", "smithy_view", "button_icons",
+                   "quality_of_life",
+                   "mhw_fatalis_music", "alatreon_music", "jukebox", "jukebox_xx", "battle_music",
+                   "radial_menu",
                    "cheat_3d_mode",
                    "cheat_no_bloom_dof", "cheat_fps",
                    "cheat_fov", "cheat_net_fix", "cheat_insta_kill", "cheat_raw_unbloat",
@@ -621,6 +715,8 @@ class Settings:
     # character's choice. Off, none of its bytes are in the build (core/gameplay/scene_skip/).
     # The GUI starts with it on (curated/gui_defaults.json)
     scene_skip: bool = False
+    # Keep quest stars in builds and settings files that predate the switch.
+    quest_stars: bool = True
     # The camera's top turning speed with the buttons: the cap of how long a turn has been held, 10 the game's own
     # (core/interface/mod_settings/mod_options.py CAMERA_CAP; its values in curated/mod_settings.json)
     camera_speed: int = 10
@@ -654,8 +750,11 @@ class Settings:
     # (core/interface/weapon_tree/). The installed default of the START menu's row
     # "Smithy View"; the game's own (the list) is the Settings default, the installer starts on the tree
     smithy_view: SmithyView = SmithyView.LIST
+    # The button pictures of the game's screens, as another pad's (core/interface/button_icons/). The installed default
+    # of the START menu's row "Button Icons"
+    button_icons: ButtonIcons = ButtonIcons.GAME
     # The switch of an edition's quality-of-life module (gui_presets.json `install.modules`; core/app/presets.py
-    # apply_modules): off, the controls, fast text, the item boxes and the cheats of that module take the game's own
+    # apply_modules): off, the controls, menus and co-op features of that module take the game's own
     # values and leave the START menu's page. An edition without modules fixes it on
     quality_of_life: bool = True
     # Monster Hunter World's music for Black and Crimson Fatalis: its battle theme, phase 2 from half health, Proof of
@@ -667,6 +766,10 @@ class Settings:
     # With the Jukebox and MH XX's game: MH XX's monster, area, town and hall themes in its lists too
     # (core/music/jukebox/xx_tracks.py); a run without MH XX leaves them out. The GUI starts with it on
     jukebox_xx: bool = False
+    # With the Jukebox: its songs, playlists and the player's own songs in fights, chosen for every fight, for a map or
+    # for a monster (core/music/battle/). A run without the Jukebox leaves it out. The GUI
+    # starts with it on
+    battle_music: bool = False
 
     # Cheats (emulator only; executable patches written from the players' cheat codes for 1.1: core/app/
     # cheats.py). The neutral values leave the game as it is; the GUI's defaults are in
@@ -724,6 +827,18 @@ class Settings:
     # Thunderlord Zinogre: his quest on Misty Peaks at night, and the randomizer's pool (no option in the GUI: fixed on
     # once he is built)
     thunderlord: ThunderlordMode = ThunderlordMode.OFF
+    # Grimclaw Tigrex: his quest on the Dunes and the randomizer's pool (no option in the GUI: fixed on once he is
+    # built)
+    grimclaw: GrimclawMode = GrimclawMode.OFF
+    # Barioth: his two quests on the Frozen Seaway and the randomizer's pool (no option in the GUI: fixed on once he is
+    # built)
+    barioth: BariothMode = BariothMode.OFF
+    # Shogun Ceanataur, from the player's MH XX ROM (no option in the GUI: fixed on once he is built; not built yet: the
+    # registry entry is the framework's stub)
+    shogun_ceanataur: ShogunCeanataurMode = ShogunCeanataurMode.OFF
+    # Malfestio, from the player's MH XX ROM (no option in the GUI: fixed on once he is built; the registry entry is the
+    # framework's)
+    malfestio: MalfestioMode = MalfestioMode.OFF
 
     # Debug (the main installer's Debug tab, core/app/debug_options.py: off by default, in no preset). Insta kill is
     # `cheat_insta_kill` above. A patch's bytes are placed only when its field is on (DEBUG_PATCH_FIELDS)

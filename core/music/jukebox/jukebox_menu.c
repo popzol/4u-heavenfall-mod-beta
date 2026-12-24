@@ -11,11 +11,15 @@
  *   jukebox_menu_pick       FUN_00aa8298, A on a line (the menu closed): ours enters state 10
  *   jukebox_facility_state  FUN_00aa8298's state switch: state 10 runs jukebox_menu_frame
  *
+ * The START menu's row (interface/mod_settings/touch_rows.c) opens the same state in any place of the town scene, with
+ * nothing of the Housekeeper's: jukebox_open. ui443 is loaded in every place for it (music/jukebox/start_row.py).
+ *
  * State 10 drives the game's list ui443 (its panes bound by FUN_0059e3ac at obj + 0x12C8C) as the Gallery and the
  * Song Select do from their own states: ten rows a page in two columns, the ribbon as the title, each row's number pane
  * and mark, the page counter, the help line. The screens:
  *
- *   entry       One song, Playlists, Options; the mark on the one of the first two that plays
+ *   entry       One song, Playlists, Battle (a build with battle music), Options; the mark on the one of the first two
+ *               that plays
  *   one song    the categories that hold a track of the build, then a category's tracks: A plays the track in the
  *               towns for ever (A on the one playing stops it), Y listens to it; the mark is on the one playing
  *   playlists   the playlists (name, songs, the mark on the one playing)
@@ -24,12 +28,25 @@
  *               the number is its place in the playlist, the mark says it is there
  *   edit        the playlist's tracks the build has, in order: A carries the track along with the cursor (A or B puts
  *               it down), X removes it, Y listens to it; the mark is on the track carried, or else on the one playing
+ *   battle      what the fights play (the hunter's block, save/c/battle_block.h): the switch
+ *               and what a playlist does between quests, both changed by A, then Every fight, Maps and Monsters
+ *   maps, monsters    the build's hunting maps and large monsters (jukebox_battle)
+ *   assign      of every fight, a map or a monster: Nothing, A song (the categories again: A chooses, Y listens) or A
+ *               playlist (lists: the playlists, A chooses). A choice goes back to the row it was made for. The mark is
+ *               on what has a choice, and there the help names it; one the build does not know is an unknown song and
+ *               stays until another is made
  *   options     Hall music too, Keep, Loops, Fade-out in the left column: left and right (or A) change the value
  *
  * B goes back one screen; from the first, to the menu on our line. The menu's exit event closes the list, the keyboard
- * and the window and leaves as the menu does. Listening stops when its screen is left.
+ * and the window and leaves as the menu does. Opened from START, both ways out give the free walk back (leave).
+ * Listening stops when its screen is left.
+ *
+ * The player's own songs (custom/custom_songs.h) are a category after the data's, made at run time and there while they
+ * have one: every place that shows a track asks the resident reader for its name.
  */
 #include "jukebox.h"
+#include "../../save/c/battle_block.h"
+#include "../custom/custom_songs.h"
 
 /* the game's functions and variables (blocks.py GAME_SYMBOLS) */
 extern u32 sound_control;                               /* the variable holding the sound control */
@@ -42,6 +59,8 @@ void pane_redraw(u32 group, u8 *node);                  /* FUN_00ae6bcc */
 void text_lobby(void *ref, u32 file, u32 message);      /* FUN_005a882c */
 void text_slot(u32 slot, const u16 *text, u32 length);  /* FUN_005a99a8: what a message's number node shows */
 void text_show(u32 pane, u32 visible);                  /* FUN_00ae7618 */
+extern void *lobby_files[];                             /* the lobby's message files' tables, by file number */
+const u32 *message_string(void *file, u32 message);     /* FUN_00cdfa80: (text, length, length) of its first node */
 void facility_help(u32 kind, u32 file, u32 message);    /* FUN_00298560 */
 u32 facility_pressed(u8 *obj, u32 bits);                /* FUN_009ac3a4 */
 u32 facility_dirs(u8 *obj);                             /* FUN_009b3830: every bit pressed or repeating */
@@ -66,6 +85,9 @@ u32 window_input(u8 *obj);                              /* FUN_00aa6480 */
 u32 window_answer(u8 *obj, u32 *answer, u32 input, u32 mask);   /* FUN_00a66e60: 1 yes, 2 no */
 u32 gui_event(u32 kind);                                /* FUN_00288f4c */
 void house_farewell(u8 *obj, u32 line, u32 zero);       /* FUN_009bcb90 */
+void counter_leave(u8 *obj);                            /* FUN_009bafbc: the free walk again */
+void facility_frame_hide(void);                         /* FUN_0029b088 */
+void mt_memclr(void *dst, u32 size);                    /* FUN_002ff080 */
 u32 keyboard_open(u32 manager, u32 type, u32 characters, u32 flag);       /* FUN_002b5788 */
 u32 keyboard_start(u32 manager, u32 zero, const u16 *text);             /* FUN_002b59dc */
 int keyboard_poll(u32 manager);                         /* FUN_002b58e8: 0 open, 1 accepted, -1 cancelled */
@@ -73,11 +95,13 @@ const u16 *keyboard_text(u32 manager);                  /* FUN_002afc2c */
 void keyboard_copy(u32 manager, u16 *out, const u16 *text, int width, int limit);      /* FUN_002b5f48 */
 void keyboard_close(u32 manager);                       /* FUN_002b5df8 */
 
-extern float aspect_way;    /* .bss, cheats/aspect_ratio.c: 200 (w - w0) past the installed ratio; 0 without it */
-
 /* the house Felyne's facility */
 #define FACILITY 0x1287C                /* the lobby object: the facility's state */
+#define FACILITY_SIZE 0x2CF0            /* what the facility's entry FUN_00aa8074 clears */
 #define LIST 0x12C8C                    /* the lobby object: ui443's refs */
+#define LOBBY_MODE 0x9788               /* the lobby object, u8: the facility running, 0 none (FUN_009ecbf8) */
+#define LOBBY_BUSY 0x97AB               /* the lobby object, u8: 1 with a facility */
+#define HOUSEKEEPER 0x22                /* the house Felyne's facility */
 #define F_STATE 0
 #define F_SUB 1
 #define F_SUB2 2
@@ -157,14 +181,19 @@ extern float aspect_way;    /* .bss, cheats/aspect_ratio.c: 200 (w - w0) past th
 #define KEYBOARD_NAME 1                 /* FUN_002b5788's type and flag as the equipment sets open it */
 #define KEYBOARD_FLAG 1
 
-/* the entry's and the playlist screen's rows */
-enum { ROW_SINGLE, ROW_PLAYLISTS, ROW_OPTIONS, ENTRY_ROWS };
+/* the rows of the entry (ROW_BATTLE in a build with battle music only: entry_row), the playlist, the battle and the
+   assign screens */
+enum { ROW_SINGLE, ROW_PLAYLISTS, ROW_BATTLE, ROW_OPTIONS, ENTRY_ROWS };
 enum { ROW_PLAY, ROW_ADD, ROW_EDIT, ROW_RENAME, ROW_ORDER, ROW_CLEAR, PLAYLIST_ROWS };
+enum { ROW_SWITCH, ROW_BETWEEN, ROW_EVERY, ROW_MAPS, ROW_MONSTERS, BATTLE_ROWS };
+enum { ROW_NOTHING, ROW_SONG, ROW_LIST, ASSIGN_ROWS };
+#define NUMBER_MOST 99                  /* what the number pane holds */
 #define OPTIONS 4                       /* JUKEBOX_OPTION_*, one each at rows 0, 2, 4, 6 */
 #define OPTION_ROWS (2 * OPTIONS - 1)
 
 #define U (&jukebox_menu)
 #define D (&jukebox_data)
+#define T (&jukebox_battle)
 #define PAGE JUKEBOX_PAGE_ROWS
 
 struct row {
@@ -230,8 +259,28 @@ int jukebox_menu_pick(int action, u8 *obj)
         f[F_SUB] = 0;
         f[F_SUB2] = 0;
         U->open = 0;
+        U->from_start = 0;
     }
     return action;
+}
+
+/* The START menu's row, once the menu is gone and nothing of the lobby runs (touch_rows.c open_jukebox): the house
+   Felyne's facility straight in our state. Its own entry FUN_00aa8074 greets with the Felyne it is given, so it is not
+   called: the facility's memory is cleared as it does. The lobby's byte is last: from then on the facility runs */
+int jukebox_open(u8 *obj)
+{
+    u8 *f = obj + FACILITY;
+    if (jukebox_off())
+        return 0;
+    mt_memclr(f, FACILITY_SIZE);
+    f[F_STATE] = STATE_JUKEBOX;
+    U->open = 0;
+    U->from_start = 1;
+    facility_frame_hide();              /* as the house's menu does before the list opens (0xAA83CC) */
+    obj[LOBBY_BUSY] = 1;
+    obj[LOBBY_MODE] = HOUSEKEEPER;
+    sound(SOUND_DECIDE);
+    return 1;
 }
 
 int jukebox_facility_state(int state, u8 *obj)
@@ -260,9 +309,15 @@ static int category_gone(int c)
     return (D->category[c].flags & JUKEBOX_CATEGORY_XX) != 0 && jukebox_xx_off();
 }
 
+/* the category of the player's own songs, after the data's */
+static int own_category(void)
+{
+    return categories();
+}
+
 static int shown_categories(void)
 {
-    int n = 0;
+    int n = custom_songs_count() > 0;
     for (int c = 0; c < categories(); c++)
         n += !category_gone(c);
     return n;
@@ -274,7 +329,7 @@ static int category_at(int row)
     for (int c = 0; c < categories(); c++)
         if (!category_gone(c) && row-- == 0)
             return c;
-    return 0;
+    return own_category();
 }
 
 /* the categories screen's row of category `c` */
@@ -291,8 +346,9 @@ static int name_chars(void)
     return D->limits.name_chars < JUKEBOX_NAME_CHARS ? D->limits.name_chars : JUKEBOX_NAME_CHARS;
 }
 
-/* the name message of a track the menu lists; 0: the build lacks it (or the launcher's options turned it off) */
-static u32 track_name(int track)
+/* the name message of a catalogue's track the menu lists; 0: the build lacks it (or the launcher's options turned it
+   off) */
+static u32 track_message(int track)
 {
     if (jukebox_track_gone(track))
         return 0;
@@ -300,6 +356,52 @@ static u32 track_name(int track)
         if (D->menu_tracks[i] == track)
             return D->track_names + i;
     return 0;
+}
+
+/* the track is a song of the player's own that is there */
+static int own(int track)
+{
+    int length;
+    return custom_song_name(track, &length) != 0;
+}
+
+/* the menu shows the track: one of the build's, or a song of the player's own */
+static int known(int track)
+{
+    return own(track) || track_message(track) != 0;
+}
+
+/* a track's name as a row's title: its message, or a song of the player's own through the slot message */
+static void track_name(int track, u16 *buffer, struct row *row)
+{
+    int length;
+    const u16 *name = custom_song_name(track, &length);
+    row->message = name ? D->messages[JM_SLOT] : track_message(track);
+    if (!name)
+        return;
+    for (int i = 0; i < length; i++)
+        buffer[i] = name[i];
+    buffer[length] = 0;
+    row->text = buffer;
+}
+
+/* the player's own song number `nth` in their slots' order, or JUKEBOX_NO_SONG */
+static int own_song(int nth)
+{
+    for (int track = CUSTOM_SONGS_FIRST; track < CUSTOM_SONGS_FIRST + CUSTOM_SONGS_SLOTS; track++)
+        if (own(track) && nth-- == 0)
+            return track;
+    return JUKEBOX_NO_SONG;
+}
+
+static int songs_in_category(int c)
+{
+    return c == own_category() ? custom_songs_count() : D->category[c].count;
+}
+
+static u32 category_name(int c)
+{
+    return c == own_category() ? D->messages[JM_OWN_SONGS] : D->category[c].name;
 }
 
 static const struct jukebox_playlist *open_list(void)
@@ -316,7 +418,7 @@ static int songs_of(const struct jukebox_playlist *p)
 static int song_at(const struct jukebox_playlist *p, int nth)
 {
     for (int i = 0; p && i < songs_of(p); i++)
-        if (track_name(p->songs[i]) && nth-- == 0)
+        if (known(p->songs[i]) && nth-- == 0)
             return i;
     return -1;
 }
@@ -325,7 +427,7 @@ static int known_songs(const struct jukebox_playlist *p)
 {
     int n = 0;
     for (int i = 0; p && i < songs_of(p); i++)
-        n += track_name(p->songs[i]) != 0;
+        n += known(p->songs[i]);
     return n;
 }
 
@@ -333,7 +435,8 @@ static int known_songs(const struct jukebox_playlist *p)
 static int row_track(int index)
 {
     if (U->screen == JUKEBOX_SCREEN_SONGS)
-        return D->menu_tracks[D->category[U->category].first + index];
+        return U->category == own_category() ? own_song(index)
+                                             : D->menu_tracks[D->category[U->category].first + index];
     const struct jukebox_playlist *p = open_list();
     int at = song_at(p, index);
     return at < 0 ? JUKEBOX_NO_SONG : p->songs[at];
@@ -349,13 +452,44 @@ static int category_of(int track, int *row)
                 return c;
             }
     *row = 0;
-    return -1;
+    if (track == JUKEBOX_NO_SONG || !own(track))
+        return -1;
+    for (int before = CUSTOM_SONGS_FIRST; before < track; before++)
+        *row += own(before);
+    return own_category();
+}
+
+/* the build has battle music */
+static int with_battle(void)
+{
+    return T->monsters != 0;
+}
+
+/* the entry's row at `index`, and the index of its row `row` */
+static int entry_row(int index)
+{
+    return index >= ROW_BATTLE && !with_battle() ? index + 1 : index;
+}
+
+static int entry_index(int row)
+{
+    return row > ROW_BATTLE && !with_battle() ? row - 1 : row;
 }
 
 static int rows_of(int screen)
 {
     if (screen == JUKEBOX_SCREEN_ENTRY)
-        return ENTRY_ROWS;
+        return entry_index(ENTRY_ROWS);
+    if (screen == JUKEBOX_SCREEN_BATTLE)
+        return BATTLE_ROWS;
+    if (screen == JUKEBOX_SCREEN_MAPS)
+        return T->maps;
+    if (screen == JUKEBOX_SCREEN_MONSTERS)
+        return T->monsters;
+    if (screen == JUKEBOX_SCREEN_ASSIGN)
+        return ASSIGN_ROWS;
+    if (screen == JUKEBOX_SCREEN_LISTS)
+        return playlists();
     if (screen == JUKEBOX_SCREEN_PLAYLISTS)
         return playlists();
     if (screen == JUKEBOX_SCREEN_PLAYLIST)
@@ -363,7 +497,7 @@ static int rows_of(int screen)
     if (screen == JUKEBOX_SCREEN_CATEGORIES)
         return shown_categories();
     if (screen == JUKEBOX_SCREEN_SONGS)
-        return D->category[U->category].count;
+        return songs_in_category(U->category);
     if (screen == JUKEBOX_SCREEN_EDIT)
         return known_songs(open_list());
     return OPTION_ROWS;
@@ -430,6 +564,96 @@ static void playlist_name(int list, u16 *buffer, struct row *row)
         row->message = D->messages[JM_PLAYLIST];
     }
     row->text = buffer;
+}
+
+/* ----- the fights' music ----------------------------------------------------------------------------------------- */
+
+/* the assignment of row `row` of the screen `target` in `block`: every fight's, a map's or a monster's */
+static const u16 *assignment(const struct hfbm_block *block, int target, int row)
+{
+    if (target == JUKEBOX_SCREEN_MAPS)
+        return &block->maps[T->ids[row] % HFBM_MAPS];
+    if (target == JUKEBOX_SCREEN_MONSTERS)
+        return &block->monsters[T->ids[T->maps + row]];
+    return &block->every;
+}
+
+static u32 assigned(int target, int row)
+{
+    const struct hfbm_block *block = battle_block_now();
+    return block ? *assignment(block, target, row) : HFBM_NOTHING;
+}
+
+/* something on the list `target` has a choice */
+static int any_assigned(int target)
+{
+    for (int row = 0; row < rows_of(target); row++)
+        if (assigned(target, row))
+            return 1;
+    return 0;
+}
+
+/* the playlist an assignment names, or -1: nothing, a song, or no playlist of ours */
+static int list_of(u32 value)
+{
+    int list = (int)value - HFBM_PLAYLIST;
+    return list >= 0 && list < playlists() ? list : -1;
+}
+
+static u32 target_name(void)
+{
+    if (U->target == JUKEBOX_SCREEN_BATTLE)
+        return D->messages[JM_EVERY];
+    return T->names + U->target_row + (U->target == JUKEBOX_SCREEN_MONSTERS ? T->maps : 0);
+}
+
+/* the assign screen's row an assignment is on: a value the build does not know is a song, an unknown one */
+static int assign_row(u32 value)
+{
+    return value == HFBM_NOTHING ? ROW_NOTHING : list_of(value) >= 0 ? ROW_LIST : ROW_SONG;
+}
+
+/* string slot 0 is the text of a message of ours, then `more` */
+static void slot_message(u32 message, const u16 *more)
+{
+    const u32 *string = lobby_files[ROOM_FILE] ? message_string(lobby_files[ROOM_FILE], message) : 0;
+    const u16 *text = string ? (const u16 *)string[0] : 0;
+    u32 length = 0;
+    if (text && !more) {                /* the message's own text stays where it is */
+        text_slot(0, text, string[2]);
+        return;
+    }
+    for (u32 i = 0; text && i < string[2] && length < JUKEBOX_TEXT_ROOM - JUKEBOX_NUMBER_ROOM; i++)
+        U->helped[length++] = text[i];
+    for (u32 i = 0; more && more[i]; i++)
+        U->helped[length++] = more[i];
+    U->helped[length] = 0;
+    text_slot(0, U->helped, length);
+}
+
+/* string slot 0 says what an assignment is, for the help line */
+static void slot_assigned(u32 value)
+{
+    struct row row;
+    int list = list_of(value);
+    if (list < 0 && !known((int)value)) {
+        slot_message(D->messages[JM_UNKNOWN], 0);
+        return;
+    }
+    row.text = 0;
+    if (list >= 0)
+        playlist_name(list, U->helped, &row);
+    else
+        track_name((int)value, U->helped, &row);
+    if (!row.text) {
+        slot_message(row.message, 0);
+    } else if (row.message == D->messages[JM_PLAYLIST]) {       /* "Playlist N": its text, then the number */
+        u16 number[JUKEBOX_NUMBER_ROOM];
+        decimal(number, list + 1);
+        slot_message(row.message, number);
+    } else {
+        text_slot(0, row.text, text_length(row.text));
+    }
 }
 
 /* ----- the panes ------------------------------------------------------------------------------------------------- */
@@ -510,6 +734,36 @@ static void option_row(int option, u16 *buffer, struct row *row)
     }
 }
 
+/* a row of the screens about the fights */
+static void battle_content(int index, u16 *buffer, struct row *row)
+{
+    static const u8 battle_rows[BATTLE_ROWS] = {JM_BATTLE_ON, JM_GO_ON, JM_EVERY, JM_MAPS, JM_MONSTERS};
+    static const u8 assign_rows[ASSIGN_ROWS] = {JM_NOTHING, JM_A_SONG, JM_A_PLAYLIST};
+    if (U->screen == JUKEBOX_SCREEN_BATTLE) {
+        const struct hfbm_block *block = battle_block_now();
+        int message = battle_rows[index];
+        if (index == ROW_SWITCH && block && block->off)
+            message = JM_BATTLE_OFF;
+        if (index == ROW_BETWEEN && block && block->restart == HFBM_START_OVER)
+            message = JM_START_OVER;
+        row->message = D->messages[message];
+        if (index == ROW_EVERY)
+            row->mark = assigned(JUKEBOX_SCREEN_BATTLE, 0) != HFBM_NOTHING;
+        else if (index > ROW_EVERY)
+            row->mark = any_assigned(index == ROW_MAPS ? JUKEBOX_SCREEN_MAPS : JUKEBOX_SCREEN_MONSTERS);
+    } else if (U->screen == JUKEBOX_SCREEN_ASSIGN) {
+        row->message = D->messages[assign_rows[index]];
+        row->mark = index == assign_row(assigned(U->target, U->target_row));
+    } else if (U->screen == JUKEBOX_SCREEN_LISTS) {
+        playlist_name(index, buffer, row);
+        row->number = songs_of(jukebox_playlist(index));
+        row->mark = list_of(assigned(U->target, U->target_row)) == index;
+    } else {
+        row->message = T->names + index + (U->screen == JUKEBOX_SCREEN_MONSTERS ? T->maps : 0);
+        row->mark = assigned(U->screen, index) != HFBM_NOTHING;
+    }
+}
+
 /* what row `r` (the screen's row `index`) shows; 0: nothing */
 static int row_content(int index, int r, struct row *row)
 {
@@ -521,8 +775,8 @@ static int row_content(int index, int r, struct row *row)
     if (index >= U->count)
         return 0;
     if (U->screen == JUKEBOX_SCREEN_ENTRY) {
-        static const u8 entry_rows[ENTRY_ROWS] = {JM_SINGLE, JM_PLAYLISTS, JM_OPTIONS};
-        row->message = D->messages[entry_rows[index]];
+        static const u8 entry_rows[ENTRY_ROWS] = {JM_SINGLE, JM_PLAYLISTS, JM_BATTLE, JM_OPTIONS};
+        row->message = D->messages[entry_rows[entry_row(index)]];
         row->mark = index == ROW_SINGLE ? jukebox_single() >= 0 : index == ROW_PLAYLISTS && jukebox_playing() >= 0;
     } else if (U->screen == JUKEBOX_SCREEN_PLAYLISTS) {
         playlist_name(index, buffer, row);
@@ -537,19 +791,23 @@ static int row_content(int index, int r, struct row *row)
         row->message = D->messages[message];
     } else if (U->screen == JUKEBOX_SCREEN_CATEGORIES) {
         int c = category_at(index);
-        row->message = D->category[c].name;
-        row->number = D->category[c].count;
-    } else if (U->screen == JUKEBOX_SCREEN_SONGS && U->single) {
+        row->message = category_name(c);
+        if (songs_in_category(c) <= NUMBER_MOST)
+            row->number = songs_in_category(c);
+    } else if (U->screen == JUKEBOX_SCREEN_SONGS && U->purpose != JUKEBOX_FOR_PLAYLIST) {
         int track = row_track(index);
-        row->message = track_name(track);
-        row->mark = jukebox_single() == track;
+        track_name(track, buffer, row);
+        row->mark = U->purpose == JUKEBOX_FOR_TOWNS ? jukebox_single() == track
+                                                    : assigned(U->target, U->target_row) == (u32)track;
     } else if (U->screen == JUKEBOX_SCREEN_OPTIONS) {
         if (r & 1)
             return 0;
         option_row(r >> 1, buffer, row);
+    } else if (U->screen >= JUKEBOX_SCREEN_BATTLE) {
+        battle_content(index, buffer, row);
     } else {
         int track = row_track(index), at = jukebox_find_song(U->list, track);
-        row->message = track_name(track);
+        track_name(track, buffer, row);
         if (U->screen == JUKEBOX_SCREEN_SONGS) {
             row->number = at >= 0 ? at + 1 : -1;
             row->mark = at >= 0;
@@ -592,11 +850,20 @@ static void draw_title(u8 *obj)
     else if (U->screen == JUKEBOX_SCREEN_PLAYLIST)
         playlist_name(U->list, U->title, &row);
     else if (U->screen == JUKEBOX_SCREEN_CATEGORIES)
-        row.message = D->messages[U->single ? JM_SINGLE : JM_ADD];
+        row.message = U->purpose == JUKEBOX_FOR_FIGHTS ? target_name()
+                                                       : D->messages[U->purpose == JUKEBOX_FOR_TOWNS ? JM_SINGLE : JM_ADD];
     else if (U->screen == JUKEBOX_SCREEN_SONGS)
-        row.message = D->category[U->category].name;
+        row.message = category_name(U->category);
     else if (U->screen == JUKEBOX_SCREEN_EDIT)
         row.message = D->messages[JM_EDIT];
+    else if (U->screen == JUKEBOX_SCREEN_BATTLE)
+        row.message = D->messages[JM_BATTLE];
+    else if (U->screen == JUKEBOX_SCREEN_MAPS)
+        row.message = D->messages[JM_MAPS];
+    else if (U->screen == JUKEBOX_SCREEN_MONSTERS)
+        row.message = D->messages[JM_MONSTERS];
+    else if (U->screen >= JUKEBOX_SCREEN_ASSIGN)
+        row.message = target_name();
     else
         row.message = D->messages[JM_OPTIONS];
     if (row.text)
@@ -643,9 +910,10 @@ static void go_screen(u8 *obj, int screen, int index)
     if (screen != JUKEBOX_SCREEN_SONGS && screen != JUKEBOX_SCREEN_EDIT)
         listen_stop();
     if (screen != JUKEBOX_SCREEN_CATEGORIES && screen != JUKEBOX_SCREEN_SONGS)
-        U->single = 0;
+        U->purpose = JUKEBOX_FOR_PLAYLIST;
     U->screen = (u8)screen;
     U->moving = 0;
+    U->refused = 0;
     U->count = (u16)rows_of(screen);
     U->pages = 1;
     while (U->pages * PAGE < U->count)
@@ -680,7 +948,7 @@ static void open_menu(u8 *obj)
     U->listening = JUKEBOX_NO_SONG;
     U->category = 0;
     U->list = 0;
-    U->single = 0;
+    U->purpose = JUKEBOX_FOR_PLAYLIST;
     go_screen(obj, JUKEBOX_SCREEN_ENTRY, jukebox_playing() >= 0 ? ROW_PLAYLISTS : ROW_SINGLE);
 }
 
@@ -703,20 +971,44 @@ static void close_menu(u8 *obj)
     U->asking = 0;
 }
 
+/* The screens closed for good: opened from START, the free walk again; else the house Felyne's menu on our line, or with
+   `farewell` his farewell, as his menu's own exit. States 1 and 9 are never reached from START: the first draws ui414,
+   which only the rooms load, the second waits for a talk nobody started */
+static void leave(u8 *obj, int farewell)
+{
+    u8 *f = obj + FACILITY;
+    close_menu(obj);
+    if (U->from_start) {
+        U->from_start = 0;
+        counter_leave(obj);
+    } else if (farewell) {
+        f[F_STATE] = STATE_LEAVING;
+        house_farewell(obj, FAREWELL, 0);
+    } else {
+        f[F_STATE] = STATE_MENU;
+        f[F_SUB] = 0;
+    }
+}
+
+/* the screen of the row whose music was being chosen, on it */
+static void go_target(u8 *obj)
+{
+    go_screen(obj, U->target, U->target == JUKEBOX_SCREEN_BATTLE ? ROW_EVERY : U->target_row);
+}
+
 static void back(u8 *obj)
 {
     sound(SOUND_CANCEL);
     if (U->screen == JUKEBOX_SCREEN_ENTRY) {
-        u8 *f = obj + FACILITY;
-        close_menu(obj);
-        f[F_STATE] = STATE_MENU;
-        f[F_SUB] = 0;
+        leave(obj, 0);
     } else if (U->screen == JUKEBOX_SCREEN_PLAYLISTS) {
         go_screen(obj, JUKEBOX_SCREEN_ENTRY, ROW_PLAYLISTS);
     } else if (U->screen == JUKEBOX_SCREEN_PLAYLIST) {
         go_screen(obj, JUKEBOX_SCREEN_PLAYLISTS, U->list);
-    } else if (U->screen == JUKEBOX_SCREEN_CATEGORIES && U->single) {
+    } else if (U->screen == JUKEBOX_SCREEN_CATEGORIES && U->purpose == JUKEBOX_FOR_TOWNS) {
         go_screen(obj, JUKEBOX_SCREEN_ENTRY, ROW_SINGLE);
+    } else if (U->screen == JUKEBOX_SCREEN_CATEGORIES && U->purpose == JUKEBOX_FOR_FIGHTS) {
+        go_screen(obj, JUKEBOX_SCREEN_ASSIGN, ROW_SONG);
     } else if (U->screen == JUKEBOX_SCREEN_CATEGORIES) {
         go_screen(obj, JUKEBOX_SCREEN_PLAYLIST, ROW_ADD);
     } else if (U->screen == JUKEBOX_SCREEN_SONGS) {
@@ -726,8 +1018,16 @@ static void back(u8 *obj)
         draw_rows(obj);
     } else if (U->screen == JUKEBOX_SCREEN_EDIT) {
         go_screen(obj, JUKEBOX_SCREEN_PLAYLIST, ROW_EDIT);
+    } else if (U->screen == JUKEBOX_SCREEN_BATTLE) {
+        go_screen(obj, JUKEBOX_SCREEN_ENTRY, ROW_BATTLE);
+    } else if (U->screen == JUKEBOX_SCREEN_MAPS || U->screen == JUKEBOX_SCREEN_MONSTERS) {
+        go_screen(obj, JUKEBOX_SCREEN_BATTLE, U->screen == JUKEBOX_SCREEN_MAPS ? ROW_MAPS : ROW_MONSTERS);
+    } else if (U->screen == JUKEBOX_SCREEN_ASSIGN) {
+        go_target(obj);
+    } else if (U->screen == JUKEBOX_SCREEN_LISTS) {
+        go_screen(obj, JUKEBOX_SCREEN_ASSIGN, ROW_LIST);
     } else {
-        go_screen(obj, JUKEBOX_SCREEN_ENTRY, ROW_OPTIONS);
+        go_screen(obj, JUKEBOX_SCREEN_ENTRY, entry_index(ROW_OPTIONS));
     }
 }
 
@@ -925,10 +1225,20 @@ static void playlist_action(u8 *obj, int index)
         draw_rows(obj);
 }
 
+/* the choice for row `row` of the screen shown */
+static void open_target(u8 *obj, int row)
+{
+    sound(SOUND_DECIDE);
+    U->target = U->screen;
+    U->target_row = (u8)row;
+    go_screen(obj, JUKEBOX_SCREEN_ASSIGN, assign_row(assigned(U->target, row)));
+}
+
 /* the entry's rows: One song opens its categories on the song chosen, Playlists on the playlist playing */
 static void entry_action(u8 *obj, int index)
 {
     int row;
+    index = entry_row(index);
     if (index == ROW_SINGLE && !shown_categories()) {
         sound(SOUND_ERROR);
         return;
@@ -936,12 +1246,98 @@ static void entry_action(u8 *obj, int index)
     sound(SOUND_DECIDE);
     if (index == ROW_SINGLE) {
         int category = category_of(jukebox_song(), &row);
-        U->single = 1;
+        U->purpose = JUKEBOX_FOR_TOWNS;
         go_screen(obj, JUKEBOX_SCREEN_CATEGORIES, category >= 0 ? category_row(category) : 0);
     } else if (index == ROW_PLAYLISTS) {
         go_screen(obj, JUKEBOX_SCREEN_PLAYLISTS, jukebox_playing() >= 0 ? jukebox_playing() : 0);
+    } else if (index == ROW_BATTLE) {
+        go_screen(obj, JUKEBOX_SCREEN_BATTLE, 0);
     } else {
         go_screen(obj, JUKEBOX_SCREEN_OPTIONS, 0);
+    }
+}
+
+/* A or Y did nothing with the track under the cursor. A song of the player's own whose file was found wrong is one the
+   menu shows no more: the screen again without it, or the one before when it was the last */
+static void refuse_song(u8 *obj, int track)
+{
+    int index = U->page * PAGE + U->row;
+    sound(SOUND_ERROR);
+    if (track < CUSTOM_SONGS_FIRST || own(track))
+        return;
+    listen_stop();                      /* another song may be listened to: its rows are drawn anew */
+    if (rows_of(U->screen))
+        go_screen(obj, U->screen, index);
+    else if (U->screen == JUKEBOX_SCREEN_EDIT)
+        go_screen(obj, JUKEBOX_SCREEN_PLAYLIST, ROW_EDIT);
+    else
+        go_screen(obj, JUKEBOX_SCREEN_CATEGORIES, 0);
+}
+
+/* ----- choosing for the fights ----- */
+
+/* the hunter's block to change, or 0 when nothing would be saved: the help then says so */
+static struct hfbm_block *block_to_change(void)
+{
+    struct hfbm_block *block = battle_block_edit();
+    if (!block) {
+        U->refused = 1;
+        sound(SOUND_ERROR);
+    }
+    return block;
+}
+
+/* the choice for the row the screens were opened from, and back on it */
+static void assign(u8 *obj, u32 value)
+{
+    struct hfbm_block *block = block_to_change();
+    if (!block)
+        return;
+    *(u16 *)assignment(block, U->target, U->target_row) = (u16)value;
+    sound(SOUND_DECIDE);
+    go_target(obj);
+}
+
+static void battle_action(u8 *obj, int index)
+{
+    struct hfbm_block *block;
+    if (index > ROW_EVERY) {
+        sound(SOUND_DECIDE);
+        go_screen(obj, index == ROW_MAPS ? JUKEBOX_SCREEN_MAPS : JUKEBOX_SCREEN_MONSTERS, 0);
+        return;
+    }
+    if (index == ROW_EVERY) {
+        open_target(obj, 0);
+        return;
+    }
+    block = block_to_change();
+    if (!block)
+        return;
+    if (index == ROW_SWITCH)
+        block->off = !block->off;
+    else
+        block->restart = block->restart == HFBM_START_OVER ? HFBM_GO_ON : HFBM_START_OVER;
+    sound(SOUND_DECIDE);
+    draw_rows(obj);
+}
+
+/* Nothing is chosen at once; a song and a playlist open their screens on the one chosen */
+static void assign_action(u8 *obj, int index)
+{
+    u32 value = assigned(U->target, U->target_row);
+    int row, list = list_of(value);
+    if (index == ROW_NOTHING) {
+        assign(obj, HFBM_NOTHING);
+    } else if (index == ROW_LIST) {
+        sound(SOUND_DECIDE);
+        go_screen(obj, JUKEBOX_SCREEN_LISTS, list >= 0 ? list : 0);
+    } else if (shown_categories()) {
+        int category = category_of((int)value, &row);
+        sound(SOUND_DECIDE);
+        U->purpose = JUKEBOX_FOR_FIGHTS;
+        go_screen(obj, JUKEBOX_SCREEN_CATEGORIES, category >= 0 ? category_row(category) : 0);
+    } else {
+        sound(SOUND_ERROR);
     }
 }
 
@@ -955,7 +1351,7 @@ static void single_action(u8 *obj, int index)
     } else if (jukebox_play_single(track)) {
         sound(SOUND_DECIDE);
     } else {
-        sound(SOUND_ERROR);
+        refuse_song(obj, track);
         return;
     }
     draw_rows(obj);
@@ -975,9 +1371,18 @@ static void choose(u8 *obj)
     } else if (U->screen == JUKEBOX_SCREEN_CATEGORIES) {
         sound(SOUND_DECIDE);
         U->category = (u8)category_at(index);
-        go_screen(obj, JUKEBOX_SCREEN_SONGS, U->single && category_of(jukebox_song(), &row) == U->category ? row : 0);
-    } else if (U->screen == JUKEBOX_SCREEN_SONGS && U->single) {
+        int chosen = U->purpose == JUKEBOX_FOR_TOWNS    ? jukebox_song()
+                     : U->purpose == JUKEBOX_FOR_FIGHTS ? (int)assigned(U->target, U->target_row)
+                                                        : JUKEBOX_NO_SONG;
+        go_screen(obj, JUKEBOX_SCREEN_SONGS, category_of(chosen, &row) == U->category ? row : 0);
+    } else if (U->screen == JUKEBOX_SCREEN_SONGS && U->purpose == JUKEBOX_FOR_TOWNS) {
         single_action(obj, index);
+    } else if (U->screen == JUKEBOX_SCREEN_SONGS && U->purpose == JUKEBOX_FOR_FIGHTS) {
+        int track = row_track(index);
+        if (jukebox_track_request(track))
+            assign(obj, (u32)track);
+        else
+            refuse_song(obj, track);
     } else if (U->screen == JUKEBOX_SCREEN_SONGS) {
         int track = row_track(index), at = jukebox_find_song(U->list, track);
         if (at >= 0) {
@@ -986,7 +1391,7 @@ static void choose(u8 *obj)
         } else if (jukebox_add_song(U->list, track)) {
             sound(SOUND_DECIDE);
         } else {
-            sound(SOUND_ERROR);
+            refuse_song(obj, track);
             return;
         }
         draw_rows(obj);
@@ -994,6 +1399,14 @@ static void choose(u8 *obj)
         U->moving = !U->moving;
         sound(SOUND_DECIDE);
         draw_rows(obj);
+    } else if (U->screen == JUKEBOX_SCREEN_BATTLE) {
+        battle_action(obj, index);
+    } else if (U->screen == JUKEBOX_SCREEN_MAPS || U->screen == JUKEBOX_SCREEN_MONSTERS) {
+        open_target(obj, index);
+    } else if (U->screen == JUKEBOX_SCREEN_ASSIGN) {
+        assign_action(obj, index);
+    } else if (U->screen == JUKEBOX_SCREEN_LISTS) {
+        assign(obj, (u32)(HFBM_PLAYLIST + index));
     }
 }
 
@@ -1010,7 +1423,7 @@ static void remove_song(u8 *obj)
         go_screen(obj, JUKEBOX_SCREEN_PLAYLIST, ROW_EDIT);
 }
 
-static void listen(void)
+static void listen(u8 *obj)
 {
     if (U->screen != JUKEBOX_SCREEN_SONGS && U->screen != JUKEBOX_SCREEN_EDIT)
         return;
@@ -1022,7 +1435,8 @@ static void listen(void)
         U->listening = (u16)track;
         sound(SOUND_DECIDE);
     } else {
-        sound(SOUND_ERROR);
+        U->listening = JUKEBOX_NO_SONG;
+        refuse_song(obj, track);
     }
 }
 
@@ -1057,8 +1471,38 @@ static void option_keys(u8 *obj, u32 dirs)
     draw_rows(obj);
 }
 
+/* the help of the screens about the fights: on a row with a choice, what it is */
+static u32 battle_help(void)
+{
+    static const u8 rows[BATTLE_ROWS] = {JM_HELP_SWITCH, JM_HELP_BETWEEN, JM_HELP_EVERY, JM_HELP_MAPS,
+                                         JM_HELP_MONSTERS};
+    int index = U->page * PAGE + U->row, on_target = 1;
+    u32 value = HFBM_NOTHING;
+    if (U->refused)
+        return JM_HELP_REFUSED;
+    if (U->screen == JUKEBOX_SCREEN_LISTS)
+        return JM_HELP_PICK_LIST;
+    if (U->screen == JUKEBOX_SCREEN_ASSIGN) {
+        value = assigned(U->target, U->target_row);
+        on_target = index == assign_row(value);
+    } else if (U->screen != JUKEBOX_SCREEN_BATTLE || index == ROW_EVERY) {
+        value = assigned(U->screen, index);
+    }
+    if (value != HFBM_NOTHING && on_target) {
+        slot_assigned(value);
+        return JM_HELP_ASSIGNED;
+    }
+    if (U->screen == JUKEBOX_SCREEN_BATTLE)
+        return rows[index];
+    return U->screen == JUKEBOX_SCREEN_ASSIGN ? JM_HELP_PLAYLIST : JM_HELP_TARGETS;
+}
+
 static u32 help(void)
 {
+    if (U->screen >= JUKEBOX_SCREEN_BATTLE)
+        return battle_help();
+    if (U->refused)
+        return JM_HELP_REFUSED;
     if (U->screen == JUKEBOX_SCREEN_ENTRY)
         return JM_HELP_ENTRY;
     if (U->screen == JUKEBOX_SCREEN_PLAYLISTS)
@@ -1068,7 +1512,9 @@ static u32 help(void)
     if (U->screen == JUKEBOX_SCREEN_CATEGORIES)
         return JM_HELP_CATEGORIES;
     if (U->screen == JUKEBOX_SCREEN_SONGS)
-        return U->single ? JM_HELP_SINGLE : JM_HELP_SONGS;
+        return U->purpose == JUKEBOX_FOR_TOWNS    ? JM_HELP_SINGLE
+               : U->purpose == JUKEBOX_FOR_FIGHTS ? JM_HELP_PICK_SONG
+                                                  : JM_HELP_SONGS;
     if (U->screen == JUKEBOX_SCREEN_EDIT)
         return U->moving ? JM_HELP_MOVING : JM_HELP_EDIT;
     return JM_HELP_OPTIONS;
@@ -1078,7 +1524,9 @@ static u32 help(void)
    every bit pressed or repeating, so only its directions are kept. */
 static void keys(u8 *obj)
 {
-    u32 dirs = facility_dirs(obj) & (DIR_UP | DIR_DOWN | DIR_LEFT | DIR_RIGHT);
+    u32 pressed = facility_dirs(obj), dirs = pressed & (DIR_UP | DIR_DOWN | DIR_LEFT | DIR_RIGHT);
+    if (pressed)
+        U->refused = 0;
     if (facility_pressed(obj, BUTTON_A) && U->screen == JUKEBOX_SCREEN_OPTIONS)
         option_keys(obj, DIR_RIGHT);
     else if (facility_pressed(obj, BUTTON_A))
@@ -1092,15 +1540,7 @@ static void keys(u8 *obj)
     else if (facility_pressed(obj, BUTTON_X))
         remove_song(obj);
     else if (facility_pressed(obj, BUTTON_Y))
-        listen();
-}
-
-/* The page counter's x: its place, plus the way back it takes on a wider picture, where its group keeps to another side
-   than the list's (jukebox.h counter_sides) */
-static int counter_x(void)
-{
-    float way = (float)D->counter_fitted + (float)D->counter_sides * aspect_way;
-    return D->counter_x + (int)(way < 0.0f ? way - 0.5f : way + 0.5f);
+        listen(obj);
 }
 
 /* One frame of state 10 (`facility`: the lobby object). */
@@ -1108,9 +1548,7 @@ void jukebox_menu_frame(void *facility)
 {
     u8 *obj = facility;
     if (gui_event(EXIT_EVENT)) {
-        close_menu(obj);
-        obj[FACILITY + F_STATE] = STATE_LEAVING;
-        house_farewell(obj, FAREWELL, 0);
+        leave(obj, 1);
         return;
     }
     int opening = !U->open;             /* the first frame: the list opened, no key read yet */
@@ -1128,5 +1566,5 @@ void jukebox_menu_frame(void *facility)
             keys(obj);
     }
     if (U->open)                        /* after the keys, while the list stays (the facility's frame, 0x9AC7F8) */
-        page_counter(counter_x(), D->counter_y, U->page, U->pages, 0, 0);
+        page_counter(D->counter_x, D->counter_y, U->page, U->pages, 0, 0);
 }

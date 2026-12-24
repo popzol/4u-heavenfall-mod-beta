@@ -15,6 +15,7 @@ from typing import Any
 from core.cheats.aspect_ratio import patch_aspect_ratio, supports_aspect_ratio
 from core.game.data.tuning import tuning
 from core.game.executable.code_space import CodeSpaceError, Layout, bl_target, load_layout
+from core.interface.hud.anchors import load_anchor_rules
 
 # Insta kill: FUN_002f8f34(table, hunter, stat, flag), a stat of the hunter's equipment (6: the weapon's attack), and
 # the two calls that ask it for the attack: the hunter's attack in a hit (FUN_00b1ea88) and in the equipment's status
@@ -64,5 +65,6 @@ def patch_cheats(code: bytes, settings: Any, layout: Layout | None = None, ancho
         for at in ATTACK_CALLS:
             layout.hook(out, at, INSTA_KILL, calls=HUNTER_GEAR_STAT)
     if settings.aspect_on:
-        return patch_aspect_ratio(bytes(out), settings.cheat_aspect_ratio.value, layout, anchors, menu=False)
+        return patch_aspect_ratio(bytes(out), settings.cheat_aspect_ratio.value, layout, anchors,
+                                  load_anchor_rules().for_mode(settings.single_screen), menu=False)
     return bytes(out)

@@ -14,7 +14,9 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Protocol
 
-from core.game.executable.containers import INVALID_ROMFS, MEDIA_UNIT, NO_ROMFS, ExtractError, open_container
+from core.game.executable.containers import (
+    DAMAGED_ROMFS, INVALID_ROMFS, MEDIA_UNIT, NO_ROMFS, ExtractError, open_container,
+)
 from core.game.executable.extract import read_exactly, read_ncch
 
 NONE = 0xFFFFFFFF
@@ -167,12 +169,25 @@ class RomFS:
             self._tables["index"] = index
         return index.get(_normal(path))
 
-    def _walk_entries(self, dir_offset: int, prefix: str):
-        for name, is_dir, offset in self._children(dir_offset):
-            if is_dir:
-                yield from self._walk_entries(offset, f"{prefix}{name}/")
-            else:
-                yield prefix + name, offset
+    def _walk_entries(self, dir_offset: int, prefix: str, seen: set | None = None):
+        """(path, metadata offset) of every file under a directory. `seen`: the entries walked so far; one met again is
+        a damaged table's link that goes back, which would be followed for ever."""
+        seen = {(True, dir_offset)} if seen is None else seen
+        try:
+            for name, is_dir, offset in self._children(dir_offset):
+                if (is_dir, offset) in seen:
+                    raise ExtractError.of(DAMAGED_ROMFS, f"entry {offset:#x} is linked twice")
+                seen.add((is_dir, offset))
+                if is_dir:
+                    yield from self._walk_entries(offset, f"{prefix}{name}/", seen)
+                else:
+                    yield prefix + name, offset
+        except (struct.error, UnicodeDecodeError) as error:
+            raise ExtractError.of(DAMAGED_ROMFS, str(error)) from error
+
+    def check_list(self) -> None:
+        """Read the whole list of files: ExtractError when it is damaged. The list is kept for the reads that follow."""
+        self._find("")
 
     def exists(self, path: str) -> bool:
         return self._find(path) is not None

@@ -3,6 +3,8 @@
 import struct
 from dataclasses import dataclass, field
 
+from core.native import kernels
+
 MADP_TYPE_HASH = 0x67195A2E
 VERSION = 5
 SEEK_OFFSET = 0x30
@@ -201,37 +203,71 @@ def build_madp(madp: Madp) -> bytes:
     return bytes(out + body)
 
 
-# Encoder (needs numpy: pip install heavenfall[audio])
+# Encoder (needs numpy). compute_coefs and encode_channel run as C where the native
+# library is there (core/native/src/song_adpcm.c, the same bytes); the constants
+# below are part of both (core/native/src/hf_song.h).
 
 RATE = 32728  # every retail track
 SEEK_SPACING = 56 * 1176  # samples between seek points (~2 s); retail spacing varies, always a multiple of 56
 MAX_SCALE = 12
 CANDIDATES = 4  # predictors tried per frame (best open-loop peaks): +1 dB over 1 at 1.7x the time
 COEF_ITERATIONS = 24
+FRAME_CHUNK = 1 << 13  # frames prepared at once (memory)
 SILENT_FRAME_ENERGY = 14 * 64 ** 2  # frames quieter than this don't shape the coefficients
+
+
+def _frame_rows(x, dtype):
+    """(first frame, [x[n], x[n-1], x[n-2]] as rows of FRAME_SAMPLES) of FRAME_CHUNK frames at a time, with silence
+    around the samples."""
+    import numpy as np
+    for at in range(0, frame_count(len(x)), FRAME_CHUNK):
+        count = min(FRAME_CHUNK, frame_count(len(x)) - at)
+        first = at * FRAME_SAMPLES - 2
+        padded = np.zeros(count * FRAME_SAMPLES + 2, dtype)
+        part = x[max(first, 0):first + len(padded)]
+        lead = max(-first, 0)
+        padded[lead:lead + len(part)] = part
+        yield at, [padded[2 - k:len(padded) - k].reshape(count, FRAME_SAMPLES) for k in range(3)]
 
 
 def _frame_stats(x):
     """Per frame: sums of x[n-i] * x[n-j] for (i, j) in 00, 01, 02, 11, 12, 22."""
     import numpy as np
-    frames = frame_count(len(x))
-    padded = np.zeros(frames * FRAME_SAMPLES + 2)
-    padded[2:2 + len(x)] = x
-    s = [padded[2 - k:len(padded) - k] for k in range(3)]
-    return {(i, j): (s[i] * s[j]).reshape(frames, FRAME_SAMPLES).sum(axis=1)
-            for i, j in ((0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2))}
+    stats = {key: np.empty(frame_count(len(x))) for key in ((0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2))}
+    for at, rows in _frame_rows(x, np.float64):
+        for (i, j), values in stats.items():
+            values[at:at + len(rows[0])] = (rows[i] * rows[j]).sum(axis=1)
+    return stats
 
 
 def _solve(r):
     """Least-squares (a1, a2) of x[n] ~ a1 x[n-1] + a2 x[n-2] from summed stats (scalars or arrays)."""
     import numpy as np
-    det = r[1, 1] * r[2, 2] - r[1, 2] ** 2
+    det = r[1, 1] * r[2, 2] - r[1, 2] * r[1, 2]
     det = np.where(np.abs(det) < 1e-9, np.inf, det)
     return (r[0, 1] * r[2, 2] - r[0, 2] * r[1, 2]) / det, (r[0, 2] * r[1, 1] - r[0, 1] * r[1, 2]) / det
 
 
+def _pcm16(x) -> bytes | None:
+    """`x` as the kernels take it, little-endian int16; None when a sample is no such number (the twin runs)."""
+    import numpy as np
+    x = np.asarray(x)
+    if x.ndim != 1 or x.dtype.kind not in "iu" or not len(x):
+        return None
+    if x.dtype != np.int16 and not (-32768 <= int(x.min()) and int(x.max()) <= 32767):
+        return None
+    return x.astype("<i2").tobytes()
+
+
 def compute_coefs(x) -> list[int]:
-    """8 predictor pairs (s16, 1.0 = 2048) for one channel: k-means of the frames by prediction error.
+    """8 predictor pairs (s16, 1.0 = 2048) for one channel."""
+    pcm = _pcm16(x) if kernels.native.available() else None
+    out = kernels.dsp_coefs(pcm) if pcm else None
+    return out if out is not None else _compute_coefs(x)
+
+
+def _compute_coefs(x) -> list[int]:
+    """compute_coefs in Python: k-means of the frames by prediction error.
 
     Each frame's statistics are normalised by its energy, so quiet passages count as much as loud ones
     (DSP ADPCM picks a scale per frame, so the error that matters is relative).
@@ -251,7 +287,7 @@ def compute_coefs(x) -> list[int]:
     a1, a2 = _solve({k: v + (1e-6 if k[0] == k[1] else 0) for k, v in r.items()})
     own = np.stack([a1, a2], axis=1)
     own = own[np.isfinite(own).all(axis=1)]
-    order = np.argsort(own[:, 0])
+    order = np.argsort(own[:, 0], kind="stable")
     pairs = own[order[np.linspace(0, len(order) - 1, 8).astype(int)]] if len(own) else np.zeros((8, 2))
     for _ in range(COEF_ITERATIONS):
         pairs = np.clip(pairs, -32768 / 2048, 32767 / 2048)
@@ -288,50 +324,51 @@ def _quantize(frame, c1, c2, hist1, hist2, scale):
 
 
 def encode_channel(x, coefs: list[int], watch: set[int] = frozenset()) -> tuple[bytes, dict[int, DspState]]:
-    """DSP frames of one channel (int16 samples), and the decoder state at each frame start in `watch`.
+    """DSP frames of one channel (int16 samples), and the decoder state at each frame start in `watch`."""
+    pcm = _pcm16(x) if kernels.native.available() else None
+    out = kernels.dsp_frames(pcm, coefs, watch) if pcm else None
+    if out is None:
+        return _encode_channel(x, coefs, watch)
+    return out[0], {at: DspState(*state) for at, state in out[1].items()}
+
+
+def _encode_channel(x, coefs: list[int], watch: set[int] = frozenset()) -> tuple[bytes, dict[int, DspState]]:
+    """encode_channel in Python.
 
     The predictor and a first scale come from the source (vectorised); quantisation then follows the
     decoder exactly, retrying one scale up when a frame clips.
     """
     import numpy as np
-    x = np.asarray(x, dtype=np.int64)
-    frames = frame_count(len(x))
-    padded = np.zeros(frames * FRAME_SAMPLES + 2, dtype=np.int64)
-    padded[2:2 + len(x)] = x
-    s0 = padded[2:].reshape(frames, FRAME_SAMPLES)
-    s1 = padded[1:-1].reshape(frames, FRAME_SAMPLES)
-    s2 = padded[:-2].reshape(frames, FRAME_SAMPLES)
-    pairs = np.array(coefs, dtype=np.int64).reshape(8, 2)
-    peaks = np.stack([np.abs(s0 * 2048 - c1 * s1 - c2 * s2).max(axis=1) for c1, c2 in pairs], axis=1) / 2048
-    scales = np.zeros(peaks.shape, dtype=np.int64)
-    for _ in range(MAX_SCALE):
-        scales += peaks > 7.5 * (1 << scales)
-    candidates = np.argsort(peaks, axis=1, kind="stable")[:, :CANDIDATES].tolist()
-    scales = scales.tolist()
-    pairs = pairs.tolist()
+    x = np.asarray(x)
+    pairs = [(int(c1), int(c2)) for c1, c2 in zip(coefs[::2], coefs[1::2])]
     out = bytearray()
     states: dict[int, DspState] = {}
     hist1 = hist2 = 0
-    rows = s0.tolist()
-    for f in range(frames):
-        best = None
-        for k in candidates[f]:
-            c1, c2 = pairs[k]
-            scale = scales[f][k]
-            tried = _quantize(rows[f], c1, c2, hist1, hist2, scale)
-            if tried[2] and scale < MAX_SCALE:
-                retry = _quantize(rows[f], c1, c2, hist1, hist2, scale + 1)
-                if retry[1] < tried[1]:
-                    tried, scale = retry, scale + 1
-            if best is None or tried[1] < best[0][1]:
-                best = tried, k, scale
-        best, k, scale = best
-        if f * FRAME_SAMPLES in watch:
-            states[f * FRAME_SAMPLES] = DspState(k << 4 | scale, hist1, hist2)
-        nibbles, _, _, hist1, hist2 = best
-        out.append(k << 4 | scale)
-        for n in range(0, FRAME_SAMPLES, 2):
-            out.append((nibbles[n] & 0xF) << 4 | nibbles[n + 1] & 0xF)
+    for first, (s0, s1, s2) in _frame_rows(x, np.int64):
+        peaks = np.stack([np.abs(s0 * 2048 - c1 * s1 - c2 * s2).max(axis=1) for c1, c2 in pairs], axis=1) / 2048
+        scales = np.zeros(peaks.shape, dtype=np.int64)
+        for _ in range(MAX_SCALE):
+            scales += peaks > 7.5 * (1 << scales)
+        candidates = np.argsort(peaks, axis=1, kind="stable")[:, :CANDIDATES].tolist()
+        for f, (row, best_first, fits) in enumerate(zip(s0.tolist(), candidates, scales.tolist()), first):
+            best = None
+            for k in best_first:
+                c1, c2 = pairs[k]
+                scale = fits[k]
+                tried = _quantize(row, c1, c2, hist1, hist2, scale)
+                if tried[2] and scale < MAX_SCALE:
+                    retry = _quantize(row, c1, c2, hist1, hist2, scale + 1)
+                    if retry[1] < tried[1]:
+                        tried, scale = retry, scale + 1
+                if best is None or tried[1] < best[0][1]:
+                    best = tried, k, scale
+            best, k, scale = best
+            if f * FRAME_SAMPLES in watch:
+                states[f * FRAME_SAMPLES] = DspState(k << 4 | scale, hist1, hist2)
+            nibbles, _, _, hist1, hist2 = best
+            out.append(k << 4 | scale)
+            for n in range(0, FRAME_SAMPLES, 2):
+                out.append((nibbles[n] & 0xF) << 4 | nibbles[n + 1] & 0xF)
     return bytes(out), states
 
 

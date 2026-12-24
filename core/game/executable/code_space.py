@@ -20,6 +20,7 @@ from core.game.executable import session
 from core.game.executable.blocks import GAME_SYMBOLS, PACK_SLOTS
 
 BASE_ADDRESS = 0x100000  # virtual address of code.bin's first byte
+LAYOUT_DIR = Path(__file__).with_name("generated") / "code_space"
 LAYOUT_PATH = Path(__file__).with_name("generated") / "code_space.json"
 # The update's executable: code.bin's size (up to the page after .data), and where .bss ends.
 CLEAN_SIZE = 0xF82000
@@ -34,7 +35,7 @@ EXT_START = 0x111E000
 # code. When the blocks outgrow it,
 # tools/build/build_code_space.py names the size to write and what to rebuild (the version maps' identity runs end
 # at the extension's variables' end). Its history:
-EXT_SIZE = 0xA4000
+EXT_SIZE = 0xB3000
 PAGE = 0x1000                   # the extension grows by whole pages (the exheader counts .data in pages)
 # The extension's variables: pages after the extension, in
 # the file as zeros (zero at boot) and left read-write, since the bootstrap's range stops before them. A build that
@@ -51,8 +52,12 @@ PAGE = 0x1000                   # the extension grows by whole pages (the exhead
 # diagnostics. Three more for Layered Sets and Combined Sets (the list's 40
 # records and the hunter's sets). Four more for
 # Layered Gear's search state (20,320 bytes, a town scene's), and
-# one for the two together (each had used the other's last free bytes).
-EXT_VARS_SIZE = 307 * PAGE
+# one for the two together (each had used the other's last free bytes). One more for the Everwood's guarded expedition
+# records (792 bytes): the probe log's ring, last of all, had 224 bytes after it.
+# One more for the player's own songs' index and battle music's state (7,344 bytes). One more for the Jukebox's menu,
+# whose rows hold the names of the player's own songs (756 bytes, 388 before): the RAM manager's log, last of all, had
+# 64 bytes after it.
+EXT_VARS_SIZE = 310 * PAGE
 EXTENDED_SIZE = EXT_START + EXT_SIZE + EXT_VARS_SIZE - BASE_ADDRESS     # the most an extended code.bin takes
 # The executable's entry starts with `bl clear_bss`; the extension's bootstrap takes its place.
 ENTRY_HOOK = 0x100000
@@ -517,7 +522,77 @@ def reclaim(code: bytearray, region: Region) -> None:
         code[start:end] = bytes(end - start)
 
 
+def _resolve_layout_path(path: Path) -> Path:
+    """Resolve `path` to either a single JSON file or a sharded `code_space/` directory."""
+    if path.is_dir():
+        return path
+    if path.is_file():
+        return path
+    if path == LAYOUT_PATH and LAYOUT_DIR.is_dir():
+        return LAYOUT_DIR
+    sharded = path.with_suffix("")
+    if path.suffix == ".json" and sharded.is_dir():
+        return sharded
+    return path
+
+
+def load_layout_json(path: Path = LAYOUT_DIR) -> dict:
+    """Load a code space layout dict from either a sharded directory (`generated/code_space/`) or a single JSON file."""
+    target = _resolve_layout_path(path)
+    if target.is_dir():
+        index = json.loads((target / "index.json").read_text(encoding="utf-8"))
+        blocks: dict[str, dict] = {}
+        for shard in index.get("block_files", ()):
+            blocks.update(json.loads((target / shard).read_text(encoding="utf-8")))
+        # Preserve canonical address order so merged dict equals single-file format
+        ordered_blocks = dict(sorted(blocks.items(), key=lambda item: int(item[1]["address"], 16)))
+        out = {
+            "note": index["note"],
+            "regions": index["regions"],
+            "blocks": ordered_blocks,
+            "variables": index["variables"],
+        }
+        if "sources" in index:
+            out["sources"] = index["sources"]
+        return out
+    return json.loads(target.read_text(encoding="utf-8"))
+
+
+def save_layout_json(data: dict, directory: Path = LAYOUT_DIR, dumps_fn=None) -> list[Path]:
+    """Write a code space layout dict as modular per-region JSON files under `directory`."""
+    serialize = dumps_fn or (lambda obj: json.dumps(obj, indent=1) + "\n")
+    directory.mkdir(parents=True, exist_ok=True)
+    by_region: dict[str, dict[str, dict]] = {}
+    for name, block in data["blocks"].items():
+        by_region.setdefault(block["region"], {})[name] = block
+
+    written: list[Path] = []
+    block_files: list[str] = []
+    for region in sorted(by_region):
+        fname = f"{region}.json"
+        block_files.append(fname)
+        shard_path = directory / fname
+        shard_text = serialize(by_region[region])
+        if not shard_path.exists() or shard_path.read_text(encoding="utf-8") != shard_text:
+            shard_path.write_text(shard_text, encoding="utf-8", newline="\n")
+            written.append(shard_path)
+
+    index = {
+        "note": data["note"],
+        "regions": data["regions"],
+        "block_files": block_files,
+        "variables": data["variables"],
+        **({"sources": data["sources"]} if "sources" in data else {}),
+    }
+    index_path = directory / "index.json"
+    index_text = serialize(index)
+    if not index_path.exists() or index_path.read_text(encoding="utf-8") != index_text:
+        index_path.write_text(index_text, encoding="utf-8", newline="\n")
+        written.append(index_path)
+    return written
+
+
 @cache
 def load_layout(path: Path = LAYOUT_PATH) -> Layout:
-    """The layout the mod's build uses (generated/code_space.json)."""
-    return Layout.from_json(json.loads(path.read_text(encoding="utf-8")))
+    """The layout the mod's build uses (`generated/code_space/` or `generated/code_space.json`)."""
+    return Layout.from_json(load_layout_json(path))

@@ -34,11 +34,33 @@
     "value": {
       "eng": "Post this expedition as a Quest?",
       "fre": "Publier cette expédition comme quête ?",
-      "ger": "Diese Expedition als Quest ausschreiben?",
-      "ita": "Pubblicare questa spedizione come missione?",
+      "ger": "Diese Erkundung als Quest ausschreiben?",
+      "ita": "Pubblicare questa esplorazione come missione?",
       "spa": "¿Publicar esta expedición como misión?",
       "jpn": "この探索をクエストとして募集しますか？"
     },
     "description": "The question of the Yes / No window the new button opens, in each language of the game's files (MH4G: its own, chosen language); no text of the game asks it (the Lobby's \"Depart on the Expedition?\" and the Quest Board's \"Join this Quest?\" are the nearest). Yes posts, No goes back to the window with the cursor on the new button. The Japanese text is a proposal in MH4G's vocabulary (探索 the expedition) for its translator's check. Up to 48 characters."
+  },
+  "help": {
+    "value": {
+      "eng": "Post this Expedition\non the Quest Board.",
+      "fre": "Publier cette expédition sur\nle panneau des quêtes.",
+      "ger": "Diese Erkundung am\nQuest-Brett ausschreiben.",
+      "ita": "Pubblica questa esplorazione\nsulla bacheca missioni.",
+      "spa": "Publicar esta expedición en\nel tablón de misiones.",
+      "jpn": "この探索をクエストボードで\n募集します。"
+    },
+    "description": "The map's help line while the cursor is on the new button, in each language of the game's files (MH4G: its own, chosen language), in place of Depart's (which, outside a village, is that one cannot depart from here): up to two lines of 32 characters (the longest of the game's own there, Lobby 153 in German), 64 in all. The Japanese text is a proposal in MH4G's vocabulary for its translator's check."
+  },
+  "older": {
+    "value": {
+      "eng": "This Expedition was posted with\nan older version of Heavenfall.",
+      "fre": "Cette expédition a été publiée avec une\nversion antérieure de Heavenfall.",
+      "ger": "Diese Erkundung wurde mit einer\nälteren Version von Heavenfall erstellt.",
+      "ita": "Questa esplorazione è stata pubblicata\ncon una versione precedente di Heavenfall.",
+      "spa": "Esta expedición se publicó con una\nversión anterior de Heavenfall.",
+      "jpn": "この探索は古いHeavenfallで\n募集されています。"
+    },
+    "description": "The Quest Board's message when A is pressed on an expedition an older build posted, in each language of the game's files (MH4G: its own, chosen language), in the window of the board's own refusals: up to two lines of 42 characters (the longest of the game's own, Q_bord 23 in German), 84 in all. The Japanese text is a proposal in MH4G's vocabulary for its translator's check."
   }
 }

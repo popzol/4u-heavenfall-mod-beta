@@ -18,6 +18,7 @@ from core.game.files import game_layout
 from core.game.data.paths import CURATED_DIR
 from core.music.audio.madp import CHANNEL_INFO_SIZE, SEEK_OFFSET, build_madp, parse_madp
 from core.music.audio.volumes import VOLUMES_FILE
+from core.music.custom.slots import first_id as first_custom_id
 
 EXTRA_DIR = Path(__file__).resolve().parent / "extra"
 EXTRA_PATH = "core/music/jukebox/extra"     # EXTRA_DIR relative to the checkout's top
@@ -106,7 +107,8 @@ def import_inbox(inbox: Path, extra_dir: Path = EXTRA_DIR, catalogue_file: Path 
     """Import every `.mca` of `inbox` (other files are ignored): checked, copied to `extra_dir`, one record each in
     `catalogue_file` and a level in `volumes_file` when it has none. A song already imported with the same bytes
     changes nothing; with other bytes its copy is replaced and its id kept. A bad file is reported and skipped. Both
-    JSON files keep every byte but the lines added (one record per line). A new id is the highest one ever used + 1."""
+    JSON files keep every byte but the lines added (one record per line). A new id is the highest one ever used + 1,
+    never one of the custom slots' (custom/slots.py): with none left below them, a new song is skipped."""
     report = Report()
     text = catalogue_file.read_bytes().decode("utf-8")
     records = json.loads(text)["tracks"]
@@ -133,6 +135,9 @@ def import_inbox(inbox: Path, extra_dir: Path = EXTRA_DIR, catalogue_file: Path 
         taken[slug] = source.name
         target = extra_dir / f"{slug}.mca"
         record = by_path.get(f"{EXTRA_PATH}/{slug}.mca")
+        if record is None and next_id >= first_custom_id():
+            report.skipped.append((source.name, f"no track id left below {first_custom_id()}, the custom slots' first"))
+            continue
         if record is None:
             record = _new_record(next_id, slug, title_of(source.name))
             next_id += 1

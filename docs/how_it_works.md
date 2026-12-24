@@ -287,6 +287,12 @@ playlist's song's loop to fade it out and move on (the one song loops), keeps th
 the card file, and adds the Jukebox line and its screens to the
 house Felyne's menu with the game's own lists and windows (no new texture, so HD texture packs need nothing).
 
+The menu's Battle entry writes what the fights play into the hunter's battle block, in the Layered Sets' files
+(`save/c/battle_block.h`): one choice for every fight, one per map and one per monster, each a song or a playlist. Its lists
+of maps and monsters are made by the run (`music/battle/build.py` `menu_rows`); the names are the game's, with those of
+`curated/battle_names.json` where the game gives one name to several. The player's own songs are listed at run time from the
+index their tool writes (`music/custom/custom_songs.c`); a song's file is checked once, before it first plays.
+
 ## Layered Gear and the Wyporium
 
 Layered Gear (`equipment/layered/`) adds the Smithy's Layered Equipment line: the forge-style screens, the look lists of
@@ -338,8 +344,9 @@ extension (the exheader) and the save archive's mount: this edition always plays
 extdata. If the sidecar cannot be written the file is written whole with a mark, and the next join sorts it out.
 A file from the earlier Beta (no sidecar) is taken as it is; the first save keeps it unchanged in `hfoldN`. What an
 older Heavenfall left in a file (gear past MH4U's counts, their marks, Heavenfall's quests in the log and the quest
-bits, the new monsters' hunt records; `core/save/c/heav.c`) goes into one more sidecar of the slot, `hfheavN`, and the
-file keeps MH4U's own values in its place (the type's first piece, a Derring piece for Felynes), so every index stays
+bits, the new monsters' hunt records, an Everwood expedition offer naming a monster MH4U lacks; `core/save/c/heav.c`)
+goes into one more sidecar of the slot, `hfheavN`, and the file keeps MH4U's own values in its place (the type's first
+piece, a Derring piece for Felynes, the monster the new one is copied from or no monster), so every index stays
 valid. A slot whose file MH4U would not know byte for byte is split and written back clean when the title reads it,
 once per launch. Every install copies the saves first (`core/save/backup.py`); a build from a bare executable has no
 hooks.

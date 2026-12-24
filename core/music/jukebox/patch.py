@@ -1,7 +1,7 @@
 """The jukebox's engine in the executable: the town's block `jukebox` (jukebox.c
 and its units, jukebox.h), the resident block `jukebox_save` (the card's store and load and what they reach), the data
 block (each track id's request, the replaced places' requests, the limits, the defaults, the menu's messages and
-lists) and three changes to the game's code (the menu's own: menu_patch.py):
+lists) and seven changes to the game's code (the menu's own: menu_patch.py):
 
 * FUN_00304990 (the town's theme selector): its exit, `mov r0, r4` at PICK_EXIT, calls jukebox_pick_stub, which
   returns the request the selector gives (the playlist's song in place of a replaced place's request);
@@ -10,7 +10,9 @@ lists) and three changes to the game's code (the menu's own: menu_patch.py):
 * FUN_0030ace0 (the resume list's lookup): its first three instructions become `push {r1, lr}; bl
   jukebox_resume_index; pop {r1, pc}`, so the lookup answers from jukebox_resume_index (the game's answer for the
   game's requests). The block `jukebox` is the town's pack's: while it is out the call's stub falls back to the
-  resident jukebox_resume_game, that answer alone.
+  resident jukebox_resume_game, that answer alone;
+* FUN_00b7c4dc (a move between two places of the town scene): its four calls about the music (AREA_CALLS) call
+  jukebox_area.c's functions, which leave the song playing when the place arrived at plays it too (B766).
 
 Update's executable only; the version maps carry it to the base games. The inputs (the catalogue and the request of
 each track the build has, `queue.jukebox_files`) come as arguments, so nothing of the game is read here.
@@ -23,8 +25,11 @@ from collections.abc import Collection, Mapping, Sequence
 from typing import Protocol
 
 from core.game.executable import save_base
-from core.game.executable.blocks import JUKEBOX_DATA_SIZE, JUKEBOX_SAVE
+from core.game.executable.blocks import (
+    JUKEBOX_BATTLE, JUKEBOX_BATTLE_ROWS, JUKEBOX_BATTLE_SIZE, JUKEBOX_DATA_SIZE, JUKEBOX_SAVE,
+)
 from core.game.executable.code_space import BASE_ADDRESS, CodeSpaceError, Layout, bl_target, encode_bl, load_layout
+from core.music.custom.patch import ensure_custom_songs
 from core.music.jukebox.catalogue import XX_SOURCES, Catalogue
 
 CODE, DATA, STATE = "jukebox", "jukebox_data", "jukebox_state"
@@ -57,6 +62,13 @@ TOWN_THEME = 0x304990
 RESUME_LOOKUP = 0x30ACE0
 RESUME_WORDS = (0xE59F203C, 0xE59FC03C, 0xE3A00000)    # ldr r2, [pc, #0x3c]; ldr ip, [pc, #0x3c]; mov r0, #0
 PUSH_R1_LR, POP_R1_PC = 0xE92D4002, 0xE8BD8002
+# FUN_00b7c4dc (the area change): each call about the music, the game's function and jukebox_area.c's in its place
+AREA_CALLS = {
+    0xB7C6FC: (0x3119B0, "jukebox_area_leave"),     # step 5: every player stopped
+    0xB7C9B8: (0x3042A0, "jukebox_area_wait"),      # step 6: until none is in use
+    0xB7CE4C: (0x311598, "jukebox_area_arrive"),    # step 0x11: the town's step asks for its theme again
+    0xB7CEAC: (0x2B3F04, "jukebox_area_event"),     # step 0x12: an event waits at the arrival
+}
 
 
 class JukeboxError(ValueError):
@@ -69,10 +81,11 @@ def _word(code: bytes, at: int) -> int:
 
 def supports_jukebox(code: bytes) -> bool:
     """`code` (the update's executable, canonical) has the instructions the patch replaces."""
-    if len(code) < RESUME_LOOKUP + 12 - BASE_ADDRESS:
+    if len(code) < max(AREA_CALLS) + 4 - BASE_ADDRESS:
         return False
     return (_word(code, PICK_EXIT) == MOV_R0_R4 and bl_target(code, COMMAND_PICK) == TOWN_THEME
-            and all(_word(code, RESUME_LOOKUP + 4 * i) == word for i, word in enumerate(RESUME_WORDS)))
+            and all(_word(code, RESUME_LOOKUP + 4 * i) == word for i, word in enumerate(RESUME_WORDS))
+            and all(bl_target(code, site) == calls for site, (calls, _) in AREA_CALLS.items()))
 
 
 def _request(value, what: str) -> int:
@@ -97,18 +110,28 @@ def _byte(value, what: str, low: int = 0, high: int = 255) -> int:
     return value
 
 
+class BattleLists(Protocol):
+    """The menu's Battle lists (texts.BattleRows): the ids of the hunting maps and of the large monsters, in the lists'
+    order, and the name message of the first map (each next one's follows it, then the monsters')."""
+    maps: Sequence[int]
+    monsters: Sequence[int]
+    names: int
+
+
 class MenuLists(Protocol):
     """The menu's lists (music/jukebox/texts.py MenuTexts): the tracks it lists by category, the name message of the
-    first (each next track's follows it), and each category's (first track, tracks, name message)."""
+    first (each next track's follows it), each category's (first track, tracks, name message), and the Battle lists of
+    a build with battle music."""
     messages: Sequence[int]
     tracks: Sequence[int]
     track_names: int
     categories: Sequence[tuple[int, int, int]]
+    battle: BattleLists | None = None
 
 
 def _menu_part(menu: MenuLists | None, requests: Mapping[int, int], xx: Collection[int] = ()) -> bytes:
-    """The menu's part of jukebox_data (from counter_x on); the page counter's place and its way back on a wider
-    picture stay 0 (menu_patch.py sets them). A category whose tracks are all of `xx` (MH XX's songs, given in an
+    """The menu's part of jukebox_data (from counter_x on); the page counter's place stays 0
+    (menu_patch.py sets it). A category whose tracks are all of `xx` (MH XX's songs, given in an
     Android build) is marked CATEGORY_XX; one mixing them with others is refused (the launcher turns whole categories
     off)."""
     tracks = list(menu.tracks) if menu else []
@@ -134,8 +157,23 @@ def _menu_part(menu: MenuLists | None, requests: Mapping[int, int], xx: Collecti
         rows.append(struct.pack("<4H", first, count, _request(name, "a category's name"), flags))
     rows += [bytes(8)] * (CATEGORIES - len(categories))
     return (struct.pack("<2h2H", 0, 0, names, len(categories)) + b"".join(rows)
-            + struct.pack(f"<{MENU_TRACKS}H", *tracks, *[NO_REQUEST] * (MENU_TRACKS - len(tracks)))
-            + struct.pack("<2h", 0, 0))
+            + struct.pack(f"<{MENU_TRACKS}H", *tracks, *[NO_REQUEST] * (MENU_TRACKS - len(tracks))))
+
+
+def battle_lists(menu: MenuLists | None) -> bytes:
+    """The town's block jukebox_battle (jukebox.h struct jukebox_battle): zeros in a build without battle music, whose
+    menu then has no Battle row."""
+    lists = menu.battle if menu else None
+    if lists is None:
+        return bytes(JUKEBOX_BATTLE_SIZE)
+    ids = [*lists.maps, *lists.monsters]
+    if not lists.monsters or len(ids) > JUKEBOX_BATTLE_ROWS or not all(0 < i < 256 for i in ids):
+        raise JukeboxError(f"the Battle lists have {len(lists.maps)} maps and {len(lists.monsters)} monsters, room for "
+                           f"{JUKEBOX_BATTLE_ROWS} ids of one byte")
+    if _request(lists.names, "the Battle lists' names") + len(ids) > NO_REQUEST:
+        raise JukeboxError("the Battle lists' names pass the message numbers")
+    return struct.pack("<2BH", len(lists.maps), len(lists.monsters), lists.names) + bytes(ids).ljust(
+        JUKEBOX_BATTLE_ROWS, b"\0")
 
 
 def data_block(catalogue: Catalogue, requests: Mapping[int, int], messages: Sequence[int] = (),
@@ -198,7 +236,8 @@ def data_block(catalogue: Catalogue, requests: Mapping[int, int], messages: Sequ
 def patch_jukebox(code: bytes, catalogue: Catalogue, requests: Mapping[int, int], layout: Layout | None = None,
                   messages: Sequence[int] = (), menu: MenuLists | None = None, launcher: bool = False) -> bytes:
     """`code` (the update's executable) with the jukebox's engine: its block, its data (data_block, with the menu's
-    `messages` and lists) and its three changes to the game's code. `launcher` (an Android build, whose run also gives
+    `messages` and lists), the reader of the player's own songs, which it lists and plays, and its changes to the game's
+    code. `launcher` (an Android build, whose run also gives
     patch_mod_options `launcher`): the launcher's options file can turn the jukebox off (jukebox.c jukebox_off: the
     game's music and menu, as without it); its variable is reserved. Refuses an executable where a site is not the
     game's instruction, or one patched already."""
@@ -211,6 +250,8 @@ def patch_jukebox(code: bytes, catalogue: Catalogue, requests: Mapping[int, int]
         layout.place(out, SAVE_CODE)
         layout.place(out, CODE)
         layout.place(out, DATA, data_block(catalogue, requests, messages, menu, launcher))
+        layout.place(out, JUKEBOX_BATTLE, battle_lists(menu))
+        ensure_custom_songs(out, layout)
     except CodeSpaceError as error:
         raise CodeSpaceError(f"jukebox: {error}") from error
     layout.reserve(out, STATE)
@@ -227,9 +268,12 @@ def patch_jukebox(code: bytes, catalogue: Catalogue, requests: Mapping[int, int]
     out[RESUME_LOOKUP + 4 - BASE_ADDRESS:RESUME_LOOKUP + 8 - BASE_ADDRESS] = encode_bl(RESUME_LOOKUP + 4, game_answer)
     layout.hook(out, RESUME_LOOKUP + 4, layout.symbol(CODE, "jukebox_resume_index"), calls=game_answer)
     struct.pack_into("<I", out, RESUME_LOOKUP + 8 - BASE_ADDRESS, POP_R1_PC)
+    for site, (calls, name) in AREA_CALLS.items():
+        layout.hook(out, site, layout.symbol(CODE, name), calls=calls)
     return bytes(out)
 
 
-__all__ = ["CATEGORIES", "CATEGORY_XX", "CODE", "COMMAND_PICK", "DATA", "JukeboxError", "LAUNCHER", "MENU_TRACKS",
-           "MESSAGES", "MenuLists", "NEVER_REPLACED", "PICK_EXIT", "RESUME_LOOKUP", "STATE", "TOWN_THEME", "TRACK_ROOM",
-           "XX_SONG", "data_block", "SAVE_CODE", "patch_jukebox", "supports_jukebox"]
+__all__ = ["AREA_CALLS", "CATEGORIES", "CATEGORY_XX", "CODE", "COMMAND_PICK", "DATA", "JukeboxError", "LAUNCHER",
+           "MENU_TRACKS", "MESSAGES", "MenuLists", "NEVER_REPLACED", "PICK_EXIT", "RESUME_LOOKUP", "STATE",
+           "TOWN_THEME", "TRACK_ROOM", "XX_SONG", "battle_lists", "data_block", "SAVE_CODE", "patch_jukebox",
+           "supports_jukebox"]

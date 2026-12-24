@@ -334,16 +334,18 @@ def _place_values(placement: Placement, box: geometry.Box | None, declared: str)
 def _at_its_side(cx: tuple, groups: Iterable[str], placement: Placement, box: geometry.Box, declared: str, scale: float,
                  edge: tuple[float, float], rules: AnchorRules) -> tuple[tuple, int]:
     """`cx` with the way to the side of a wider interface where the place puts the block, for each own screen from which
-    it is drawn on the top screen (interface/hud/anchors.py), and that side. The touch screen keeps its units."""
+    it is drawn on the top screen (interface/hud/anchors.py), and that side. The touch screen keeps its units. A place
+    has one side, its flag's (game_gui_engine.c side_way): the one seen from the screen the game shows the layout on,
+    `declared`, else from the only own screen that draws it on the top one."""
+    drawn = [own for own in OWN_SCREENS if (placement.screen or own) == "top"]
+    if not drawn:
+        return cx, CENTRE
     corner = geometry.screen_centre(declared)[0] - box[0]
-    width = scale * (box[2] - box[0])
-    out, kept = list(cx), CENTRE
-    for n, own in enumerate(OWN_SCREENS):
-        if (placement.screen or own) == "top":
-            left = geometry.screen_centre(own)[0] - corner if placement.x is None else placement.x
-            kept = blocks_side(groups, left, left + width, rules)
-            out[n] += edge_move(kept, edge)
-    return tuple(out), kept
+    seen = geometry.screen_centre(declared if declared in drawn else drawn[0])[0]
+    left = seen - corner if placement.x is None else placement.x
+    kept = blocks_side(groups, left, left + scale * (box[2] - box[0]), rules)
+    move = edge_move(kept, edge)
+    return tuple(value + move if own in drawn else value for own, value in zip(OWN_SCREENS, cx)), kept
 
 
 def _identity(placement: Placement) -> bool:

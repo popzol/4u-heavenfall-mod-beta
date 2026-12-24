@@ -70,6 +70,8 @@ MESSAGES: dict[str, tuple[str, str]] = {
                     "({reason}). La partida de MH4U está como estaba; el mod se ha dejado como estaba."),
     "progress": ("  {percent} %", "  {percent} %"),
     "rebuilt": ("{folder}: updated.", "{folder}: actualizado."),
+    "songs_not_copied": ("{folder}: your own songs could not be copied into the mod ({reason}).",
+                         "{folder}: no se pudieron copiar tus canciones al mod ({reason})."),
     "patch_moved": ("{folder}: Klark231's English Patch was taken out of the emulator: the mod brings his translation "
                     "by itself. A copy is in {copies}.",
                     "{folder}: se ha quitado del emulador el parche en inglés de Klark231: el mod ya trae su "
@@ -314,8 +316,8 @@ def update_installed(targets: Iterable | None = None, preferences=None, search: 
                 result = build(rom, settings, build_dir=build_dir, kind="install", xx_rom=xx,
                                progress=_every_tenth(lambda percent: tell("progress", percent=percent)))
                 code = result.checksum.code if result.checksum else ""
-                install(result.output_dir, folder, "install", seed=result.seed, checksum=code,
-                        settings=settings.to_dict(), title=result.mod_title)
+                songs = install(result.output_dir, folder, "install", seed=result.seed, checksum=code,
+                                settings=settings.to_dict(), title=result.mod_title)
                 if settings.hd_pack:                                         # as Install
                     adapt_pack(folder, Path(result.output_dir) / "romfs", lambda game=rom: RomFS(game))
                 else:
@@ -328,6 +330,8 @@ def update_installed(targets: Iterable | None = None, preferences=None, search: 
                 continue
             tell("rebuilt", folder=folder)
             report.rebuilt.append(folder)
+            if songs:       # the player's own songs, which install() copies from the library
+                tell("songs_not_copied", folder=folder, reason=songs)
             try:        # on MH4G, Klark231's English Patch out of the emulator, as Install does (installed_patch.py)
                 moved = move_patch(folder)
                 if moved:

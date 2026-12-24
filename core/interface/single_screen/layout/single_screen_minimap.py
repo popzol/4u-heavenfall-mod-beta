@@ -34,7 +34,7 @@ the layouts are placed, so the placing neither scales nor moves them (the frame 
 import json
 import math
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from core.game.files import game_layout
@@ -44,7 +44,7 @@ from core.game.files.gui.lyt import LYT_TYPE_HASH, Layout, Pane, PaneKind, parse
 from core.interface.single_screen.layout.single_screen import SETTINGS_FILE, _plain_null
 from core.interface.single_screen.layout.single_screen_frames import FRAME_SUFFIX, wrap_frames
 from core.interface.single_screen.layout.single_screen_hint import (
-    SCALE_LIMITS, HintSprite, Rect, check_right, scale_rect,
+    SCALE_LIMITS, HintSprite, Rect, _hint_rights, check_right, scale_rect,
 )
 
 SCREEN_WIDTH, SCREEN_HEIGHT = 400.0, 240.0
@@ -77,7 +77,8 @@ class MinimapHint:
     sized `icon_rect`, showing the cell `icon_region`, u, v, width, height 0-1, of the template's own texture) and the
     text pane (the template's font times `text_font_scale` times `scale`, `text_spaces` blank characters of room); every
     rectangle is in the designed box and scaled with it. The block fills the pane with message `message_id` of the
-    lobby message file `message_file` (the game's own, in the player's language)."""
+    lobby message file `message_file` (the game's own, in the player's language). `rights` overrides `right` by text
+    language for the minimap hint."""
     layout: str
     group: str
     right: float
@@ -94,6 +95,7 @@ class MinimapHint:
     message_file: int
     message_id: int
     scale: float = 1.0
+    rights: Mapping[str, float] = field(default_factory=dict)
 
     @property
     def box(self) -> tuple[float, float]:
@@ -308,7 +310,12 @@ def minimap_settings(path: Path = SETTINGS_FILE) -> Minimap:
         raise _fail(", groups", f"a list of 1 to {MAX_GROUPS - 1} root groups (the label's follows them)")
     groups = tuple(_name(group, ", groups") for group in groups)
     state = _name(record["state_group"], ", state_group")
-    hint = _hint(record["hint"])
+    # The card uses the same panel format without per-language offsets.
+    panel = record["hint"]
+    rights = panel.pop("right_by_language", {}) if isinstance(panel, dict) else {}
+    hint = _hint(panel)
+    hint = replace(hint, rights=_hint_rights(rights, hint.box[0], hint.text_rect[0] * hint.scale,
+                                             lambda where, what: _fail(", hint" + where, what)))
     names = [*groups, state, hint.group]
     if len(set(names)) != len(names):
         raise _fail("", "groups, state_group and the hint's group must all differ")
@@ -514,5 +521,8 @@ def minimap_files(rom: GameFiles, files: Mapping[str, bytes] | None = None,
     out = {}
     for language in game_layout.languages():
         path = game_layout.lang_arc(language, ARC_NAME)
-        out[path] = minimap_arc((files or {}).get(path) or rom.read(path), minimap, scale)
+        hint = minimap.hint
+        right = hint.rights.get(game_layout.current().text_key(language), hint.right)
+        localized = replace(minimap, hint=replace(hint, right=right))
+        out[path] = minimap_arc((files or {}).get(path) or rom.read(path), localized, scale)
     return out

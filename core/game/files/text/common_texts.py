@@ -44,6 +44,18 @@ def complete_texts(texts: Texts, what: str) -> dict[str, str]:
     return {lang: game_layout.text(texts, lang) for lang in game_layout.languages()}
 
 
+def plan_texts(texts: Texts, what: str) -> dict[str, str]:
+    """`texts` completed in every language of the curated texts (`LANGUAGES`), whatever the game's layout is: a plan
+    keys a piece by its English name and the writer (`complete_texts`, in `CommonTexts.put`) cuts the names down to the
+    layout's languages. MH4U's layout gives the same texts as `complete_texts`; MH4G's one language (`jpn`) would
+    leave no English key, so a Japanese text, when given, is kept besides the five (B568)."""
+    complete_texts(texts, what)       # the same checks
+    done = {lang: texts.get(lang) or texts["eng"] for lang in LANGUAGES}
+    if game_layout.JPN in texts and not game_layout.current().western:
+        done[game_layout.JPN] = texts[game_layout.JPN]
+    return done
+
+
 class CommonTexts:
     """Edits of the message files in core_common.arc, per language: kept in memory, applied by `apply`.
 

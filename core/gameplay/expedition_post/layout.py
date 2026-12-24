@@ -57,6 +57,10 @@ PLACE_FIELDS = ("depart_x", "frame_x", "frame_scale", "cursor_x", "cursor_scale"
 REQUIRED = (WINDOW_GROUP, BUTTON, FRAME, TEXT, CURSOR, BOUNDARY)
 
 
+OLDER_CHARS = 84                    # expedition_post.c OLDER_CHARS: the board's message on an older build's post
+HELP_CHARS = 64                     # expedition_post.c HELP_CHARS: the help line of the new button
+
+
 class ExpeditionLayoutError(ValueError):
     pass
 
@@ -83,6 +87,13 @@ def load_settings(curated: Mapping | None = None) -> dict:
     asks = settings.get("asks", {})
     if "eng" not in asks or not all(isinstance(text, str) and 0 < len(text) <= 48 for text in asks.values()):
         raise ExpeditionLayoutError("expedition_post.json asks: English text, every text 1 to 48 characters")
+    for key, chars in (("help", HELP_CHARS), ("older", OLDER_CHARS)):
+        texts = settings.get(key, {})
+        if "eng" not in texts or not all(isinstance(text, str) and 0 < len(text) <= chars and text.count("\n") <= 1 and
+                                         all(0 < len(line) <= chars // 2 for line in text.split("\n"))
+                                         for text in texts.values()):
+            raise ExpeditionLayoutError(f"expedition_post.json {key}: English text, every text one or two lines of 1 "
+                                        f"to {chars // 2} characters, {chars} in all")
     return settings
 
 
@@ -94,6 +105,16 @@ def label(settings: Mapping, lang: str) -> str:
 def ask(settings: Mapping, lang: str) -> str:
     """The question before a post, for `lang`'s files (MH4G: its chosen language)."""
     return game_layout.pick(settings["asks"], lang)
+
+
+def help_line(settings: Mapping, lang: str) -> str:
+    """The map's help line on the new button, for `lang`'s files (MH4G: its chosen language)."""
+    return game_layout.pick(settings["help"], lang)
+
+
+def older(settings: Mapping, lang: str) -> str:
+    """The board's message on an older build's post, for `lang`'s files (MH4G: its chosen language)."""
+    return game_layout.pick(settings["older"], lang)
 
 
 def glyph_advances(common_arc: bytes) -> dict[int, float]:

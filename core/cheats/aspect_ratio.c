@@ -33,10 +33,22 @@ typedef unsigned char u8;
 #define GROUP_SECOND_X 0x34     /* the second translate FUN_00ae65f8 adds to the place */
 #define GROUP_SECOND_Y 0x38
 #define GROUP_FIRST_PANE 0x08
+#define GROUP_FLAGS 0x44
+#define GROUP_CACHED 0x100
+#define GROUP_WORLD 0x800
 #define PANE_DATA 0x08          /* a run-time pane: its data, which holds a null's place first */
 #define PANE_KIND 0x10
+#define PANE_DEPTH 0x11
+#define PANE_NEXT 0x14
+#define PANE_PARENT 0x1C
 #define PANE_FIRST_CHILD 0x20
+#define KIND_SPRITE 0
 #define KIND_NULL 1
+#define NULL_VISIBLE 0x24
+#define SPRITE_X 0x10
+#define SPRITE_WIDTH 0x20
+#define SPRITE_FLAGS 0x58
+#define SPRITE_SHOWN 0x80
 #define NULL_SCALE_X 0x10
 #define CONTEXT_VIEW 0x1BC      /* the draw's context: eye | view << 1 */
 #define TOP_SCREEN_VIEW 0
@@ -44,6 +56,7 @@ typedef unsigned char u8;
 #define SIDE_LEFT (-1)
 #define SIDE_CENTRE 0
 #define SIDE_RIGHT 1
+#define WORLD_NULLS 2           /* anchors.py WORLD_NULLS: the group's first-level panes are points of the world */
 
 struct ratio {
     float view;                 /* a 3D view's aspect is multiplied by this */
@@ -88,7 +101,11 @@ extern struct rect aspect_state;
 extern float aspect_way;        /* what game_gui_engine.c adds to a place at the side: the way past the installer's */
 extern float aspect_rise;       /* the same at the top and the bottom; with aspect_way, HUD Layout's bound (B366) */
 extern float aspect_side_way;   /* what aspect_group_x moves a group to a side: the single-screen frames' way (B450) */
+extern float aspect_side_rise;  /* absolute counterpart on the vertical axis, for the touch overlay */
 extern u32 save_control;        /* the variable holding the save object */
+extern u32 camera_control;
+extern u32 gui_draw_group(u8 *group, u8 *context, u32 state);
+extern void gui_group_changed(u8 *group);
 extern const volatile u8 mod_options_state[];   /* interface/mod_settings/mod_options.c: values[] first, a byte each */
 
 /* The save zone of the character in play, 0 without a save */
@@ -170,6 +187,177 @@ static const struct ratio *installed(void)
     return &aspect_data.ratios[aspect_data.fallback];
 }
 
+/* uLayout::draw. Keep the original pane tree and restore all positions after each eye. See game_gui_engine.md,
+ * "Panes placed in the world" and "Sprites made at run time". A sprite can have a different size each frame. */
+#define DRAW_CAPACITY 16         /* anchors.py _DRAW_CAPACITY */
+struct adjustment {
+    float *point, *size;
+    float x, y, z, width, height;
+};
+
+struct fit {                    /* anchors.py _FIT. A row has zero half extents and its side in origin_x. */
+    u32 group, pane;
+    float half_x, half_y, origin_x, origin_y;   /* half_x < 0: the layout turns the sprite on its side */
+};
+
+struct fits {
+    u32 count;
+    struct fit entries[];
+};
+
+static const struct anchor *find_anchor(unsigned hash);
+
+static const struct fit *first_fit(const struct fits *table, u32 group)
+{
+    u32 lo = 0, hi = table->count;
+    while (lo < hi) {
+        u32 mid = (lo + hi) / 2;
+        if (table->entries[mid].group < group)
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    return table->entries + lo;
+}
+
+/* Preserve the overscan measured in the original file. At the native ratio the installer leaves the file alone. */
+static float growth(float extent, float half, const struct ratio *ratio)
+{
+    if (half <= 0.0f || extent <= half || (ratio->gui_width == 1.0f && ratio->gui_height == 1.0f))
+        return 1.0f;
+    return extent / half;
+}
+
+static void fit_sprite(struct adjustment *a, const struct fit *f, const struct ratio *r)
+{
+    const struct ratio *base = installed();
+    int side = f->half_x < 0.0f;    /* on its side, its width lies along the screen's height */
+    float half_x = side ? -f->half_x : f->half_x;
+    float x = growth(CENTRE_X * r->gui_width, half_x, r) /
+              growth(CENTRE_X * base->gui_width, half_x, base);
+    float y = growth(CENTRE_Y * r->gui_height, f->half_y, r) /
+              growth(CENTRE_Y * base->gui_height, f->half_y, base);
+    a->point[0] = a->x * x + f->origin_x * (x - 1.0f);
+    a->point[1] = a->y * y + f->origin_y * (y - 1.0f);
+    a->size[0] = a->width * (side ? y : x);
+    a->size[1] = a->height * (side ? x : y);
+}
+
+/* The world transform uses the original half frame. Expand only the two offsets from the optical axis in the
+ * camera's orthonormal basis (damage_numbers.c, project). Depth, local name spacing and glyph size stay intact. */
+static void fit_marker(struct adjustment *a, const float *v, const struct ratio *r)
+{
+    float dx = (a->x * v[0] + a->y * v[4] + a->z * v[8] + v[12]) * (r->gui_width - 1.0f);
+    float dy = (a->x * v[1] + a->y * v[5] + a->z * v[9] + v[13]) * (r->gui_height - 1.0f);
+    for (int i = 0; i < 3; i++)
+        a->point[i] += dx * v[4 * i] + dy * v[4 * i + 1];
+}
+
+/* A first-level pane the game shows: in a group of the world, a null and a sprite with no parent are points alike */
+static int marker_shown(const u8 *pane, const u8 *data)
+{
+    if (pane[PANE_DEPTH] != 1)
+        return 0;
+    if (pane[PANE_KIND] == KIND_NULL)
+        return data[NULL_VISIBLE] & 1;
+    return pane[PANE_KIND] == KIND_SPRITE && (*(const u32 *)(data + SPRITE_FLAGS) & SPRITE_SHOWN);
+}
+
+static u8 *next_pane(u8 *pane)
+{
+    if (pane[PANE_KIND] == KIND_NULL && *(u8 **)(pane + PANE_FIRST_CHILD))
+        return *(u8 **)(pane + PANE_FIRST_CHILD);
+    while (pane && !*(u8 **)(pane + PANE_NEXT))
+        pane = *(u8 **)(pane + PANE_PARENT);
+    return pane ? *(u8 **)(pane + PANE_NEXT) : 0;
+}
+
+/* Only reserve a temporary buffer for a group with work. Walking the single-screen wrappers is necessary for
+ * backdrops. The points of the world are always first-level siblings: the four separate hunter name tags (nulls), the
+ * reticles and the villagers' bubbles (sprites). `view`, the camera's matrix, is given for them alone, and no fits. */
+static __attribute__((noinline)) u32 draw_fitted(u8 *group, u8 *ctx, u32 state, const struct ratio *r,
+                                                const float *view, const struct fit *first, const struct fit *end)
+{
+    struct adjustment saved[DRAW_CAPACITY];
+    int count = 0;
+    u8 *pane = *(u8 **)(group + GROUP_FIRST_PANE);
+    for (; pane && count < DRAW_CAPACITY; pane = view ? *(u8 **)(pane + PANE_NEXT) : next_pane(pane)) {
+        u8 *data = *(u8 **)(pane + PANE_DATA);
+        const struct fit *f = first;
+        int sprite = pane[PANE_KIND] == KIND_SPRITE;
+        if (!data)
+            continue;
+        if (view) {
+            if (!marker_shown(pane, data))
+                continue;
+        } else {
+            while (f != end && f->pane != *(u32 *)pane)
+                f++;
+            if (f == end || (f->half_x ? !sprite : pane[PANE_KIND] != KIND_NULL))
+                continue;
+        }
+        struct adjustment *a = &saved[count++];
+        a->point = (float *)(data + (sprite ? SPRITE_X : 0));
+        a->x = a->point[0];
+        a->y = a->point[1];
+        a->z = a->point[2];
+        a->size = sprite && !view ? (float *)(data + SPRITE_WIDTH) : 0;
+        if (view) {
+            fit_marker(a, view, r);
+        } else if (sprite) {
+            a->width = a->size[0];
+            a->height = a->size[1];
+            fit_sprite(a, f, r);
+        } else {
+            a->point[0] -= f->origin_x * CENTRE_X * (r->gui_width - installed()->gui_width);
+        }
+    }
+    /* A cached command list must reflect both the first changed draw and the first draw back at the original size. */
+    int cached = count && (*(u32 *)(group + GROUP_FLAGS) & GROUP_CACHED);
+    if (cached)
+        gui_group_changed(group);
+    u32 result = gui_draw_group(group, ctx, state);
+    while (count) {
+        struct adjustment *a = &saved[--count];
+        a->point[0] = a->x;
+        a->point[1] = a->y;
+        a->point[2] = a->z;
+        if (a->size) {
+            a->size[0] = a->width;
+            a->size[1] = a->height;
+        }
+    }
+    if (cached)
+        gui_group_changed(group);
+    return result;
+}
+
+u32 aspect_draw(u8 *group, u8 *ctx, u32 state)
+{
+    if (((*(u32 *)(ctx + CONTEXT_VIEW) >> 1) & 31) == TOP_SCREEN_VIEW) {
+        const struct ratio *r = in_use();
+        if (r->gui_width != 1.0f || r->gui_height != 1.0f) {
+            const struct anchor *anchor = find_anchor(*(u32 *)group);
+            if (anchor && anchor->low == anchor->high && anchor->low == WORLD_NULLS &&
+                (*(u32 *)(group + GROUP_FLAGS) & GROUP_WORLD)) {
+                u32 slot = camera_control;
+                if (slot && *(u32 *)(slot + 0x1C))
+                    return draw_fitted(group, ctx, state, r, (const float *)(slot + 0xB0), 0, 0);
+            }
+        }
+        if (r != installed()) {
+            const struct fits *table = (const struct fits *)(aspect_anchors.entries + aspect_anchors.count);
+            const struct fit *first = first_fit(table, *(u32 *)group);
+            const struct fit *end = first;
+            while (end != table->entries + table->count && end->group == *(u32 *)group)
+                end++;
+            if (first != end)
+                return draw_fitted(group, ctx, state, r, 0, first, end);
+        }
+    }
+    return gui_draw_group(group, ctx, state);
+}
+
 /* FUN_00aeee7c's store of a view's aspect */
 void aspect_store(float aspect, int view, char *camera)
 {
@@ -187,6 +375,7 @@ void aspect_gui_sizes(float *sizes)
         sizes[1] *= ratio->gui_width;
         aspect_way = CENTRE_X * (ratio->gui_width - installed()->gui_width);
         aspect_side_way = CENTRE_X * (ratio->gui_width - 1.0f);
+        aspect_side_rise = CENTRE_Y * (ratio->gui_height - 1.0f);
         aspect_rise = CENTRE_Y * (ratio->gui_height - installed()->gui_height);
     }
 }
@@ -302,6 +491,8 @@ float aspect_group_x(const char *group, const char *context)
         return second;
     anchor = find_anchor(*(const unsigned *)group);
     if (!anchor)
+        return second;
+    if (anchor->low == anchor->high && anchor->low == WORLD_NULLS)
         return second;
     if (anchor->low == anchor->high && anchor->low >= HUD_CODES)
         return second + (float)((code_bits(anchor->low) >> 2) - 1) * CENTRE_X

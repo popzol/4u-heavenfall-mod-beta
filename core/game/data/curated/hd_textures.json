@@ -11,11 +11,12 @@
   {"texture": "cmn_micon_BM_MQ_NOMIP", "picture": "interface/monster_icons/art/em089_hd.png", "region": [108, 396, 36, 36]}
  ],
  "no_hd_source": {
+  "hf_buttons_ID": "Button Icons' cells, never drawn: the game copies the chosen style's over its own sheet of button pictures (cmn_win00_ID), whose picture the installer writes for each style (interface/button_icons/art.py ready_pictures)",
   "hf_horn_GSM_NOMIP": "plain white, tinted by the layout: the same at any size",
   "lby_paper_BM_MQ_NOMIP": "the single-screen world map's parchment: a photo no larger than the texture",
   "cmn_icon_GSM_NOMIP": "the ported leviathans' minimap mark, drawn into the icon sheet: MH XX's own 12 x 12 art read from the player's XX, so no picture can ship; the installer's repaint enlarges it smoothly",
   "cmn_micon_BM_MQ_NOMIP": "the new and ported monsters' icons but Gogmazios' (cell 80, listed in pictures with its region): 36 px art (MH World's, MH XX's); enlarged smoothly",
-  "qst_icon_BM_MQ_NOMIP": "Bubbleblight's icons: MH Generations' 12 x 16 art; enlarged smoothly",
+  "qst_icon_BM_MQ_NOMIP": "Bubbleblight's and the confusion's icons: MH Generations' or XX's 12 x 16 art, read from the player's game; enlarged smoothly",
   "m2[89]a\\d+_ID": "Misty Peaks' area maps: MH XX's art",
   "m2[89]d_ID": "Misty Peaks' whole map: MH XX's art",
   "m2[89](a\\d+)?d[-_][\\w-]*": "Misty Peaks' stage (maps 28 and 29): MH XX's 3D art, which no pack of this game has",

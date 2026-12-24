@@ -11,6 +11,9 @@
   town map is up on arriving is chosen in the game: START, third page, Mod Settings, Interface, HUD, Minimap (L): Shown
   (the default) or Hidden.
 - In a Gathering Hall, a box in the top-left corner displays each hunter's weapon, name, Hunter Rank and ticket.
+- In single-screen chat, press Right from the second column. Choose a command with Up or Down and press A.
+  Left returns to the messages. On the keyboard, use the D-pad and A to type, B to delete and START to confirm.
+  Mouse input requires an emulator layout that sends clicks to the touch screen.
 - On the Guild Card, Y hides the menus surrounding the hunters so you can take pictures (press X while editing the card).
 - The touchscreen remains fully functional whenever the bottom screen is visible.
 
@@ -130,7 +133,12 @@
   - **green**: a quest whose clearing opens more quests, among them the quests of which the story asks only one or
     two of a few.
 - A request's speech bubble sits right beside the star, so both stay visible.
-- The star is the game's own picture, so HD texture packs show it sharp too. Always on.
+- The stars use the game's own picture and stay sharp with HD texture packs.
+- Choose **Quest Stars** in **START → Mod Settings → Interface → Menus**. Both stars start on.
+
+On an emulator, **Options → Other / QoL** lets you leave the stars and their row out when installing.
+
+In single-screen mode, hold L in Change Appearance to see your hunter without menus.
 
 **Honing glow**
 
@@ -163,7 +171,7 @@
 
 **Jukebox**
 
-- Your Housekeeper has a new line, Jukebox, beside the Gallery. It opens on One song, Playlists and Options.
+- Your Housekeeper has a new line, Jukebox, beside the Gallery. It opens on One song, Playlists, Battle and Options.
 - One song: pick a category and a song; it plays in the towns instead of their own music, looping without end. A on
   the song playing stops it.
 - Playlists: up to 8 playlists of up to 40 songs, named with the game's own keyboard. The active playlist plays in the
@@ -172,6 +180,11 @@
   while you choose.
 - With Monster Hunter XX's game given to the installer, the Jukebox also has XX's monster, area, town and hall themes,
   in categories of their own; XX's copies of themes the game already has are not repeated.
+- Battle chooses the music of your fights: a song or a playlist for every fight, for a map or for one monster. A
+  monster's own choice comes first; then the map's, for monsters without a theme of their own; then every fight's.
+- With a playlist, each fight starts with its next song. In the next quest it goes on where it was, or starts over, as you
+  choose. A row turns your battle music off and on without losing your choices.
+- The songs you add yourself are in a category of their own, Your songs, for the towns, the playlists and the fights.
 - A separate option plays the song or the playlist in the Gathering Hall and Dundorma's Elder Hall too.
 - In a playlist, after each song's looped part has played a chosen number of times (1 to 9, 2 by default) it fades out
   (0 to 10 seconds, 2 by default) and the next song follows.
@@ -229,6 +242,7 @@
 - Choose them on the **Options** page, and change them during play, for each character: START, third page, Mod Settings.
 - 3D, glow and distant blur are off by default for a sharper image.
 - Other available cheats are disabled by default: a fixed frame rate (every 5 from 30 to 60 FPS, emulator only), adjustable camera field of view, longer wait times when joining online rooms, and weapons' true attack in menus. The field of view, the online rooms fix and the true attack work on a real 3DS too.
+- Jamo's **Anti Flinch** protects your hunter during selected attacks with the Lance, Sword and Shield, Hammer, Gunlance, Dual Blades and Charge Blade. It adds no icon. Choose Yes under **Mod Settings → Cheats → Actions → Anti Flinch**. The choice is saved per character.
 - **Eat and Drink Faster** (Mod Settings, the **Cheats** group, off at first): potions, drinks and meat take as little time as with the Speed Eating skill, without having it; its **Faster Still** value makes drinks faster again. Only your own hunter.
 - **Map Always On** (Mod Settings, the **Cheats** group, **Quest** list, off at first): the minimap and the touch screen's map show the whole stage, as with the Map item, without carrying it.
 - **⚠️ EXPERIMENTAL, expect problems:** turn on **Allow other aspect ratios** and the game and its menus can fit screens from 4:3 to 32:9. It is disabled by default, and menus, prompts or backgrounds may be out of place or stretched. Your emulator must show the picture in that shape (in Azahar: Single Screen with Stretch). You can also change it during play: START, third page, Mod Settings. Please report any problem you see.

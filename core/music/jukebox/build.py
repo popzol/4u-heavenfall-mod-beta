@@ -2,7 +2,8 @@
 and the executable's three patches.
 
 `jukebox_build` gives the RomFS files (the five core_lobby.arc with a request for each track in the lobby's queue
-bgm_lob, a copy of request LIKE; every copy of Room_s with the menu's texts; the .mca the mod ships under
+bgm_lob, a copy of request LIKE, then one for each slot of the player's own songs, custom/slots.py; every copy of
+Room_s with the menu's texts; the .mca the mod ships under
 sound/bgm/jukebox/) and what the executable's patches need (each track's request, the menu's message numbers, the page
 counter's place). `patch_executable` applies the engine's, the card's and the menu's patches in that order.
 
@@ -27,6 +28,7 @@ from pathlib import Path
 from core.game.executable.code_space import Layout, load_layout
 from core.music.audio.strq import queue_archives, stream_entry, stream_path
 from core.music.audio.volumes import VOLUMES_FILE, percent_db, volumes
+from core.music.custom.slots import slot_tracks
 from core.music.jukebox.catalogue import CHECKOUT, Catalogue, Track, available, load, shipped_bytes
 from core.music.jukebox.extra import check_madp, in_mh4u_layout
 from core.music.jukebox.menu_patch import patch_jukebox_menu, supports_jukebox_menu
@@ -41,11 +43,6 @@ from core.music.jukebox.xx_tracks import xx_level
 # fades treat a song as a village theme
 LIKE = 0x0D
 COUNTER_MENU = "jukebox"        # the menu's name among single-screen mode's page counters (single_screen.json)
-# On a wider picture single-screen mode's counter group (ui036_yazi00) keeps to the left, by its box in the file, while
-# screen 13's list (ui443.list) stays in the middle: the counter takes the way of one side back, to stay on the list's
-# plank
-COUNTER_SIDES = 1               # the list's side (the middle, 0) minus the counter group's (the left, -1)
-SIDE_WAY = 200                  # the way to a side of a picture w times the game's width: SIDE_WAY * (w - 1) pixels
 
 
 class JukeboxBuildError(ValueError):
@@ -64,8 +61,9 @@ class PortTheme:
 @dataclass(frozen=True)
 class JukeboxBuild:
     """The jukebox of a build: the catalogue, the tracks it has (each with a request), what the executable's patches
-    need (`requests`, `menu`'s numbers, `counter`: the page counter's place, None for the game's, and `counter_way`,
-    its way back on a wider picture) and the RomFS files."""
+    need (`requests`, by track id, the custom slots' after the tracks'; `menu`'s numbers, `counter`: the page
+    counter's place, None for the game's) and the RomFS
+    files."""
     catalogue: Catalogue
     tracks: tuple[Track, ...]
     requests: Mapping[int, int]
@@ -73,12 +71,11 @@ class JukeboxBuild:
     counter: tuple[int, int] | None
     files: Mapping[str, bytes] = field(repr=False)
     made_from_xx: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
-    counter_way: tuple[int, int] = (0, 0)
 
     def numbers(self) -> tuple:
         """Everything the executable takes from the files: two builds with the same numbers patch it the same."""
         return (dict(self.requests), tuple(self.menu.messages), tuple(self.menu.tracks), self.menu.track_names,
-                tuple(self.menu.categories), self.counter, self.counter_way)
+                tuple(self.menu.categories), self.menu.battle, self.counter)
 
 
 def build_sources(world: bool, ported: bool, xx: bool = False) -> tuple[str, ...]:
@@ -173,26 +170,20 @@ def counter_place(single_screen: bool) -> tuple[int, int] | None:
     return own_counter_place(COUNTER_MENU, page_counter_shifts())
 
 
-def counter_way(single_screen: bool, width: float) -> tuple[int, int]:
-    """(sides, fitted pixels): the way back the menu's counter takes on a wider picture (jukebox.h counter_sides,
-    counter_fitted). `width`: the installed ratio's interface width against the game's (Settings.hud_edge), from which
-    the aspect ratio's aspect_way counts. (0, 0) in two-screen mode: the counter is on the touch screen."""
-    if not single_screen:
-        return 0, 0
-    return COUNTER_SIDES, round(COUNTER_SIDES * SIDE_WAY * (width - 1))
-
-
 def jukebox_build(read: Callable[[str], bytes], head: Callable[[str, int], tuple[int, bytes]], settings, *,
                   world: bool = False, themes: Mapping[str, PortTheme] | None = None, single_screen: bool = False,
                   catalogue: Catalogue | None = None, streams: Mapping[str, Mapping] | None = None,
                   levels: Mapping[str, float] | None = None, root: Path = CHECKOUT,
-                  xx_read: Callable[[str], bytes] | None = None, xx_songs: dict | None = None) -> JukeboxBuild | None:
+                  xx_read: Callable[[str], bytes] | None = None, xx_songs: dict | None = None,
+                  battle: tuple | None = None, planned: bool = False) -> JukeboxBuild | None:
     """The jukebox of a build, or None when `settings.jukebox` is off. `read`: a RomFS file as the mod leaves it so far
     (its copy, else the game's); `head`: a game's file's size and first bytes (RomFS.head); `world`: the run has
     World's music; `themes`: {port key: its theme} of the ported monsters the run builds; `single_screen`: the run
     has single-screen mode; `xx_read`: a file of MH XX's RomFS (RomFS.read), None without MH XX; its songs come only
     with it and `settings.jukebox_xx`; `xx_songs`: a dict the run keeps between its two
-    builds, so MH XX's songs are read and made once. `catalogue`, `streams` (load_streams), `levels` ({key: percent},
+    builds, so MH XX's songs are read and made once; `battle`: the rows of the menu's Battle lists
+    (battle/build.py menu_rows) in a run with battle music; `planned`: only the numbers count, before the run has
+    written every monster's and map's name. `catalogue`, `streams` (load_streams), `levels` ({key: percent},
     extra_ost_volumes.json) and `root` (the checkout the shipped tracks are read from) default to the mod's own."""
     if not settings.jukebox:
         return None
@@ -203,13 +194,13 @@ def jukebox_build(read: Callable[[str], bytes], head: Callable[[str, int], tuple
     xx = xx_read is not None and bool(getattr(settings, "jukebox_xx", False))
     tracks = jukebox_tracks(catalogue, world, themes, xx)
     queued = [queue_track(t, streams, levels, themes, root, xx_read, catalogue, xx_songs) for t in tracks]
-    files, requests = jukebox_files(read, queued, head, LIKE)
+    files, requests = jukebox_files(read, [*queued, *slot_tracks()], head, LIKE)     # the slots after every track
     have = tuple(t for t in tracks if t.id in requests)
-    menu = jukebox_menu_texts(lambda path: files[path] if path in files else read(path), catalogue, have)
+    menu = jukebox_menu_texts(lambda path: files[path] if path in files else read(path), catalogue, have,
+                              battle=battle, planned=planned)
     files.update(menu.files)
-    width = getattr(settings, "hud_edge", (1.0, 1.0))[0]
     return JukeboxBuild(catalogue, have, requests, menu, counter_place(single_screen), files,
-                        xx_provenance(have, files), counter_way(single_screen, width))
+                        xx_provenance(have, files))
 
 
 def xx_provenance(tracks, files: Mapping[str, bytes]) -> dict[str, tuple[str, ...]]:
@@ -234,7 +225,7 @@ def patch_executable(code: bytes, build: JukeboxBuild, layout: Layout | None = N
     layout = layout or load_layout()
     out = patch_jukebox(code, build.catalogue, build.requests, layout, menu=build.menu, launcher=launcher)
     out = patch_jukebox_save(out, layout)
-    return patch_jukebox_menu(out, layout, counter=build.counter, counter_way=build.counter_way)
+    return patch_jukebox_menu(out, layout, counter=build.counter)
 
 
 def romfs_paths() -> list[str]:
@@ -254,6 +245,6 @@ def remove_files(mod: Path) -> None:
             track.unlink()
 
 
-__all__ = ["COUNTER_MENU", "COUNTER_SIDES", "JukeboxBuild", "JukeboxBuildError", "LIKE", "PortTheme", "SIDE_WAY",
-           "build_sources", "counter_place", "counter_way", "jukebox_build", "jukebox_tracks", "patch_executable",
+__all__ = ["COUNTER_MENU", "JukeboxBuild", "JukeboxBuildError", "LIKE", "PortTheme",
+           "build_sources", "counter_place", "jukebox_build", "jukebox_tracks", "patch_executable",
            "queue_track", "remove_files", "romfs_paths", "shipped_file", "shipped_xx_file", "supports", "xx_song"]

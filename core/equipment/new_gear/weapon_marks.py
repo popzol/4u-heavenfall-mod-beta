@@ -36,26 +36,35 @@ from dataclasses import dataclass
 from functools import cache
 
 from core.equipment.new_gear.new_weapon_room import (
-    FIRST_TYPE, MARK_ACCESSORS, MARK_ROW_SIZE, MARK_STUB_SIZE, MARK_TABLE_BYTES, MARK_WINDOWS, MARK_WINDOW_SIZE, ROOM,
-    TYPES,
+    FIRST_TYPE, MARK_ACCESSORS, MARK_ARRAY, MARK_ARRAY_SIZE, MARK_FELYNE_FROM, MARK_FELYNE_ROWS, MARK_REGION_AT,
+    MARK_REGION_ROWS, MARK_REGION_SUB, MARK_ROW_SIZE, MARK_STUB_SIZE, MARK_TABLE_BYTES, MARK_WINDOWS, MARK_WINDOW_SIZE,
+    ROOM, SETS_AT, TYPES,
 )
 from core.equipment.tables.layout import ARMOR_PARTS, WEAPON_CLASSES, WeaponClass
+from core.game.executable import save_base
+from core.game.executable.blocks import GAME_SYMBOLS
 from core.game.executable.code_space import BASE_ADDRESS, CodeSpaceError, Layout, encode_branch
 
 CODE, TABLE, STUBS = "weapon_marks_code", "weapon_marks_table", "weapon_marks_stubs"
 
 # The save data's mark arrays (data = save + 0x5C): had it once, seen, new; 0x454 bytes each
-ARRAYS = (0xCE14, 0xD268, 0xD6BC)
+ARRAYS = tuple(MARK_ARRAY + n * MARK_ARRAY_SIZE for n in range(3))
 ARRAY_BITS = 8864
 FELYNE_ARRAYS = 0xDB10
 BASES = 0xFD0918                 # i16 per type 0..20: the first bit of the type's ids
 SAVE_BASES = (0, 0, 1040, 2070, 3120, 4170, 5200, 5220, 5520, 5830, 6130, 6410, 6650, 6880, 7160, 7420, 7700, 7950,
               8230, 8470, 8670)
 TALISMAN, TALISMAN_COUNT = 6, 18
-# The ids past its last a weapon class marks: the save's layout (the run places past them are the Felynes', so a bit
-# never moves). new_weapon_room.ROOM may not pass it.
+# The ids past its last a weapon class marks in the arrays: the save's layout (the run places past them are the
+# Felynes', so a bit never moves); then REGION_ROWS more in the region of the sets block
 MARKED = 80
-assert ROOM <= MARKED, "new_weapon_room.ROOM passes the weapon ids the save marks (weapon_marks.MARKED)"
+REGION_AT, REGION_SUB, REGION_ROWS = MARK_REGION_AT, MARK_REGION_SUB, MARK_REGION_ROWS
+FELYNE_REGION_FROM, FELYNE_REGION_ROWS = MARK_FELYNE_FROM, MARK_FELYNE_ROWS
+assert ROOM <= MARKED + REGION_ROWS, "new_weapon_room.ROOM passes the weapon ids the save marks"
+assert FELYNE_REGION_FROM + 3 * FELYNE_REGION_ROWS <= 8 * REGION_SUB
+# FUN_00c1fe20(save), the clear of every "new" mark: its tail call of memclr(data + ARRAYS[2], 0x454)
+CLEAR_NEW_AT = 0xC1FE34
+MEMCLR = GAME_SYMBOLS["mt_memclr"]
 
 # FUN_002f2484(object, type, id): 1 (no mark) for an armor id at or past its part's bound, else 0. Its words, and the
 # bounds they hold (the jump table sends types 1, 2-3, 4 and 5 to `mov r0, #0x378`, `#0x368`, `#0x370` and the
@@ -157,8 +166,19 @@ def marked_places(equipment_type: int) -> int:
 
 
 def marked_ids(wc: WeaponClass) -> int:
-    """The ids past the class's last that the save can mark."""
-    return spare(wc) + marked_places(wc.recipe_type)
+    """The ids past the class's last that the save can mark: in the arrays, then in the region."""
+    return spare(wc) + marked_places(wc.recipe_type) + REGION_ROWS
+
+
+def region_place(equipment_type: int, piece: int) -> int | None:
+    """The bit of a weapon id in each of the region's sub-arrays (slot 80 + n of class k: n x TYPES + k), None for a
+    type or id the region does not hold."""
+    if not FIRST_TYPE <= equipment_type < FIRST_TYPE + TYPES:
+        return None
+    n = piece - capacity(equipment_type) - marked_places(equipment_type)
+    if not 0 <= n < REGION_ROWS:
+        return None
+    return n * TYPES + equipment_type - FIRST_TYPE
 
 
 def place_bit(place: int) -> int | None:
@@ -181,17 +201,22 @@ def spare_places() -> tuple[int, ...]:
     return tuple(place_bit(place) for place in places)
 
 
-def mark_bit(equipment_type: int, piece: int) -> int | None:
-    """The bit of a piece's marks once patched, as weapon_marks.c answers: the game's for any type but a weapon class's
-    and for a weapon id below its class's capacity; a bit of the windows for one past it within its marked places;
-    None (no bit) past them. (An armor id from UNTRACKED_FROM on never gets here: FUN_002f2484 stops it before.)"""
+def mark_bit(equipment_type: int, piece: int, array: int = 0, sets: int = 0) -> int | None:
+    """The bit of a piece's marks once patched, counted from the start of the accessor's array `array` (0-2), as
+    weapon_marks.c answers: the game's for any type but a weapon class's and for a weapon id below its class's
+    capacity; a bit of the windows for one past it within its marked places; for the next REGION_ROWS a bit of the
+    region's sub-array `array` (`sets`: the version's shift of the sets block, save_base "sets"); None (no bit) past
+    them. (An armor id from UNTRACKED_FROM on never gets here: FUN_002f2484 stops it before.)"""
     bit = SAVE_BASES[equipment_type] + piece
     if not FIRST_TYPE <= equipment_type < FIRST_TYPE + TYPES or piece < capacity(equipment_type):
         return bit
     n = piece - capacity(equipment_type)
-    if n >= marked_places(equipment_type):
+    if n < marked_places(equipment_type):
+        return place_bit(runs()[equipment_type][0] + n)
+    place = region_place(equipment_type, piece)
+    if place is None:
         return None
-    return place_bit(runs()[equipment_type][0] + n)
+    return (SETS_AT + sets + REGION_AT + array * REGION_SUB - ARRAYS[array]) * 8 + place
 
 
 def table() -> bytes:
@@ -212,12 +237,12 @@ def _branch(at: int, target: int, *, link: bool = False, cond: int = 0xE) -> int
 def stub(accessor: Accessor, at: int, function: int) -> bytes:
     """The accessor's stub, placed at `at`, the C function at `function`."""
     words = (add_word(accessor) & ~0xF000 | 2 << 12,                   # add r2, r0, r6: the game's bit
-             0xE1A00005, 0xE1A01006,                                    # mov r0, r5 (type); mov r1, r6 (id)
-             _branch(at + 12, function, link=True),                     # bl weapon_mark_bit
+             0xE1A00005, 0xE1A01006, 0xE1A03007,                        # mov r0, r5 (type); r1, r6 (id); r3, r7 (array)
+             _branch(at + 16, function, link=True),                     # bl weapon_mark_bit
              0xE1B00000 | accessor.register << 12,                      # movs rB, r0: the bit, negative for none
-             _branch(at + 20, accessor.out, cond=COND_MI),              # bmi: the function's way out
+             _branch(at + 24, accessor.out, cond=COND_MI),              # bmi: the function's way out
              CMP_R7_0,                                                  # the flags of the game's cmp r7, #0
-             _branch(at + 28, accessor.at + 4))
+             _branch(at + 32, accessor.at + 4))
     data = struct.pack(f"<{len(words)}I", *words)
     assert len(data) == MARK_STUB_SIZE
     return data
@@ -236,14 +261,18 @@ def supports_marks(code: bytes) -> bool:
     if struct.unpack_from(f"<{len(GUARD)}I", code, GUARD_AT - BASE_ADDRESS) != GUARD:
         return False
     return all(struct.unpack_from("<4I", code, a.at - 12 - BASE_ADDRESS) == (*BEFORE, add_word(a)) and
-               _word(code, a.out) == a.out_word for a in ACCESSORS)
+               _word(code, a.out) == a.out_word for a in ACCESSORS) and \
+        _word(code, CLEAR_NEW_AT) == _branch(CLEAR_NEW_AT, MEMCLR)
 
 
 def patch_marks(code: bytearray, layout: Layout) -> None:
-    """Route the marks of the ids past a class's bits (`mark_bit`) in `code`, the update's executable extended."""
+    """Route the marks of the ids past a class's bits (`mark_bit`) in `code`, the update's executable extended: the
+    six accessors (their `add rB, r0, r6` to a stub calling weapon_mark_bit) and FUN_00c1fe20, the clear of every "new"
+    mark (its `b memclr` to weapon_marks_clear_new, which clears the region's "new" sub-array too)."""
     if not supports_marks(bytes(code)):
         raise CodeSpaceError("unexpected code at the save's mark functions: already patched, or not the update's "
                              "executable")
+    save_base.place(code, layout)
     layout.place(code, CODE)
     layout.place(code, TABLE, table())
     base, function = layout.address(STUBS), layout.symbol(CODE, "weapon_mark_bit")
@@ -252,3 +281,5 @@ def patch_marks(code: bytearray, layout: Layout) -> None:
     for i, accessor in enumerate(ACCESSORS):
         layout.hook(code, accessor.at, base + i * MARK_STUB_SIZE, original=struct.pack("<I", add_word(accessor)),
                     link=False)
+    layout.hook(code, CLEAR_NEW_AT, layout.symbol(CODE, "weapon_marks_clear_new"),
+                original=struct.pack("<I", _branch(CLEAR_NEW_AT, MEMCLR)), link=False)

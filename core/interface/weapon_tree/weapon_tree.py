@@ -82,7 +82,7 @@ PULSE_STEPS = 4                      # struct wt_state.pulse: the clip's time in
 BRIGHTNESS_MAX = 2.0                 # the GUI engine keeps a pane's brightness in 0 .. 2 (FUN_00ae7ed0, property 0x0C)
 NAME_FILES = 27                     # LswordName: the first class's weapon names among the common files
 # struct wt_state: its head, then 6 bytes for each id of a class (the game's most, 247, and the new weapons' room)
-MAX_IDS = 336
+MAX_IDS = 352                        # 247 + new_weapon_room.ROOM (97), to a multiple of 16
 STATE_HEAD = 94
 WEAPON_SIZE = 6
 

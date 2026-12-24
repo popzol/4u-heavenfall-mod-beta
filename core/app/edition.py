@@ -15,7 +15,8 @@ from core.game.data.paths import CURATED_DIR
 
 EDITION_FILE = CURATED_DIR / "edition.json"
 ANDROID_APP_FILE = CURATED_DIR / "android_app.json"     # the Android app's own data, apart from every edition
-PAGES = ("install", "options", "randomizer", "saves", "debug")   # the GUI's pages an edition may have (gui/qt/app.py)
+# the GUI's pages an edition may have (gui/qt/app.py)
+PAGES = ("install", "options", "songs", "randomizer", "saves", "debug")
 PLATFORMS = ("emulator", "console", "pc_port")  # "console": a real 3DS (luma.py); "pc_port": install/pc_port.py
 TOOLS_LANGUAGES = ("es", "en")
 
@@ -259,6 +260,8 @@ class Edition:
     moves_hunters: bool = False
     mod_credits: bool = False   # Mod Settings > Other has the mod's Credits (mod_settings/credits.py)
     ultimate_moves: bool = False    # the Ultimate Move: its Mod Settings row, L + R, its ring (gameplay/ultimate/)
+    feigned_death: bool = False     # Gypceros' feigned death with the clear's tune and camera (gameplay/feigned_death/)
+    tail_meal: bool = False     # a tired Deviljho eats his own severed tail (gameplay/tail_meal/)
     console_title: ConsoleTitle | None = None       # required with the "console" platform
     # the application id whose unique id (bits 8-27) names the edition's own extdata on MH4G (core/save/files.py
     # own_titles; emulator only, no title is installed with it)
@@ -311,8 +314,8 @@ def load_edition(path: Path = EDITION_FILE) -> Edition:
 
 @cache
 def edition() -> Edition:
-    """This checkout's edition (game/data/curated/edition.json)."""
-    return load_edition()
+    """This checkout's edition (EDITION_FILE: game/data/curated/edition.json)."""
+    return load_edition(EDITION_FILE)
 
 
 def migrate_legacy_user_folder(home: Path | None = None, current: Edition | None = None) -> Path | None:

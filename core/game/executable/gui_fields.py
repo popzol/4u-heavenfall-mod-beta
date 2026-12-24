@@ -57,7 +57,11 @@ OTHER_OBJECTS: dict[str, str] = {
 _OWNER = "ui006's owner (prompt_owner): the button kinds are bound at +0x21F"
 _MARKS = ("its own state (item_marks.c marks_state): the tracked icons' stars and keepsake glow, 0x24 bytes each from "
           "+0x208")
+_SUM = "its own sum of the skills' points (equipment/skill_trees/points.h struct skill_sum)"
+_WORK = "the hunter's work (dragonheart.c W_THUNDER, W_ICE): the blights' timers"
 ELSEWHERE: dict[str, dict[int, tuple[int, str]]] = {
+    "skill_points": {0x228: (1, _SUM), 0x23C: (1, _SUM)},
+    "dragonheart": {0x214: (1, _WORK), 0x218: (1, _WORK)},
     "single_screen_prompt": {0x21F: (1, _OWNER)},
     "single_screen_frames": {0x21F: (1, _OWNER)},
     "item_marks_code": {0x214: (4, _MARKS), 0x218: (2, _MARKS), 0x21C: (2, _MARKS), 0x220: (1, _MARKS),

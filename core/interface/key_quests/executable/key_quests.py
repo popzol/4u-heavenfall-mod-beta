@@ -8,8 +8,7 @@ code: it shows the row's red star (`ui409_list_<n>_key`) for a quest the rank's 
 (`ui409_list_<n>_unlock`) for a quest that opens other quests, while the quest is not cleared
 (interface/key_quests/layout/key_quests.py adds both stars to the layout; the lists: game/data/curated/key_quests.json).
 
-Not an option: pipeline.run patches it in every mod made from the ROM (a fix regenerates the same executable). It
-only draws; no game state changes. Written for the update's executable (canonical); every version gets it.
+The Quest Stars option controls both marks. The hook changes only the drawing.
 """
 
 import struct

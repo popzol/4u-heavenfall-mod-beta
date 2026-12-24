@@ -21,6 +21,7 @@
     "hunter_search": "Hunter Search",
     "friends": "Hunters for Hire",
     "online_menu": "Online Multiplayer",
+    "ignore_list": "Ignore List",
     "arena_counter": "Arena: counter",
     "arena_choice": "Arena: equipment and weapon",
     "arena_quest_list": "Arena: quest list",
@@ -50,6 +51,8 @@
     "ui490.background": "Create a Gathering Hall: background",
     "ui530.menu": "Online Multiplayer",
     "ui530.background": "Online Multiplayer: wooden background",
+    "ui531.menu": "Ignore List",
+    "ui531.background": "Ignore List: wooden background",
     "ui502.card": "Guild Card",
     "ui502.greeting": "Guild Card: X button greeting on/off",
     "ui502.background": "Guild Card: wooden background",
@@ -160,6 +163,6 @@
     "79": "Guild Card: Edit",
     "80": "Card List",
     "81": "Hunter Search (online quest)",
-    "90": "Meownster Hunters: expedition"
+    "91": "Meownster Hunters: expedition"
   }
 }

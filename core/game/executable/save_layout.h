@@ -21,6 +21,7 @@ struct save_layout {
     int card;                   /* the shift of a Guild Card's fields past its middle */
     unsigned transfer;          /* the file task's byte that says a transfer of hunters is on (0: the version has none) */
     unsigned no_heav;           /* 1: no file of this version holds anything of Heavenfall's own saves */
+    int sets;                   /* the shift of the sets block from the data's start (the update's data + 0x12602) */
 };
 extern const struct save_layout save_layout;
 

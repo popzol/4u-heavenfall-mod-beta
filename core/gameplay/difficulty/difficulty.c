@@ -30,7 +30,8 @@ stagger and special health, by the quest's
  *     k and the floor; the attack stays the game's. Heavenfall counts the hunters, Beta's n is 1 (the double for
  *     any number of hunters), and Beta's row and room are not asked.
  *
- * The rules act when the data's mode says so: MODE_HUNTERS (Heavenfall) with n the hunters at departure, MODE_SOLO_CHEAT
+ * The rules act when the data's mode says so: MODE_HUNTERS (Heavenfall) with n the hunters at departure
+ * (one hunter in an expedition posted to the board: the game's values), MODE_SOLO_CHEAT
  * (Heavenfall Beta's Solo HP (beta)) with n = 1 while the row of Mod Settings is on and the player is in no
  * room, local or online. MODE_NONE, a quest in a left-out range, stars no rank names, or no quest: the game's values,
  * bit for bit (a factor of 1 is never multiplied in).
@@ -55,6 +56,7 @@ typedef signed char s8;
 #define RANKS 3                     /* data.py RANKS: 0 low, 1 high, 2 G */
 #define HUNTERS 4                   /* data.py HUNTERS */
 #define STARS 12                    /* data.py STARS */
+#define EXPEDITION_FIRST 45000u     /* the Everwood expeditions' quests: 45000 + rank */
 #define OFF_RANGES 4                /* data.py OFF_RANGES */
 #define EXCEPTIONS_MAX 4            /* data.py EXCEPTIONS_MAX */
 #define EXCEPTION_SPECIES 2         /* data.py EXCEPTION_SPECIES */
@@ -169,6 +171,11 @@ extern int online_mode(void);                           /* FUN_002b1040: 0 none,
 extern int mod_option_value(int id);                    /* interface/mod_settings/mod_options.c */
 extern int mod_option_count(int id);
 
+/* The posted expedition's state (expedition_post.h struct expedition_post_state): its first two bytes, `valid` and the
+ * rank. FUN_0069b504 (the start) wrote it before the scene's set-up takes the snapshot; 0 without the feature */
+extern const volatile u8 expedition_post_state[];
+enum { EXPEDITION_VALID, EXPEDITION_RANK };
+
 /* The quest id loaded in `qm` */
 static u32 quest_id(const u8 *qm)
 {
@@ -222,6 +229,12 @@ static int caravan_from_hall(u32 quest)
     return kind < 16 && (difficulty_data.village_kinds >> kind & 1) && hunters() > 1;
 }
 
+/* `quest` is the expedition posted to the board that this quest plays (not the one of the map's own Depart) */
+static int posted_expedition(u32 quest)
+{
+    return expedition_post_state[EXPEDITION_VALID] && quest == EXPEDITION_FIRST + expedition_post_state[EXPEDITION_RANK];
+}
+
 /* The rank of the quest `quest` of `qm` (NO_RANK: the game's values); `map` gets its map */
 static u32 quest_rank(const u8 *qm, u32 quest, u32 *map)
 {
@@ -231,6 +244,8 @@ static u32 quest_rank(const u8 *qm, u32 quest, u32 *map)
     s32 stars;
 
     *map = header ? header[HEADER_MAP] : 0xFF;
+    if (posted_expedition(quest))       /* its file's stars are not a rank's; the map's own is left out below */
+        return expedition_post_state[EXPEDITION_RANK];
     for (i = 0; i < OFF_RANGES; i++)
         if (data->off_ranges[i][0] <= quest && quest <= data->off_ranges[i][1])
             return NO_RANK;
@@ -266,7 +281,9 @@ static void take(const u8 *qm)
         if (!caravan && rank < RANKS) {
             if (data->mode == MODE_HUNTERS) {
                 n = hunters();
-                active = 1;
+                /* a posted expedition is scaled for a group alone (from the one-hunter health, so that the group's does
+                   not grow too high); one hunter plays it with the game's values */
+                active = n > 1 || !posted_expedition(state->quest);
             } else
                 active = cheat_on() && !in_room();
         }

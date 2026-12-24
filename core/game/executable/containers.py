@@ -34,6 +34,7 @@ EXTENSIONS = (".3ds", ".cci", ".cxi", ".app", ".cia", ".zcci", ".zcxi", ".zcia")
 ENCRYPTED, NOT_A_GAME_FILE, TRUNCATED = "encrypted", "not_a_game_file", "truncated"
 UNSUPPORTED_COMPRESSION, DAMAGED = "unsupported_compression", "damaged"
 NO_EXECUTABLE, NO_ROMFS, INVALID_ROMFS = "no_executable", "no_romfs", "invalid_romfs"
+DAMAGED_ROMFS = "damaged_romfs"
 OTHER = "other"   # a refusal with its own text (not in MESSAGES)
 
 # The English text of each kind; gui/strings.py has the same kinds in the GUI's languages.
@@ -46,6 +47,7 @@ MESSAGES = {
     NO_EXECUTABLE: "this file has no executable (ExeFS)",
     NO_ROMFS: "this file has no RomFS",
     INVALID_ROMFS: "invalid RomFS (no IVFC header)",
+    DAMAGED_ROMFS: "the file is damaged (its list of files cannot be read); copy or dump the game again",
 }
 
 

@@ -372,7 +372,9 @@ def wheel_places(settings: Mapping, text: float = 1.0) -> tuple[tuple[tuple[floa
     largest scale that fits, and the middle then moves as little as keeps it inside. That fit counts each name as wide
     as a name of `fit_name` advances (draw_fit_name_width) and as tall as its box: the room kept for the longest name of
     the five languages would stop the wheel growing long before ordinary names reach the edges, so a longer name may
-    run past the screen's edge at the largest sizes. The right and bottom-left edges are kept with the whole room."""
+    run past the screen's edge at the largest sizes. The right and bottom-left edges are kept with the whole room. The
+    screen is the game's own frame, 400 x 240: radial_draw.c root_follow moves the last two with a wider or taller
+    picture's sides, which leaves the wheel inside it."""
     left_edge, _top, right_edge, bottom_edge = wheel_bounds(settings, text)
     fit_left, fit_top, fit_right, fit_bottom = bounds = wheel_bounds(settings, text, settings["fit_name"])
     (centre_x, centre_y), (margin, right_y) = settings["centre"], settings["right"]

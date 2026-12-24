@@ -27,9 +27,10 @@ def single_screen_romfs(rom: GameFiles, prior: Mapping[str, bytes],
                         edge: tuple[float, float] | None = None) -> SingleScreenFiles:
     """The mode's files. `prior`: what the run's other interface steps made (HUD, icons, texts, key marks); the mode
     places whole layouts with what they added, so it comes after them. `edge`: the interface's size against the game's
-    on a picture of another shape."""
+    on a picture of another shape; None without the aspect option."""
     screens, offsets = single_screen_files(rom, prior)
-    screens |= keyboard_backdrop_files(rom)     # the name keyboard's own background, as wide as the screen
+    # the name keyboard's own background, as wide as the screen; with the aspect option, as any picture it can have
+    screens |= keyboard_backdrop_files(rom, aspect=edge is not None)
     # the "[X] Map" hint, a group in the placed world map layout (interface/single_screen/layout/single_screen_hint.py)
     screens |= map_hint_files(rom, {**prior, **screens})
     # the town minimap's state group and its "[L] Minimap" hint

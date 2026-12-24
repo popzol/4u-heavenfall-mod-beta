@@ -9,7 +9,10 @@
 
 Only the standard library. The site holds:
 
-    index.html, page.js, worker.js, engine.js, style.css, logo.png     the page (web/)
+    index.html, page.js, watch.js, worker.js, engine.js, style.css, logo.png     the page (web/)
+    songs.js, song_worker.js, song_kernel.js        its part for the player's own songs, loaded when it is opened
+    song-<hash>.wasm    what makes a song (web/song.wasm: the song kernel's C, already compiled)
+    songs.json          that part's limits and where the module is (core/app/web_songs.py)
     options.json        the program's options in both languages (core/app/web.py)
     build.json          this build's version and where its parts are
     heavenfall-<hash>.zip  the mod's Python code and data, named after its content so a browser downloads it once
@@ -37,7 +40,9 @@ sys.path.insert(0, str(ROOT))
 
 WEB = ROOT / "web"
 PINS = WEB / "pyodide.json"
-PAGE_FILES = ("index.html", "page.js", "worker.js", "engine.js", "style.css", "THIRD_PARTY.txt")
+PAGE_FILES = ("index.html", "page.js", "watch.js", "worker.js", "engine.js", "songs.js", "song_worker.js",
+              "song_kernel.js", "style.css", "THIRD_PARTY.txt")
+SONG_KERNEL = WEB / "song.wasm"
 LOGO = ROOT / "core" / "gui" / "qt" / "assets" / "logo.png"
 LICENSE = ROOT / "LICENSE"
 # The Pyodide files a page loads; the packages it needs, and theirs, are found in pyodide-lock.json
@@ -125,7 +130,7 @@ def write_site(out: Path, cache: Path | None) -> dict:
     """The whole site in `out`, emptied first; `cache` None leaves Pyodide out. Returns what build.json says. A folder
     that is not empty and holds no site (no build.json) is refused, never emptied."""
     from core import __version__
-    from core.app import web
+    from core.app import web, web_songs
     out = Path(out)
     if out.exists():
         if any(out.iterdir()) and not (out / "build.json").is_file():
@@ -138,6 +143,10 @@ def write_site(out: Path, cache: Path | None) -> dict:
     shutil.copyfile(LICENSE, out / "LICENSE.txt")
     (out / "options.json").write_text(json.dumps({language: web.options(language) for language in ("es", "en")},
                                                  ensure_ascii=False), encoding="utf-8")
+    kernel = SONG_KERNEL.read_bytes()
+    kernel_name = f"song-{_sha256(kernel)[:12]}.wasm"
+    (out / kernel_name).write_bytes(kernel)
+    (out / "songs.json").write_text(json.dumps({"kernel": kernel_name, **web_songs.page_settings()}), encoding="utf-8")
     code = bundle()
     name = f"heavenfall-{_sha256(code)[:12]}.zip"
     (out / name).write_bytes(code)

@@ -38,6 +38,10 @@
     {"id": "online_menu", "number": "83", "name": "Multijugador en línea", "mode": "single_screen", "when": {"any": ["ui530_l_bg", "ui530_ui530", "ui530_f_inv"]}, "blocks": {
       "ui530.menu": {},
       "ui530.background": {}
+    }},
+    {"id": "ignore_list", "number": "83b", "name": "Lista de ignorados", "mode": "single_screen", "when": {"any": ["ui531_l_bg", "ui531_ui531"]}, "blocks": {
+      "ui531.menu": {},
+      "ui531.background": {}
     }}
   ]
 }

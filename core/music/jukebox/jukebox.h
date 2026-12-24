@@ -1,7 +1,7 @@
 /* The jukebox's contract: the block saved in the card file, the data block the
  * patcher fills (music/jukebox/patch.py data_block), the state in the extension's variables, and the calls the block's
  * units share. Two blocks: the town's `jukebox` (jukebox.c the engine: the pick, the tick, the order, the resume list,
- * listening; jukebox_menu.c the house Felyne's menu) and the resident `jukebox_save` (jukebox_save.c the card's store
+ * listening; jukebox_area.c the area change; jukebox_menu.c the house Felyne's menu) and the resident `jukebox_save` (jukebox_save.c the card's store
  * and load, which run in the title, the town and a quest; jukebox_core.c what they reach: the defaults, the owner, the
  * round's draw, the playlist search). The town's block calls the resident one; the resident one never calls it.
  *
@@ -106,15 +106,21 @@ struct jukebox_data {
     u16 categories;                     /* the entries of category[] */
     struct jukebox_category category[JUKEBOX_CATEGORIES];
     u16 menu_tracks[JUKEBOX_MENU_TRACKS];       /* the build's tracks by category, in the catalogue's order */
-    /* the way back the counter takes on a wider picture to stay on the list's plank (single-screen mode): sides times
-    aspect_way, plus fitted pixels */
-    s16 counter_sides;                  /* the list's side minus the counter group's; 0: the counter is on the touch screen */
-    s16 counter_fitted;                 /* that way at the installed ratio: counter_sides * 200 (w0 - 1) */
 };
 
 _Static_assert(sizeof(struct jukebox_data) == JUKEBOX_DATA_SIZE, "blocks.py JUKEBOX_DATA_SIZE, patch.py data_block");
 
 extern const struct jukebox_data jukebox_data;
+
+/* ---- The menu's Battle lists, the town pack's data block jukebox_battle (music/jukebox/patch.py battle_lists) ---- */
+struct jukebox_battle {
+    u8 maps, monsters;                  /* the rows of each list; no monsters: a build without battle music */
+    u16 names;                          /* the first row's name message; each next row's follows */
+    u8 ids[JUKEBOX_BATTLE_ROWS];        /* each row's id: the hunting maps', then the large monsters' */
+};
+_Static_assert(sizeof(struct jukebox_battle) == JUKEBOX_BATTLE_SIZE, "blocks.py JUKEBOX_BATTLE_SIZE");
+
+extern const struct jukebox_battle jukebox_battle;
 
 /* ---- The state, the variable jukebox_state ---- */
 struct jukebox_state {
@@ -127,7 +133,7 @@ struct jukebox_state {
     u8 passes;                          /* passes of its loop counted */
     u8 box_sent;                        /* Dundorma's box: the ambience's way out was sent */
     s8 place_index;                     /* the resume list's index of the request the pick replaced last; -1 none */
-    u8 spare;
+    u8 keep;                            /* 1: the area change under way leaves the song playing (jukebox_area.c) */
     u16 current;                        /* the song's request; 0: none */
     u16 current_track;                  /* its track id */
     u16 last_track;                     /* the song the playlist moved on from: a shuffled round never starts with it */
@@ -171,7 +177,8 @@ int jukebox_single(void);               /* the one song playing (its track id), 
 int jukebox_song(void);                 /* the one song chosen, playing or not (its track id), or -1 */
 int jukebox_option(int option);         /* JUKEBOX_OPTION_*: its value */
 void jukebox_set_option(int option, int value);         /* clamped to its range */
-int jukebox_track_request(int track);   /* the build's request of a track id, or 0 when the build lacks it */
+int jukebox_track_request(int track);   /* the build's request of a track id, or 0 when the build lacks it or, a song of
+                                           the player's own, it is not there or its file is wrong */
 int jukebox_listen(int track);          /* every place plays the track until jukebox_listen_stop; 0: no such track */
 void jukebox_listen_stop(void);
 
@@ -204,11 +211,20 @@ int jukebox_xx_off(void);
 /* The track is one of MH XX's songs and jukebox_xx_off: the menu shows it nowhere */
 int jukebox_track_gone(int track);
 
+/* The engine's parts the area change shares (jukebox.c) */
+int jukebox_replaced(int request);      /* the place's request is one the jukebox replaces now (the option halls) */
+void jukebox_move_on(void);             /* the playlist goes to its next song; the one song starts again */
+
 /* The hooks' entries (jukebox.s, patch.py) */
 int jukebox_pick(u8 *manager, int request);     /* FUN_00304990's exit: the request it returns */
 int jukebox_command_pick(u8 *manager, int which);       /* command 2's first call of FUN_00304990 */
 void jukebox_tick(u8 *manager);
 int jukebox_resume_index(u8 *manager, int request);     /* FUN_0030ace0 */
+/* the area change FUN_00b7c4dc's four calls (jukebox_area.c) */
+void jukebox_area_leave(u8 *manager, int how);          /* of FUN_003119b0: every player stopped */
+int jukebox_area_wait(u8 *manager);                     /* of FUN_003042a0: 1 once no player is in use */
+void jukebox_area_arrive(u8 *manager);                  /* of FUN_00311598: the town's music goes on */
+void jukebox_area_event(void *game);                    /* of FUN_002b3f04: an event waits at the arrival */
 
 /* ---- The card's store and load (jukebox_save.c) ---- */
 void jukebox_store(u8 *card);           /* the block into the card file being written */
@@ -226,6 +242,9 @@ enum {
     JM_CLEAR_PROMPT, JM_HELP_CATEGORIES, JM_HELP_SONGS, JM_HELP_EDIT, JM_HELP_MOVING,
     JM_HALLS_OFF, JM_HALLS_ON, JM_KEEP_SESSION, JM_KEEP_ALWAYS, JM_LOOPS, JM_FADE, JM_HELP_OPTIONS,
     JM_SINGLE, JM_PLAYLISTS, JM_HELP_ENTRY, JM_HELP_SINGLE,
+    JM_OWN_SONGS, JM_BATTLE, JM_BATTLE_OFF, JM_BATTLE_ON, JM_GO_ON, JM_START_OVER, JM_EVERY, JM_MAPS, JM_MONSTERS,
+    JM_NOTHING, JM_A_SONG, JM_A_PLAYLIST, JM_UNKNOWN, JM_HELP_SWITCH, JM_HELP_BETWEEN, JM_HELP_EVERY, JM_HELP_MAPS,
+    JM_HELP_MONSTERS, JM_HELP_TARGETS, JM_HELP_ASSIGNED, JM_HELP_PICK_SONG, JM_HELP_PICK_LIST, JM_HELP_REFUSED,
     JM_COUNT
 };
 
@@ -235,15 +254,23 @@ _Static_assert(JM_COUNT <= JUKEBOX_MESSAGES, "jukebox_data.messages holds the me
 enum {
     JUKEBOX_SCREEN_PLAYLISTS,           /* the playlists */
     JUKEBOX_SCREEN_PLAYLIST,            /* Play / Stop, Add songs, Edit songs, Rename, Order, Clear */
-    JUKEBOX_SCREEN_CATEGORIES,          /* Add songs, or One song: the categories */
+    JUKEBOX_SCREEN_CATEGORIES,          /* Add songs, One song, or a fight's song: the categories */
     JUKEBOX_SCREEN_SONGS,               /* a category's songs */
     JUKEBOX_SCREEN_EDIT,                /* the playlist's songs in order */
     JUKEBOX_SCREEN_OPTIONS,
-    JUKEBOX_SCREEN_ENTRY                /* the first: One song, Playlists, Options */
+    JUKEBOX_SCREEN_ENTRY,               /* the first: One song, Playlists, Battle, Options */
+    JUKEBOX_SCREEN_BATTLE,              /* the switch, the playlists between quests, Every fight, Maps, Monsters */
+    JUKEBOX_SCREEN_MAPS,                /* the hunting maps */
+    JUKEBOX_SCREEN_MONSTERS,            /* the large monsters */
+    JUKEBOX_SCREEN_ASSIGN,              /* what a fight plays: Nothing, A song, A playlist */
+    JUKEBOX_SCREEN_LISTS                /* the playlists, one to be chosen for a fight */
 };
 
+/* What the categories and songs screens choose a song for */
+enum { JUKEBOX_FOR_PLAYLIST, JUKEBOX_FOR_TOWNS, JUKEBOX_FOR_FIGHTS };
+
 #define JUKEBOX_PAGE_ROWS 10            /* ui443's rows */
-#define JUKEBOX_TEXT_ROOM 12            /* a string slot's text: a name's characters and its 0 */
+#define JUKEBOX_TEXT_ROOM 25            /* a string slot's text: the longest name's units (a song's: 24) and its 0 */
 #define JUKEBOX_NUMBER_ROOM 4
 
 /* The variable jukebox_menu */
@@ -257,14 +284,20 @@ struct jukebox_menu {
     u8 moving;                          /* Edit songs: 1 while the song under the cursor is carried */
     u8 asking;                          /* 1: Clear's yes / no window is open */
     u8 typing;                          /* 1: the keyboard is open */
-    u8 single;                          /* 1: the categories and songs screens are One song's, not Add songs' */
-    u8 spare;
+    u8 purpose;                         /* JUKEBOX_FOR_*: what the categories and songs screens choose a song for */
+    u8 from_start;                      /* 1: opened from the START menu's row, not from the house Felyne's menu */
     u16 count;                          /* the screen's rows */
     u16 listening;                      /* the track listened to; JUKEBOX_NO_SONG: none */
+    u8 target;                          /* JUKEBOX_SCREEN_BATTLE (every fight), _MAPS or _MONSTERS: whose music is
+                                           being chosen, */
+    u8 target_row;                      /* and its row on that screen */
+    u8 refused;                         /* 1: a change was refused, and the help says so until the next key */
+    u8 asked;                           /* own songs' files the playlist opened since the last tick (jukebox.c ask) */
     u32 answer;                         /* the yes / no window's answer */
     u16 texts[JUKEBOX_PAGE_ROWS][JUKEBOX_TEXT_ROOM];       /* each row's title, shown through string slot 0 */
     u16 numbers[JUKEBOX_PAGE_ROWS][JUKEBOX_NUMBER_ROOM];   /* each row's number */
     u16 title[JUKEBOX_TEXT_ROOM];       /* the ribbon's */
+    u16 helped[JUKEBOX_TEXT_ROOM];      /* the playlist's name the help line shows */
     u16 typed[JUKEBOX_TEXT_ROOM];       /* the keyboard's text, cut to the name's room */
 };
 
@@ -278,5 +311,8 @@ void jukebox_menu_line(u8 *obj);                /* FUN_009db3ac: our line's fram
 u32 jukebox_help_message(const u8 *facility);   /* FUN_009db608: our line's help, 0 for the game's lines */
 int jukebox_menu_pick(int action, u8 *obj);     /* FUN_00aa8298, A on a line: ours enters state 10 */
 int jukebox_facility_state(int state, u8 *obj); /* FUN_00aa8298's state switch: state 10 runs the menu */
+/* The START menu's row (interface/mod_settings/touch_rows.c), an entry of the town's pack (BlockSpec.entries): the
+ * screens open over the lobby `obj`; 0 while the launcher has the jukebox off, or the pack is out (its stub) */
+int jukebox_open(u8 *obj);
 
 #endif

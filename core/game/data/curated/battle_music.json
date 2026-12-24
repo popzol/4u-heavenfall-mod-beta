@@ -1,0 +1,13 @@
+{
+ "description": "Battle music: what can have a song of its own and what a fight falls back to. monsters: the large monsters with a row, by id, in the order the menu lists them: the hunting log's, a monster without a page (a variant, an Apex form) after its kind; an id from 124 on shows only in a build that has it. no_row: monsters that always keep the game's answer: Dalamadur's tails (83, 111; the head plays), the stand-ins of a quest with no large monster on the Arena and the Slayground (56, 65) and a small monster a build adds (128). shares_row: a second body -> the monster whose row it follows. own_song_only: Khezu and Red Khezu fight in silence unless a song is chosen for them themselves. map_queue_themes: monsters whose own theme is a request of the map's queue, so a map's song does not replace it. maps: the hunting maps with a row, in their order; one from 22 on shows only in a build that has it. default_track: the Jukebox's track (curated/jukebox.json) a monster without a theme fights to where the game has no battle music: MH XX's Forlorn Arena.",
+ "monsters": [25, 94, 26, 95, 137, 27, 96, 105, 125, 133, 136, 15, 16, 13, 14, 7, 8, 9, 10, 30, 127, 145, 107, 108, 144, 20,
+              90, 47, 17, 18, 19, 45, 112, 21, 91, 22, 92, 23, 93, 120, 44, 98, 42, 43, 113, 126, 132, 36, 37, 38, 39, 40, 115,
+              41, 1, 3, 5, 2, 4, 6, 11, 121, 140, 12, 80, 130, 131, 134, 135, 141, 101, 102, 99, 119, 100, 88, 122, 28, 97, 33,
+              116, 48, 114, 139, 49, 34, 35, 29, 46, 31, 82, 32, 103, 129, 24, 110, 89, 77, 78, 79, 117, 124],
+ "no_row": [56, 65, 83, 111, 128],
+ "shares_row": {"138": 137},
+ "own_song_only": [36, 37],
+ "map_queue_themes": [24, 46, 110],
+ "maps": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 28, 29, 30],
+ "default_track": 140
+}

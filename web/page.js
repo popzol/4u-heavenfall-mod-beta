@@ -1,6 +1,7 @@
 // The page: its texts, the options (options.json, drawn here), and the worker that checks the game and builds the mod.
 // document.body.dataset.state says where it is: loading, idle, checking, ready, refused, building, built or failed;
 // document.body.dataset.xx, MH XX's optional file: "" (none), checking, good or bad.
+import { Watch } from "./watch.js";
 
 const TEXTS = {
   es: {
@@ -33,10 +34,8 @@ const TEXTS = {
     gameGoodG: "✓ Monster Hunter 4G 1.2 (Rev 1): {name}. Está en japonés; en inglés lleva la traducción de Klark231.",
     gameBad: "✗ {problem}",
     optionsTitle: "2. Opciones",
-    optionsHelp: "Las opciones por defecto valen para casi todo el mundo: pantalla única, HUD al 70 % e imagen más "
-      + "nítida. Cada módulo (pantalla única, equipo superpuesto, otros) tiene su interruptor: apagado, el juego queda "
-      + "como el original en todo lo suyo. Los trucos, fijar monstruos con L y mantener A también se cambian dentro del juego: menú START, "
-      + "tercera página, Ajustes del mod.",
+    optionsHelp: "En Otros / calidad de vida puedes incluir las estrellas de misión. Cada cazador puede "
+      + "activarlas o desactivarlas en START → Ajustes del mod → Interfaz → Menús.",
     optionsShow: "Ver y cambiar opciones",
     reset: "Restablecer",
     buildTitle: "3. Crea el mod",
@@ -54,6 +53,14 @@ const TEXTS = {
     download: "Descargar {name}",
     changed: "Has cambiado las opciones: vuelve a crear el mod.",
     failed: "✗ No se pudo crear el mod: {message}",
+    stopped: "✗ La creación se ha parado: lleva {minutes} min sin avanzar nada. No es que tu dispositivo vaya lento. "
+      + "Vuelve a intentarlo.",
+    stoppedXx: "✗ La creación se ha parado: lleva {minutes} min sin avanzar nada. No es que tu dispositivo vaya lento. "
+      + "Vuelve a intentarlo; si se repite, vuelve a copiar tu Monster Hunter XX, que puede estar dañado, o quítalo "
+      + "para crear el mod sin él.",
+    noAnswer: "El archivo lleva {minutes} min sin responder. Cópialo al almacenamiento de este dispositivo y vuelve a "
+      + "elegirlo",
+    unchecked: "No se pudo comprobar este archivo",
     noMemory: "✗ Este dispositivo se ha quedado sin memoria. Cierra otras aplicaciones y vuelve a intentarlo.",
     noEngine: "✗ No se pudo iniciar el motor. Comprueba tu conexión; si sigue igual, actualiza el navegador o usa una "
       + "versión reciente de Chrome o Firefox.",
@@ -62,7 +69,9 @@ const TEXTS = {
     noFiles: "No se han podido cargar los archivos de la página. Comprueba tu conexión y recárgala.",
     installTitle: "4. Instálalo",
     deleteOld: "Si ya tenías el mod, borra antes la carpeta <code>{title}</code> que hay en <code>load/mods</code>: "
-      + "al ponerla encima quedarían archivos viejos que el juego seguiría cargando.",
+      + "al ponerla encima quedarían archivos viejos que el juego seguiría cargando. Si le añadiste canciones tuyas "
+      + "(paso 6), se van con ella: después de poner la nueva, vuelve a descomprimir encima el zip de tus canciones, o "
+      + "guarda antes su carpeta <code>romfs/sound/bgm/custom</code> y ponla en la nueva.",
     move: "Mueve allí la carpeta <code>{title}</code>. Tiene que quedar <code>load/mods/{title}/romfs</code>; con una "
       + "carpeta de más por medio, el mod no carga y no avisa.",
     androidSteps: [
@@ -108,6 +117,11 @@ const TEXTS = {
     lettersBadPicture: "✗ No se pudo leer esa imagen.",
     lettersPlace: "Ponla en la carpeta de tu pack, <code>load/textures/{title}</code>, dentro de la carpeta de usuario "
       + "del emulador, y vuelve a abrir el juego.",
+    songsTitle: "6. Tus canciones (opcional)",
+    songsHelp: "Añade tu propia música a la caja de música y a los combates: se guarda en un zip aparte y no hace falta "
+      + "volver a crear el mod. El mod tiene que llevar la caja de música (en las opciones).",
+    songsShow: "Añadir o cambiar mis canciones",
+    songsFailed: "✗ No se ha podido cargar esta parte de la página. Comprueba tu conexión y ábrela otra vez.",
     diagnostics: "Datos técnicos",
     diagnosticsHelp: "Si algo falla, copia esto en tu aviso de error.",
     windows: "En Windows es más cómodo el programa: instala el mod en el emulador por ti y lo quita con un botón.",
@@ -149,10 +163,8 @@ const TEXTS = {
       + "translation.",
     gameBad: "✗ {problem}",
     optionsTitle: "2. Options",
-    optionsHelp: "The default options suit most players: single screen, the HUD at 70% and a sharper picture. Each "
-      + "module (single screen, Layered gear, other) has its own switch: off, the game stays as the original in "
-      + "everything it holds. The cheats, the lock-on with L and holding A can also be changed inside the game: START menu, third page, "
-      + "Mod Settings.",
+    optionsHelp: "Under Other / QoL you can include quest stars. Each hunter can turn them on or off under "
+      + "START → Mod Settings → Interface → Menus.",
     optionsShow: "See and change options",
     reset: "Reset",
     buildTitle: "3. Make the mod",
@@ -170,6 +182,13 @@ const TEXTS = {
     download: "Download {name}",
     changed: "You changed the options: make the mod again.",
     failed: "✗ The mod could not be made: {message}",
+    stopped: "✗ Making the mod has stopped: nothing has moved for {minutes} min. This is not your device being slow. "
+      + "Try again.",
+    stoppedXx: "✗ Making the mod has stopped: nothing has moved for {minutes} min. This is not your device being slow. "
+      + "Try again; if it happens again, copy your Monster Hunter XX anew, as it may be damaged, or remove it to make "
+      + "the mod without it.",
+    noAnswer: "The file has not answered for {minutes} min. Copy it to this device's storage and choose it again",
+    unchecked: "This file could not be checked",
     noMemory: "✗ This device ran out of memory. Close other apps and try again.",
     noEngine: "✗ The engine could not start. Check your connection; if it keeps failing, update your browser or use a "
       + "recent version of Chrome or Firefox.",
@@ -177,7 +196,9 @@ const TEXTS = {
     noFiles: "The page's files could not be loaded. Check your connection and reload it.",
     installTitle: "4. Install it",
     deleteOld: "If you already had the mod, first delete the <code>{title}</code> folder in <code>load/mods</code>: "
-      + "copying over it would leave old files that the game would still load.",
+      + "copying over it would leave old files that the game would still load. If you added songs of your own (step 6), "
+      + "they go with it: once the new one is in place, extract your songs' zip on top again, or first keep its folder "
+      + "<code>romfs/sound/bgm/custom</code> and put it in the new one.",
     move: "Move the <code>{title}</code> folder there. It must end up as <code>load/mods/{title}/romfs</code>; with an "
       + "extra folder in between, the mod doesn't load and nothing tells you.",
     androidSteps: [
@@ -222,6 +243,11 @@ const TEXTS = {
     lettersBadPicture: "✗ That picture could not be read.",
     lettersPlace: "Put it in your pack's folder, <code>load/textures/{title}</code>, in the emulator's user folder, "
       + "and open the game again.",
+    songsTitle: "6. Your songs (optional)",
+    songsHelp: "Add your own music to the Jukebox and to the fights: it goes in a zip of its own, and the mod need not be "
+      + "made again. The mod must have the Jukebox (in the options).",
+    songsShow: "Add or change my songs",
+    songsFailed: "✗ This part of the page could not be loaded. Check your connection and open it again.",
     diagnostics: "Technical details",
     diagnosticsHelp: "If something goes wrong, copy this into your bug report.",
     windows: "On Windows the program is easier: it installs the mod into the emulator for you and removes it with one "
@@ -258,6 +284,9 @@ const page = {
   xxFile: null,           // MH XX's file, optional
   xx: null,               // what core/app/web.py (check_xx) said of it
   worker: null,
+  asked: [],              // what the worker still owes an answer to, in its order (its messages' types)
+  watch: null,            // tells whether the worker still advances (watch.js)
+  watchTimer: null,
   engineSeconds: null,
   building: null,         // while building: {began, text, timer, lock}
   result: null,           // the last mod made
@@ -265,6 +294,7 @@ const page = {
   hidden: 0,              // times the page was hidden during the last build (a phone's browser may pause it)
   downloadUrl: null,
   failure: null,
+  songs: null,            // songs.js, once the player opens the songs' part
   letters: null,          // an HD pack's picture of the update's letters: {file, result, url}
 };
 
@@ -286,13 +316,14 @@ function setState(state) {
   $("#xx-remove").disabled = state === "building";
   $("#letters").disabled = state === "building";
   $("#progress").hidden = state !== "building";
+  page.songs?.draw();
 }
 
-// The button waits for the game's check and for MH XX's, when one was chosen
+// The button waits for the game's check, for MH XX's, when one was chosen, and for a song being made (both need memory)
 function refreshBuild() {
   const state = document.body.dataset.state;
   $("#build").disabled = !page.game?.ok || state === "building" || state === "checking"
-    || document.body.dataset.xx === "checking";
+    || document.body.dataset.xx === "checking" || Boolean(page.songs?.busy());
 }
 
 function setStatus(selector, message, kind = "") {
@@ -521,33 +552,127 @@ function drawOptions() {
 function stopWorker() {
   page.worker?.terminate();
   page.worker = null;
+  page.asked = [];
+  clearInterval(page.watchTimer);
+  if (asked.size) queueMicrotask(askAgain);
+}
+
+// What the songs' part asked of the worker (its SONGS) and has no answer yet, by id. Each question holds all it needs,
+// so one that a stopped worker leaves unanswered goes to the next worker.
+const asked = new Map();
+let questions = 0;
+
+function askSongs(call, values) {
+  return new Promise((resolve, reject) => {
+    questions += 1;
+    const message = { ...values, type: "songs", id: questions, call };
+    asked.set(questions, { message, resolve, reject });
+    ask(message);
+  });
+}
+
+function askAgain() {
+  for (const { message } of asked.values()) ask(message);
 }
 
 // A new worker starts empty: nothing of an earlier build stays in memory.
 function theWorker() {
   if (!page.worker) {
     page.worker = new Worker("worker.js", { type: "module" });
-    page.worker.onmessage = ({ data }) => HANDLERS[data.type](data);
+    page.worker.onmessage = ({ data }) => {
+      page.watch.advanced();
+      HANDLERS[data.type](data);
+      if (data.type !== "advanced" && data.type !== "stage") page.asked.shift();
+    };
     page.worker.onerror = (event) => engineFailed(event.message || "worker");
     page.engineSeconds = null;
+    page.watch = new Watch();
+    page.watchTimer = setInterval(watchWork, 1000);
+    page.asked = ["start"];
     page.worker.postMessage({ type: "start", build: page.build });
   }
   return page.worker;
 }
 
+function ask(message) {
+  theWorker().postMessage(message);
+  page.asked.push(message.type);
+}
+
+function watchWork() {
+  if (!page.asked.length) page.watch.rest();
+  else if (page.watch.tick(performance.now())) workStopped();
+}
+
+// The worker has stopped for good (watch.js): it is ended, and the player told what stopped and what to do.
+function workStopped() {
+  const [work] = page.asked;
+  const { building } = page;
+  const minutes = Math.round(page.watch.silence / 60000);
+  const detail = `${work} stopped, ${minutes} min without progress${building ? ` (${building.text})` : ""}`;
+  if (work === "start") {
+    engineFailed(detail);
+    return;
+  }
+  page.failure = detail;
+  if (work === "songs") {               // the oldest question is the one that never came back: it is not asked again
+    const [[id, question]] = asked;
+    asked.delete(id);
+    question.reject(new Error(text("noAnswer", { minutes })));
+  }
+  stopWorker();
+  stopBuilding();
+  if (building) {
+    setStatus("#build-status", text(building.xx ? "stoppedXx" : "stopped", { minutes }), "bad");
+    setState("failed");
+  } else if (work === "check") {
+    refuseGame(text("noAnswer", { minutes }));
+  } else if (work === "letters") {
+    refuseLetters();
+  }
+  uncheckedXx(work === "checkXx" ? text("noAnswer", { minutes }) : undefined);
+  drawDiagnostics();
+}
+
+function refuseGame(problem) {
+  page.game = { ok: false, problem };
+  setStatus("#game-status", text("gameBad", { problem }), "bad");
+  setStatus("#build-status", text("needGame"));
+  setState("refused");
+}
+
+function refuseLetters() {
+  page.letters.result = { ok: false, reason: "picture" };
+  showLetters();
+}
+
+// MH XX's check, if one was under way, ended with the worker or with an error: the page must not wait for it.
+function uncheckedXx(problem = text("unchecked")) {
+  if (document.body.dataset.xx !== "checking") return;
+  page.xx = { ok: false, problem };
+  document.body.dataset.xx = "bad";
+  showXx();
+  refreshBuild();
+}
+
 function engineFailed(detail) {
   page.failure = detail;
+  for (const { reject } of asked.values()) reject(new Error(text("noEngine")));
+  asked.clear();
   stopWorker();
   stopBuilding();
   if (page.letters && !page.letters.result) forgetLetters();
+  uncheckedXx();
   setStatus(page.game ? "#build-status" : "#game-status", text("noEngine"), "bad");
   setState("failed");
   drawDiagnostics();
 }
 
 const HANDLERS = {
+  advanced() {},
   started({ seconds }) {
     page.engineSeconds = seconds;
+    page.watch = new Watch();          // a download's silences say nothing of the device's
     if (document.body.dataset.state === "checking") setStatus("#game-status", text("checking"));
     if (document.body.dataset.xx === "checking") setStatus("#xx-status", text("xxChecking"));
     if (page.letters && !page.letters.result) showLetters();
@@ -570,11 +695,16 @@ const HANDLERS = {
       setStatus("#build-status", "");
       setState("ready");
     } else {
-      setStatus("#game-status", text("gameBad", { problem: result.problem }), "bad");
-      setStatus("#build-status", text("needGame"));
-      setState("refused");
+      refuseGame(result.problem);
     }
     drawInstall();
+    page.songs?.gameChanged();
+  },
+  songs({ id, result, error }) {
+    const question = asked.get(id);
+    asked.delete(id);
+    if (error === undefined) question?.resolve(result);
+    else question?.reject(new Error(error));
   },
   stage({ stage }) {
     if (page.building) {
@@ -616,14 +746,16 @@ const HANDLERS = {
       return;
     }
     page.failure = message;
-    if (!page.building && page.letters && !page.letters.result) {     // the letters' work, not a build
-      page.letters.result = { ok: false, reason: "picture" };
-      showLetters();
+    const [work] = page.asked;
+    if (work === "letters" || work === "checkXx") {
+      if (work === "letters") refuseLetters();
+      else uncheckedXx();
       drawDiagnostics();
       return;
     }
     stopWorker();
     stopBuilding();
+    uncheckedXx();
     const key = /memory|MemoryError/i.test(message) ? "noMemory" : "failed";
     setStatus(page.game ? "#build-status" : "#game-status", text(key, { message }), "bad");
     setState("failed");
@@ -668,7 +800,7 @@ function checkXx() {
   $("#xx-remove").hidden = false;
   setStatus("#xx-status", page.worker ? text("xxChecking") : text("engine"));
   refreshBuild();
-  theWorker().postMessage({ type: "checkXx", file: page.xxFile, language: page.language });
+  ask({ type: "checkXx", file: page.xxFile, language: page.language });
   drawDiagnostics();
 }
 
@@ -721,7 +853,7 @@ function makeLetters(picture) {
   }
   page.letters = { file: picture, result: null, url: null };
   showLetters();
-  theWorker().postMessage({ type: "letters", file: page.file, picture });
+  ask({ type: "letters", file: page.file, picture });
 }
 
 function gameLanguageChanged() {
@@ -740,7 +872,7 @@ function checkGame() {
   setState("checking");
   setStatus("#game-status", page.worker ? text("checking") : text("engine"));
   setStatus("#build-status", "");
-  theWorker().postMessage({ type: "check", file: page.file, language: page.language });
+  ask({ type: "check", file: page.file, language: page.language });
   drawInstall();
   drawDiagnostics();
 }
@@ -762,9 +894,8 @@ function startBuilding() {
   page.building.timer = setInterval(showElapsed, 1000);
   showElapsed();
   setState("building");
-  theWorker().postMessage({ type: "build", file: page.file, xx: page.building.xx ? page.xxFile : null,
-                            personal: page.values, language: page.language,
-                            gameLanguage: page.game?.mh4g ? page.gameLanguage : null });
+  ask({ type: "build", file: page.file, xx: page.building.xx ? page.xxFile : null, personal: page.values,
+        language: page.language, gameLanguage: page.game?.mh4g ? page.gameLanguage : null });
   keepScreenOn();
 }
 
@@ -797,6 +928,36 @@ function stopBuilding() {
   page.building = null;
 }
 
+// ---- the player's songs ---------------------------------------------------------------------------------------------
+
+// Loaded the first time the player opens it; a failure (no connection) is tried again the next time.
+async function openSongs() {
+  if (!$("#songs-box").open || page.songs || page.songsLoading) return;
+  page.songsLoading = true;
+  setStatus("#songs-loading", "");
+  try {
+    const songs = await import("./songs.js");
+    await songs.start($("#songs"), {
+      language: () => page.language,
+      game: () => (page.game?.ok ? page.game : null),
+      building: () => Boolean(page.building),
+      ask: askSongs,
+      changed: () => {
+        refreshBuild();
+        drawDiagnostics();
+      },
+      fill,
+      element,
+    });
+    page.songs = songs;
+  } catch (error) {
+    page.failure = String(error);
+    setStatus("#songs-loading", text("songsFailed"), "bad");
+    drawDiagnostics();
+  }
+  page.songsLoading = false;
+}
+
 // ---- diagnostics ----------------------------------------------------------------------------------------------------
 
 function drawDiagnostics() {
@@ -825,6 +986,7 @@ function drawDiagnostics() {
     lines.push(`Letters picture: ${megabytes(page.letters.file.size)}, `
       + `${result ? (result.ok ? result.name : `refused (${result.reason})`) : "making"}`);
   }
+  if (page.songs) lines.push(...page.songs.diagnostics());
   if (page.failure) lines.push(`Failure: ${page.failure}`);
   $("#diagnostics-text").textContent = lines.join("\n");
 }
@@ -841,7 +1003,9 @@ function connect() {
     if (page.xx?.ok) showXx();
     else if (page.xx) checkXx();       // its refusal, told again in the new language
     showLetters();
+    page.songs?.gameChanged();
   });
+  $("#songs-box").addEventListener("toggle", openSongs);
   for (const tab of document.querySelectorAll(".tab")) {
     tab.addEventListener("click", () => {
       page.platform = tab.dataset.platform;
@@ -859,7 +1023,7 @@ function connect() {
     page.file = file;
     stopWorker();
     checkGame();
-    if (page.xxFile && !page.xx) checkXx();      // its check went with the stopped worker
+    if (page.xxFile && !page.xx?.ok) checkXx();      // its check went with the stopped worker
   });
   $("#xx").addEventListener("click", (event) => {
     event.target.value = "";

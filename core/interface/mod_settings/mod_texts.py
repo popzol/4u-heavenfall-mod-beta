@@ -192,8 +192,10 @@ def copied_texts(read: Callable[[str], bytes]) -> CommonTexts:
             lmd = parse_lmd(entry.data) if entry is not None else None
             if lmd is None or message >= lmd.message_count:
                 raise ModTextError(f"{path}: no message {message} in {stem}_{lang} (game_texts {key})")
-            by_language[lang] = one_line(lmd.message(message))     # a row holds one line (MH4G: "プレイヤー\n一覧")
+            by_language[lang] = one_line(lmd.message(message))     # a row holds one line
         if "eng" not in by_language:    # one language (MH4G): the file's own text is the one whatever the choice
             by_language["eng"] = next(iter(by_language.values()))
+        if key == "touch_players" and JPN in by_language:
+            by_language[JPN] = "プレイヤーリスト"
         edits.put(MENU_STEM, indices[key], by_language)
     return edits

@@ -58,10 +58,21 @@ When a new version is out, the button says **Update to** it. One press updates t
 4. Move that folder into `load/mods/` inside Azahar's user folder. It must end up as `load/mods/<that folder>/romfs`, for example `load/mods/0004000000126100/romfs`. The page shows the steps for your device.
 5. Choose the **Single Screen** layout in Azahar and open the game.
 
+### Your own songs
+
+The page's last step, **Your songs**, turns your own audio files into songs of the Jukebox. They go in a small zip of their own, and the mod need not be made again.
+
+1. Choose your game in step 1 of the page, then open **Add or change my songs** and press **Add songs**. Any audio file your browser can play works: up to 128 songs of at most 10 minutes each.
+2. Change each song's title if you want: under it the page shows the name as the game will show it. Every song repeats forever: choose whether the whole song repeats (the default) or the page finds where the music repeats by itself.
+3. Press **Convert**, then download `Heavenfall-Beta-songs.zip` and extract it. Its folder has the same name as the mod's.
+4. Move it into `load/mods/`, on top of the mod's, **without deleting the mod's folder**: accept merging the folders and replacing the files. Then open the game again.
+
+**Keep that zip.** To add or remove songs later, open it first with **Open my songs**: the page gives you a new zip with all of them, and your playlists keep pointing at the right ones.
+
 ### Updating or removing the mod
 
 - **To uninstall:** delete the mod's folder from `load/mods/`. To play Monster Hunter 4 Ultimate without the mod this is all it takes: your hunters are already in MH4U's save, and what only Heavenfall Beta has comes back when you make the mod again ([details](../back_to_mh4u.md)).
-- **To update or change your options:** delete that folder too, then make the mod again and move in the new folder: old files left behind would still be loaded.
+- **To update or change your options:** delete that folder too, then make the mod again and move in the new folder: old files left behind would still be loaded. If you added songs of your own, extract their zip on top of the new folder again; or, before deleting the old one, take its folder `romfs/sound/bgm/custom` out and put it in the new one.
 
 With an HD texture pack, the game's own pictures keep their HD look; the mod's own marks (the weapon tree's marks, the item wheel, the item stars, the target hint, the damage numbers) show at normal resolution, since the web installer cannot add HD pictures for them. If your pack was made for the game's update, the page's optional **HD texture pack** step makes the mod's letters from your pack's picture of them; put the file it gives you where it says. In the Heavenfall app such a pack needs nothing, and the app gives the mod's own marks their HD pictures by itself.
 

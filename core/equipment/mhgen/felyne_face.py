@@ -811,27 +811,29 @@ def ride(mod: bytes, out: bytes, rides: Mapping[int, int]) -> bytes:
 
 
 def _nearest_points(points: Sequence[Vec]):
-    """A function: point -> the index of the nearest of `points` (a grid of CELL, searched ring by ring)."""
+    """A function: point -> the index of the nearest of `points` (a grid of CELL, searched ring by ring around the
+    point's cell). Only the cells that hold points are visited, listed once per cell asked from: walking every cell of
+    each ring grows with the cube of the distance, and took most of a build with MH XX without the native kernels
+    (B820)."""
     grid: dict[tuple[int, int, int], list[int]] = {}
     for k, p in enumerate(points):
         grid.setdefault(tuple(math.floor(c / CELL) for c in p), []).append(k)
+    around: dict[tuple[int, int, int], list[tuple[int, tuple[int, int, int]]]] = {}
 
     def nearest(p: Vec) -> int:
-        cx, cy, cz = (math.floor(c / CELL) for c in p)
-        best, best_d, ring = -1, math.inf, 0
-        while ring <= 1 + 200 / CELL:
-            for x in range(cx - ring, cx + ring + 1):
-                for y in range(cy - ring, cy + ring + 1):
-                    for z in range(cz - ring, cz + ring + 1):
-                        if max(abs(x - cx), abs(y - cy), abs(z - cz)) != ring:
-                            continue
-                        for k in grid.get((x, y, z), ()):
-                            d = sum((p[i] - points[k][i]) ** 2 for i in range(3))
-                            if d < best_d:
-                                best, best_d = k, d
-            if best >= 0 and math.sqrt(best_d) <= ring * CELL:
-                return best
-            ring += 1
+        cx, cy, cz = cell = tuple(math.floor(c / CELL) for c in p)
+        if cell not in around:
+            around[cell] = sorted((max(abs(x - cx), abs(y - cy), abs(z - cz)), (x, y, z)) for x, y, z in grid)
+        best, best_d, last = -1, math.inf, 0
+        for ring, occupied in around[cell]:
+            if ring != last:
+                if best >= 0 and math.sqrt(best_d) <= (ring - 1) * CELL:      # no farther ring holds a nearer one
+                    break
+                last = ring
+            for k in grid[occupied]:
+                d = sum((p[i] - points[k][i]) ** 2 for i in range(3))
+                if d < best_d:
+                    best, best_d = k, d
         return best
     return nearest
 

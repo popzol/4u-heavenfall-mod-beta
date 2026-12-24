@@ -1,16 +1,21 @@
 /* Expeditions posted as quests: the Everwood's expedition (quests 45000-45002, one
  * per rank) posted to the Quest Board as a quest others in the group can join. The poster's record of the rank (0x108
  * bytes) and the rank's rare bit ride in the board post; every console that departs plays that record, with solo-style
- * progress in its own save (the result runs on each console's own save, as for any quest).
+ * progress in its own save (the result runs on each console's own save, as for any quest), save that a hunter who
+ * joined another hunter's post keeps their own level and record of the rank (expedition_post_quest.c).
  *
- * The post is the game's generic board message (8 bytes: its id and the hub) extended to the header and the record
- * (0x110 bytes). The record is read from the group's view of the board as the quest starts and kept in the variable
- * expedition_post_state, which the quest's rare-bit asks (expedition_post_quest.c) read too; the save's own record and
- * rare bit are never written.
+ * The post is the game's generic board message (8 bytes: its id and the hub) extended to the header, the record and a
+ * tail (0x114 bytes): the poster's random state for the small monsters and the poster's progress the small monsters'
+ * list reads (B708), so that every console that departs builds the same list. The record of the post this console
+ * departed with (its board record's key) is read from the group's view of the board as the quest starts and kept in
+ * the variable expedition_post_state, with the tail and whether another hunter posted it; the quest's rare-bit asks
+ * and the result (expedition_post_quest.c) read it too.
  *
  * Players without the option: the post is a Caravan quest (ids 45000-45002) to the board's per-member filter: it
- * reaches only the members who carry Multijugador total, and the quest
- * file of those ids is in the Hall's load list only on a console with the option (expedition_post.py).
+ * reaches only the members who announce Multijugador total and this build's
+ * expedition posts (CARAVAN_NET_SEAMLESS and CARAVAN_NET_EXPEDITIONS, B709), and the quest file of those ids is in
+ * the Hall's load list only on a console with the option (expedition_post.py). A post of an older build (another
+ * mark) is never joined and never played.
  *
  * The game functions it changes (expedition_post.py; canonical addresses, the version maps carry them):
  *   0x243344  FUN_00242f48's `bl FUN_0023a3cc` (the board post)              -> expedition_post_send
@@ -19,8 +24,13 @@
  *   0x69BA28  FUN_0069b504's `bl FUN_00c1e46c` (High Rank's)                 -> expedition_record
  *   0x69BA54  FUN_0069b504's `bl FUN_00c1e46c` (G Rank's)                    -> expedition_record
  *   0xA36E04  FUN_00a36d34's `bl FUN_009ac3a4` (A on a Quest Board sheet)     -> expedition_join_gate
+ *                (refuses a closed rank's expedition and one whose record holds a species the build lacks)
  *   0xA61D38  FUN_00a61a0c's `bl FUN_00a6c234` (the expedition window)        -> expedition_info_frame
- * (the quest's four rare-bit reads are expedition_post_quest.c's).
+ *   0x6A9824  FUN_006a9788's `bl FUN_00c21fe0` (the small monsters: 501)    -> expedition_small_cleared
+ *   0x6A99B4  FUN_006a9788's `bl FUN_00c21fe0` (701)                        -> expedition_small_cleared
+ *   0x6A99D8  FUN_006a9788's `bl FUN_00c21fe0` (10501)                      -> expedition_small_cleared
+ *   0x6A9BFC  FUN_006a9788's `bl FUN_002b568c` (an area's draw, stream 3)   -> expedition_small_roll
+ * (the quest's four rare-bit reads and the result's three sites are expedition_post_quest.c's).
  *
  * The button (layout.py: the window's ui430 keeps the game's panes and gets a second button, a copy of Depart's frame
  * and text, and a copy of the cursor, both hidden): while a post is possible (the row at On, the layouts have the
@@ -53,6 +63,8 @@
 #define LANGUAGES 6               /* expedition_post.py: the data's texts, by GAME_LANGUAGE */
 #define LABEL_CHARS 24
 #define ASK_CHARS 48
+#define OLDER_CHARS 84
+#define HELP_CHARS 64
 #define PLACES 7                  /* expedition_post.py / layout.py PLACE_FIELDS: the fields of Depart's panes the block writes */
 
 struct expedition_post_data {     /* the block expedition_post_data (expedition_post.py post_data) */
@@ -78,13 +90,15 @@ struct expedition_post_marks {    /* the block expedition_post_marks (expedition
                                      x, the frame's x and scale x, the cursor's x and scale x, the touch region's left
                                      and right), */
     float squeezed[PLACES];       /* and the values with room for the new button */
+    u16 older[LANGUAGES][OLDER_CHARS];   /* the board's message on an older build's post, 0-ended unless full */
+    u16 help[LANGUAGES][HELP_CHARS];     /* the map's help line on the new button, 0-ended unless full */
 };
-_Static_assert(sizeof(struct expedition_post_marks) == 956, "blocks.py EXPEDITION_POST_MARKS_SIZE");
+_Static_assert(sizeof(struct expedition_post_marks) == 2732, "blocks.py EXPEDITION_POST_MARKS_SIZE");
 
 extern const struct expedition_post_data expedition_post_data;
 extern const struct expedition_post_marks expedition_post_marks;
 extern struct expedition_post_state expedition_post_state;
-_Static_assert(sizeof(struct expedition_post_state) == 276, "blocks.py EXPEDITION_POST_STATE_SIZE");
+_Static_assert(sizeof(struct expedition_post_state) == 280, "blocks.py EXPEDITION_POST_STATE_SIZE");
 
 /* The game's (blocks.py GAME_SYMBOLS) */
 extern u8 *session_control;                                          /* the variable holding the session S */
@@ -95,7 +109,9 @@ extern u8 *expedition_record_of(u8 *save, u32 rank);                 /* FUN_00c1
 extern void quest_start_clear(u8 *manager, u32 quest);               /* FUN_006aa194 */
 extern u8 *session_view(u8 *session);                                /* FUN_0023eb60: the group's board view (0: none) */
 extern int board_post(u8 *board, int most, void *a, void *b, void *message, u32 length, u32 c, u32 d, u32 e);
-extern int everwood_open(u8 *lobby, u32 rank);                       /* FUN_00a13cb0: the rank's place is open */
+extern int everwood_open(u8 *lobby, u32 rank, u32 any_place);        /* FUN_00a13cb0: the rank's place is open */
+extern u8 *net_system;                                               /* the variable holding the network system */
+extern u8 *station_list(u8 *system);                                 /* FUN_00d0a624: its stations */
 extern int facility_pressed(u8 *lobby, u32 bits);                    /* FUN_009ac3a4 */
 extern u8 *board_slot(u8 *session, int sheet);                       /* FUN_002460fc: a sheet's record, 0: none */
 extern u32 board_quest(u8 *session, int sheet);                      /* FUN_0024350c: its quest's id */
@@ -123,18 +139,35 @@ extern void quest_accept(u8 *lobby, u8 *hunter, u32 quest, u32 mode);   /* FUN_0
 extern void mt_memclr(void *at, u32 size);                           /* FUN_002ff080 */
 extern void gui_null(u32 object, u32 group, u32 pane, u32 visible);  /* FUN_00a39138 */
 extern void text_slot(u32 slot, const u16 *text, u32 length);        /* FUN_005a99a8 */
+extern void facility_help(u32 group, u32 file, u32 message);         /* FUN_00298560: the map's help line */
+extern void board_message(u8 *windows, u32 group, u32 file, u32 message, u32 kind, u32 arg);  /* FUN_002b3a88 */
 extern void text_common(struct ref *ref, u32 file, u32 message);     /* FUN_005a9164 */
 extern u32 game_online(const u8 *game);                              /* FUN_002b5ac8: the game is networked (a room is up) */
+extern int quest_cleared(u8 *save, u32 quest);                       /* FUN_00c21fe0: non-zero if cleared */
+extern u32 game_random_4u(u8 *game, u32 stream);                     /* FUN_002b568c: stream's next state (u16) */
 extern int mod_option_value(int id);
 extern int mod_option_count(int id);
+/* The guard of the expedition records (gameplay/everwood_species/everwood_species.c):
+   the record as this build plays it, each species it does not hold its host */
+extern u8 *everwood_guarded(const u8 *record, u32 rank);
+extern int everwood_lacks_species(const u8 *record);       /* the record names a species this build does not hold */
 
 #define GAME_LANGUAGE 0x11        /* game control: the text language (0 jpn, 1 eng, 2 fre, 3 spa, 4 ger, 5 ita) */
 #define LANGUAGE_ENGLISH 1
 #define TEXT_SLOT 0               /* the text renderer's string slot a message's number node 100 shows */
 #define MENU_FILE 3               /* FUN_005a9164's common file 3, Menu, */
+#define COMMON_GROUP 0            /* the message files' group (FUN_005a894c) that holds it, */
+#define LOBBY_GROUP 1             /* and the one that holds the Lobby's (its file 0): the window's help lines, */
+#define LOBBY_FILE 0
+#define HELP_DEPART 0x98          /* "Depart on an Expedition.", */
+#define HELP_STORY 0x99           /* "You cannot depart on this Expedition while playing online.", */
+#define HELP_PLACE 0x9A           /* "You cannot depart from here. Return to the town." */
 #define SLOT_ALONE 24             /* message 24: slot 0 alone, in every language */
 #define SCENE_DEPART 0x97A0       /* the lobby scene: 1 while the map's own Depart sets a quest off (the board's is 0) */
 #define SCENE_RANK 0x1203B        /* the map scene: the expedition window's rank (0-2), */
+#define SCENE_STORY 0x1203E       /* the story's Everwood quest the window shows instead (u16; NO_STORY: the expedition), */
+#define NO_STORY 0xFFFF
+#define SCENE_ALLOWED 0x12040     /* the game's Depart is allowed (0: outside a village or, online, with a story quest) */
 #define SCENE_GROUP 0x12104       /* the group of its one touch region, */
 #define SCENE_PANE 0x12108        /* and the region's pane (the group's first boundary) */
 #define NODE_DATA_PTR 8          /* a pane: its data, whose +0x20..+0x2C hold the region's bounds (x low, y low, x
@@ -161,6 +194,7 @@ enum { P_DEPART_X, P_FRAME_X, P_FRAME_SCALE, P_CURSOR_X, P_CURSOR_SCALE, P_RECT_
 #define CURSOR_POST 1
 #define FRAME_GAP 3               /* frames without this block's run after which the window was closed in between */
 #define CUE_DECIDE 1              /* the lobby's sound cues (FUN_00aa6b3c): the decide sound, */
+#define CUE_REFUSED 3             /* the refusal's, */
 #define CUE_CURSOR 4              /* and the cursor's */
 #define WINDOW_ID 0x66            /* the game's window table: "Depart on the Expedition?" (a Yes / No window), */
 #define WINDOW_ENTRY 0xE0         /* msgwin_state: the active window's table entry (12 bytes), */
@@ -169,10 +203,18 @@ enum { P_DEPART_X, P_FRAME_X, P_FRAME_SCALE, P_CURSOR_X, P_CURSOR_SCALE, P_RECT_
 #define ENTRY_TAIL 3
 #define ANSWER_YES 0
 #define ANSWER_NO 1
-#define SESSION_BOARD 0x16C       /* S: the board object */
+#define SESSION_BOARD 0x16C       /* S: the board object, */
+#define BOARD_RECORDS 0x90        /* whose member m's record is at + m * 0x2028 (caravan_net.c's layout): */
+#define RECORD_STRIDE 0x2028
+#define RECORD_KEY 4              /* its post's key, (the poster's member number + 1) | a count << 8 (FUN_0023a3cc);
+                                     FUN_0023a03c and the board's kind 8 copy it into every departing member's record */
+#define KEY_POSTER 0xFF
+#define MEMBERS 4
+#define STATIONS_OWN 0x8474       /* the network system's stations (FUN_00d0a624): this console's member number */
 #define VIEW_SLOTS 4              /* the group's view: four members' posts of 0x2058 bytes */
 #define VIEW_SLOT 0x2058
-#define VIEW_HEADER 0x14          /* a view slot: the message's header (+2 the quest's id, +5 the free byte), */
+#define VIEW_KEY 0                /* a view slot: its post's key (0: an empty slot), */
+#define VIEW_HEADER 0x14          /* the message's header (+2 the quest's id, +5 the free byte), */
 #define VIEW_ID 0x16
 #define VIEW_MARK 0x19
 #define VIEW_DATA 0x1C            /* and its data */
@@ -187,6 +229,11 @@ enum { P_DEPART_X, P_FRAME_X, P_FRAME_SCALE, P_CURSOR_X, P_CURSOR_SCALE, P_RECT_
 #define BOARD_MESSAGE_SHOWN 0x246 /* shown, */
 #define BOARD_MESSAGE_TIME 0x380  /* and its time (1.0f) */
 #define MESSAGE_REQUIREMENTS 0x18 /* Q_bord 24: "You don't meet the requirements to join this Quest." */
+#define MESSAGE_OLDER 0x10000     /* ours, no message of the file: the post is an older build's (expedition_board_message) */
+#define PROGRESS_ONLY 1           /* FUN_00a13cb0's third argument as the game's other checks of a rank's place pass it
+                                     (the map's marks of places 7-9, FUN_00600ed4, FUN_002a2dd8): the rank's progress
+                                     alone; 0 also refuses outside a village and, online, with a story Everwood quest
+                                     pending (the map's own Depart, 0xA61BC8) */
 #define MESSAGE_WINDOW 9
 #define PAD_A 0x10                /* the GUI button A (FUN_009ac3a4's bits) */
 #define PAD_LEFT 0x04             /* the D-pad's left and right (the GUI's pressed word, pad + 0x348) */
@@ -207,6 +254,10 @@ enum { P_DEPART_X, P_FRAME_X, P_FRAME_SCALE, P_CURSOR_X, P_CURSOR_SCALE, P_RECT_
                                      FUN_009bcfa0 charges (FUN_006b9784), as the counter's Yes passes it */
 #define MAP_STATE 0x12034         /* the lobby: the map's state, which FUN_009de6d8 runs (4: this window), */
 #define MAP_CLOSE 6               /* and one past its screens: the map closes to the town as the game closes it */
+#define GAME_STREAMS 0x20         /* game control: the random streams' u16 states (FUN_002b568c: + 2 * stream), */
+#define SMALL_STREAM 3            /* of which FUN_006a9788 draws an expedition's small monsters from the third */
+#define PROGRESS_QUESTS 3         /* the quests whose clear FUN_006a9788 reads for the small monsters: */
+static const u16 progress_quest[PROGRESS_QUESTS] = {501, 701, 10501};   /* Low Rank's; High Rank's two */
 
 /* The row (if the build has one) at On, the character's choice or the installed default */
 static int feature_on(void)
@@ -221,42 +272,80 @@ static int is_expedition(u32 quest)
     return quest - EXPEDITION_FIRST < EXPEDITION_RANKS;
 }
 
-/* 0x243344: the board post. An expedition's, with the row on: the generic 8-byte message becomes the header and the
-   poster's record of that rank, its free byte holding the rank's rare bit (and the payload's mark). The caller's
-   buffer is the game's own 0x2008 bytes, of which the generic branch sends 8. */
+/* The poster's progress the small monsters' list reads: bit k set when progress_quest[k] is cleared in `save` */
+static u32 small_progress(u8 *save)
+{
+    u32 bits = 0;
+
+    for (u32 k = 0; k < PROGRESS_QUESTS; k++)
+        if (quest_cleared(save, progress_quest[k]))
+            bits |= 1u << k;
+    return bits;
+}
+
+/* 0x243344: the board post. An expedition's, with the row on: the generic 8-byte message becomes the header, the
+   poster's record of that rank as the poster will play it (guarded: a species this build lacks is its host) and the
+   tail (B708: the poster's random state of the small monsters' stream and its
+   progress they read), its free byte holding the rank's rare bit and the payload's mark. The caller's buffer is the
+   game's own 0x2008 bytes, cleared, of which the generic branch sends 8 (FUN_0023a3cc takes up to 0x2008: the game's
+   own Guild Quest posts are 0x130 bytes). */
 int expedition_post_send(u8 *board, int most, void *a, void *b, u8 *message, u32 length, u32 c, u32 d, u32 e)
 {
-    u32 quest = *(u16 *)(message + MESSAGE_ID), rank = quest - EXPEDITION_FIRST;
+    u32 quest = *(u16 *)(message + MESSAGE_ID), rank = quest - EXPEDITION_FIRST, roll;
+    u8 *tail = message + MESSAGE_DATA + RECORD_SIZE;
 
     if (length == MESSAGE_LENGTH_PLAIN && is_expedition(quest) && feature_on() && save_control != 0) {
-        mem_copy(message + MESSAGE_DATA, expedition_record_of(save_control, rank), RECORD_SIZE);
+        mem_copy(message + MESSAGE_DATA, everwood_guarded(expedition_record_of(save_control, rank), rank), RECORD_SIZE);
         message[MESSAGE_MARK] = (u8)(POST_MARK | (expedition_rare_of(save_control, rank) & RARE_BIT));
-        length = MESSAGE_DATA + RECORD_SIZE;
+        roll = game_control != 0 ? *(const u16 *)(game_control + GAME_STREAMS + 2 * SMALL_STREAM) : 0;
+        tail[TAIL_ROLL] = (u8)roll;
+        tail[TAIL_ROLL + 1] = (u8)(roll >> 8);
+        tail[TAIL_PROGRESS] = (u8)small_progress(save_control);
+        tail[TAIL_PROGRESS + 1] = 0;
+        length = MESSAGE_DATA + RECORD_SIZE + TAIL_SIZE;
     }
     return board_post(board, most, a, b, message, length, c, d, e);
 }
 
-/* 0x69B518: a quest starts: the poster's record, if the group's board carries it for this quest and the quest is set
-   off from the board (not the map's own Depart), goes into the state (expedition_record and the quest's rare-bit reads
-   answer with it); else the state is empty and the save's own record is read, as the game does. Then the game's own
-   clearing of the quest's state. */
+/* This console's member number (into `member`) and its board record's key: once its group departed, the key of the
+   post it departed with (the poster's own on the poster); 0 for none */
+static u32 own_key(u32 *member)
+{
+    u8 *board = *(u8 **)(session_control + SESSION_BOARD), *list = net_system != 0 ? station_list(net_system) : 0;
+
+    if (board == 0 || list == 0 || (*member = *(const u32 *)(list + STATIONS_OWN)) >= MEMBERS)
+        return 0;
+    return *(const u32 *)(board + BOARD_RECORDS + *member * RECORD_STRIDE + RECORD_KEY);
+}
+
+/* 0x69B518: a quest starts: the record of the post this console's group departed with (the view's post whose key is
+   this console's board record's B707), if it is this quest's and the quest is set off from the board
+   (not the map's own Depart), goes into the state (expedition_record and the quest's rare-bit reads answer with it),
+   with whether another hunter posted it (the key names the poster); else the state is empty and the save's own record
+   is read, as the game does. Then the game's own clearing of the quest's state. */
 void expedition_start(u8 *manager, u32 quest)
 {
     struct expedition_post_state *s = &expedition_post_state;
     const u8 *view = session_control != 0 ? session_view(session_control) : 0;
+    u32 member = 0, key = 0;
 
     s->valid = 0;
+    s->joined = 0;
     if (view != 0 && lobby_scene != 0 && lobby_scene[SCENE_DEPART] == 0 && is_expedition(quest & 0xFFFF) &&
-        feature_on()) {
+        feature_on() && (key = own_key(&member)) != 0) {
         for (u32 slot = 0; slot < VIEW_SLOTS; slot++) {
             const u8 *post = view + slot * VIEW_SLOT;
 
-            if (*(const u32 *)post == 0 || *(const u16 *)(post + VIEW_ID) != (quest & 0xFFFF) ||
+            if (*(const u32 *)(post + VIEW_KEY) != key || *(const u16 *)(post + VIEW_ID) != (quest & 0xFFFF) ||
                 (post[VIEW_MARK] & POST_MARK_MASK) != POST_MARK)
                 continue;
             mem_copy(s->record, post + VIEW_DATA, RECORD_SIZE);
+            s->roll = (u16)(post[VIEW_DATA + RECORD_SIZE + TAIL_ROLL] |
+                            post[VIEW_DATA + RECORD_SIZE + TAIL_ROLL + 1] << 8);
+            s->progress = post[VIEW_DATA + RECORD_SIZE + TAIL_PROGRESS];
             s->rank = (u8)((quest & 0xFFFF) - EXPEDITION_FIRST);
             s->rare = post[VIEW_MARK] & RARE_BIT;
+            s->joined = (key & KEY_POSTER) != member + 1;
             s->valid = 1;
             break;
         }
@@ -264,32 +353,80 @@ void expedition_start(u8 *manager, u32 quest)
     quest_start_clear(manager, quest);
 }
 
-/* 0x69B9FC, 0x69BA28 and 0x69BA54: the record a quest of that rank starts with: the poster's, or the save's */
+/* 0x69B9FC, 0x69BA28 and 0x69BA54: the record a quest of that rank starts with: the poster's, or the save's; guarded
+   (a species this build lacks is its host, everwood_species.c), so the hunt meets only records its own draw makes */
 u8 *expedition_record(u8 *save, u32 rank)
 {
     const struct expedition_post_state *s = &expedition_post_state;
 
-    return s->valid && rank == s->rank ? (u8 *)s->record : expedition_record_of(save, rank);
+    return everwood_guarded(s->valid && rank == s->rank ? s->record : expedition_record_of(save, rank), rank);
+}
+
+/* The sheet's post carries the poster's record (the mark byte, as expedition_start reads it) and the record names a
+   species this build does not hold: the hunt this hunter would play (the guard's host) is not the poster's */
+static int post_lacks(const u8 *post)
+{
+    return (post[VIEW_MARK] & POST_MARK_MASK) == POST_MARK && everwood_lacks_species(post + VIEW_DATA);
+}
+
+/* 0x6A9824, 0x6A99B4 and 0x6A99D8: the small monsters' list (FUN_006a9788, as the quest starts) asks whether quest
+   501, 701 or 10501 is cleared: of a posted expedition, the poster's answer the post carried (B708); else the
+   save's */
+int expedition_small_cleared(u8 *save, u32 quest)
+{
+    const struct expedition_post_state *s = &expedition_post_state;
+
+    for (u32 k = 0; s->valid && k < PROGRESS_QUESTS; k++)
+        if (quest == progress_quest[k])
+            return s->progress >> k & 1;
+    return quest_cleared(save, quest);
+}
+
+/* 0x6A9BFC: an area's draw of the small monsters' list (FUN_006a9788: game control's stream 3, then the remainder by
+   the area's choices). The game's draw is made, so the console's stream goes on as the game's; of a posted expedition
+   the answer is the next state of the post's (the game's own step, on a copy of the streams holding it), the same on
+   every console that departed with the post (B708) */
+u32 expedition_small_roll(u8 *game, u32 stream)
+{
+    struct expedition_post_state *s = &expedition_post_state;
+    u16 streams[GAME_STREAMS / 2 + SMALL_STREAM + 1];
+    u32 drawn = game_random_4u(game, stream);
+
+    if (!s->valid)
+        return drawn;
+    streams[GAME_STREAMS / 2 + SMALL_STREAM] = s->roll;
+    s->roll = (u16)game_random_4u((u8 *)streams, SMALL_STREAM);
+    return s->roll;
 }
 
 /* 0xA36E04: A on a Quest Board sheet. An expedition whose rank's place is not open for this hunter (the game's own
-   test of the map's places 7-9) is refused with the game's message of the requirements, as for any quest. */
+   test of the map's places 7-9, its progress alone wherever the hunter stands B706), or whose posted
+   record names a species this build lacks, is refused with the game's message of the requirements, as for any quest;
+   one whose post is not this
+   build's payload (an older build's mark, B709) with a message of ours that says so. */
 int expedition_join_gate(u8 *lobby, u32 bits)
 {
     int pressed = facility_pressed(lobby, bits);
     u8 *ui = lobby + BOARD_UI;
+    const u8 *post;
     int sheet;
-    u32 quest;
+    u32 quest, message;
 
     if (!pressed || bits != PAD_A || session_control == 0 || !feature_on())
         return pressed;
     sheet = (s8)ui[BOARD_SHEET];
-    if (board_slot(session_control, sheet) == 0)
+    if ((post = board_slot(session_control, sheet)) == 0)
         return pressed;
     quest = board_quest(session_control, sheet);
-    if (!is_expedition(quest) || everwood_open(lobby, quest - EXPEDITION_FIRST))
+    if (!is_expedition(quest))
         return pressed;
-    *(u32 *)(ui + BOARD_MESSAGE) = MESSAGE_REQUIREMENTS;
+    if ((post[VIEW_MARK] & POST_MARK_MASK) != POST_MARK)
+        message = MESSAGE_OLDER;
+    else if (!everwood_open(lobby, quest - EXPEDITION_FIRST, PROGRESS_ONLY) || post_lacks(post))
+        message = MESSAGE_REQUIREMENTS;
+    else
+        return pressed;
+    *(u32 *)(ui + BOARD_MESSAGE) = message;
     ui[BOARD_MESSAGE_KIND] = MESSAGE_WINDOW;
     ui[BOARD_MESSAGE_SHOWN] = 1;
     *(u32 *)(ui + BOARD_MESSAGE_TIME) = ONE_BITS;
@@ -305,6 +442,24 @@ static u32 language(void)
     u32 lang = game_control != 0 ? game_control[GAME_LANGUAGE] : LANGUAGE_ENGLISH;
 
     return lang < LANGUAGES ? lang : LANGUAGE_ENGLISH;
+}
+
+/* 0xAA73D0: the board's refusal window writes its message, each frame it is up (FUN_002b3a88: the text of message
+   `message` of the group's file). Ours goes in the text renderer's slot, shown by the Menu's message of one string. */
+void expedition_board_message(u8 *windows, u32 group, u32 file, u32 message, u32 kind, u32 arg)
+{
+    const u16 *line = expedition_post_marks.older[language()];
+    u32 length = 0;
+
+    if (message == MESSAGE_OLDER) {
+        while (length < OLDER_CHARS && line[length])
+            length++;
+        text_slot(TEXT_SLOT, line, length);
+        group = COMMON_GROUP;
+        file = MENU_FILE;
+        message = SLOT_ALONE;
+    }
+    board_message(windows, group, file, message, kind, arg);
 }
 
 /* The new button, its cursor and the game's cursor shown or hidden with the window, the button's text written (a
@@ -527,23 +682,54 @@ static int can_post(const u8 *pad)
            game_online(game_control) != 0;
 }
 
+/* The window's expedition can be posted from here: wherever the hunter stands, since the group plays it from the Quest
+   Board (the game's Depart is a village's alone). Not with a story quest in the window's place, which the game refuses
+   online, nor a rank the hunter has not opened */
+static int postable(u8 *lobby)
+{
+    return lobby[SCENE_ALLOWED] || (*(const u16 *)(lobby + SCENE_STORY) == NO_STORY &&
+                                    everwood_open(lobby, lobby[SCENE_RANK], PROGRESS_ONLY));
+}
+
+/* The map's help line for the button the cursor is on: ours on the new one, the game's on Depart (the text it chose as
+   the window opened, 0xA61C34-0xA61CF8) */
+static void help_line(u8 *lobby, u32 cursor)
+{
+    const u16 *line = expedition_post_marks.help[language()];
+    u32 length = 0;
+
+    if (cursor == CURSOR_POST && postable(lobby)) {
+        while (length < HELP_CHARS && line[length])
+            length++;
+        text_slot(TEXT_SLOT, line, length);
+        facility_help(COMMON_GROUP, MENU_FILE, SLOT_ALONE);
+        return;
+    }
+    facility_help(LOBBY_GROUP, LOBBY_FILE, lobby[SCENE_ALLOWED] ? HELP_DEPART :
+                  *(const u16 *)(lobby + SCENE_STORY) != NO_STORY ? HELP_STORY : HELP_PLACE);
+}
+
 /* 0xA61D38: the expedition window's frame. The game's own frame (Depart's touch and the pad's A, back), plus the
    cursor: the D-pad's left and right move it between Depart and the new button, a touch that came down on a button
    chooses it, and a press of the new button (the pad's A with the cursor on it, which the game reports as its Depart; or
-   a touch that came down and went up on it) asks whether to post. While the question is open the window does nothing
-   else. */
+   a touch that came down and went up on it) asks whether to post. Where the game refuses its Depart (outside a village)
+   its frame refuses A too, so A on the new button is read here. The help line follows the cursor. While the question is
+   open the window does nothing else. */
 int expedition_info_frame(u8 *lobby)
 {
     const struct expedition_post_marks *m = &expedition_post_marks;
     struct expedition_post_state *s = &expedition_post_state;
     const u8 *pad = pad_control;
     int result, press = 0, restored = 0, drawn = m->layouts && gui_control != 0, on = can_post(pad);
+    u32 before;
 
     if (drawn)
         restored = place_panes(lobby, on ? m->squeezed : m->own);
     if (!on) {
         if (s->confirm && msgwin_is_open(WINDOW_ID))     /* the room was left under the question: it goes with it */
             msgwin_close(WINDOW_ID);
+        if (s->cursor != CURSOR_DEPART && frame_counter - s->frame <= FRAME_GAP)
+            help_line(lobby, CURSOR_DEPART);
         s->confirm = 0;
         s->cursor = CURSOR_DEPART;
         s->touching = s->began = 0;
@@ -565,6 +751,7 @@ int expedition_info_frame(u8 *lobby)
         show_button(1, CURSOR_POST);
         return 0;
     }
+    before = s->cursor;
     {
         u32 pressed = *(const u32 *)(pad + PAD_PRESSED);
         const u16 *touch = (const u16 *)(pad + PAD_TOUCH);
@@ -590,7 +777,18 @@ int expedition_info_frame(u8 *lobby)
             s->began = 0;
         s->touching = (u8)touching;
     }
-    result = info_frame(lobby);
+    if (s->cursor != before)
+        help_line(lobby, s->cursor);
+    if (press && !postable(lobby)) {
+        press = 0;
+        lobby_sound(lobby, CUE_REFUSED);
+    }
+    if (!lobby[SCENE_ALLOWED] && s->cursor == CURSOR_POST && postable(lobby) && facility_pressed(lobby, PAD_A)) {
+        press = 2;                                       /* the pad's A where the game's frame would refuse it */
+        result = 0;
+    } else {
+        result = info_frame(lobby);
+    }
     if (result == RESULT_DEPART && s->cursor == CURSOR_POST) {
         press = 1;                                       /* the pad's A on the new button: the game's Depart is not */
         result = 0;

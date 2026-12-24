@@ -36,6 +36,8 @@ from core.game.executable import titles
 from core.game.executable.containers import ExtractError, open_container
 from core.game.executable.extract import NO_CRYPTO, read_ncch
 from core.install import self_update
+from core.install.songs import export_songs, font_of, take_in_songs
+from core.music.custom.library import Library
 
 EXE = "MH4UHeavenfallPC.exe"
 PROGRAM_NAME = "MH4UHeavenfallPC"
@@ -47,6 +49,9 @@ HEAVENFALL_FOLDER = "heavenfall"        # the port's Heavenfall files
 OPTIONS_FILE = "heavenfall_options.json"
 INSTALLED_FILE = "installed.json"
 MOD_ROMFS = ("user", "load", "mods", "Heavenfall", "romfs")     # the mod the program makes (its launcher mod's folder)
+# The player's songs: a mod folder of their own, which an update of the mod never touches (the port applies every folder
+# of load/mods)
+SONGS_MOD = ("user", "load", "mods", "Heavenfall songs")
 TEXTURES = "textures"                   # the port reads the packs under <game folder>/textures/<pack>
 GENERATED_FOLDER = "heavenfall_hd"      # our own pictures inside a pack (hd_textures.GENERATED_FOLDER)
 LINKABLE = (".3ds", ".cci", ".cxi", ".cia")     # the formats the port reads; Azahar's compressed ones it does not
@@ -734,6 +739,7 @@ class PortOutcome:
     copied: int = 0                  # files copied
     pictures: int = 0                # our own HD pictures written
     program: str = ""                # the release of the program downloaded ("": the folder had it)
+    songs: str = ""                  # why the player's songs could not be copied ("": they were, or there are none)
     notices: list = field(default_factory=list)
 
 
@@ -848,12 +854,12 @@ def other_game_files(request: PortRequest, earlier: Iterable[str] = ()) -> list[
 def install(request: PortRequest, report, *, launcher: Callable[[Path, list[str]], list[str]] = command,
             link: Callable[[Path, Path], None] = os.link, adapt: Callable | None = None,
             open_game: Callable | None = None, running: Callable[[Path], bool] = program_running,
-            program: Callable[[Path, str], str] = install_program) -> PortOutcome:
+            program: Callable[[Path, str], str] = install_program, library: Library | None = None) -> PortOutcome:
     """Everything of the target, in order: check, the port's program when the folder has none (downloaded), game
     folder, options, the program makes the mod, the HD pack and our pictures, the save. `report`: stage(name) and
-    progress(done, total), as gui/qt/worker.py's Reporter. `launcher`, `link`, `adapt`, `open_game`, `running` and
-    `program` are the seams of the tests (the program, the file system's links, the HD pictures, the game's files, the
-    process list and the download).
+    progress(done, total), as gui/qt/worker.py's Reporter. `launcher`, `link`, `adapt`, `open_game`, `running`,
+    `program` and `library` are the seams of the tests (the program, the file system's links, the HD pictures, the
+    game's files, the process list, the download and the player's songs).
 
     The files this installer made earlier (the record) are replaced by the new ones when the names differ, and the
     pack's pictures that the emulator's pack no longer has are taken out of the port's copy; no other file is touched.
@@ -930,10 +936,34 @@ def install(request: PortRequest, report, *, launcher: Callable[[Path, list[str]
         outcome.pictures = adapt_pictures(request, textures, adapt, open_game, report)
 
     report.stage("install")
+    outcome.songs = copy_songs(request.port, library) or ""
     if request.save is not None:
         run_program(request.port, ["--import-save", str(request.save)], report, launcher, request.language)
     report.stage("done")
     return outcome
+
+
+def copy_songs(port: Path, library: Library | None = None) -> str | None:
+    """Bring the port's songs to those of the player's library (default: the program's): at an install, and after the
+    library changes; heard at the game's next start. Nothing in a folder without the port's program. The reason when it
+    could not be done, else None."""
+    if not has_program(port):
+        return None
+    return export_songs(port.joinpath(*SONGS_MOD), font_of(titles.MH4U_USA), library)   # (or the European: one font)
+
+
+def take_songs(port: Path, library: Library) -> int:
+    """Add the port's songs that the library lacks to it (songs.take_in_songs): how many."""
+    return take_in_songs(port.joinpath(*SONGS_MOD), library) if has_program(port) else 0
+
+
+def has_jukebox(port: Path) -> bool:
+    """Whether the port's mod plays the player's songs: its options do not say it has no Jukebox."""
+    try:
+        options = json.loads((port / HEAVENFALL_FOLDER / OPTIONS_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return True
+    return not isinstance(options, dict) or options.get("jukebox") is not False
 
 
 def adapt_pictures(request: PortRequest, textures: Path, adapt: Callable | None, open_game: Callable | None,

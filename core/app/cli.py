@@ -4,15 +4,12 @@
 
 Without options it builds what the program's Options page starts with (game/data/curated/gui_defaults.json):
 single-screen mode, the lock-on with L, holding A, fast text, Layered Gear (its looks unlocked by rank), the Rare
-Materials Exchange, the HUD at 70 % and the cheats' defaults; each option below changes one of them. They come in three
-modules, each with a switch: --single-screen (with the HUD size, the lock-on, the aspect ratio and Select's kick),
---layered-equipment (with its unlocking by rank and the Rare Materials Exchange) and --quality-of-life (holding A, fast
-text, the camera, the item boxes, the Jukebox and the cheats); a module switched off leaves the game as it is in all it
-holds. The game's START menu page Mod Settings lets the player change the lock-on, holding A, fast text and the
-cheats during play: what is chosen here is what a character with no choice of its own gets.
-The game is your decrypted base game, European or American (.3ds, .cia, .zcci, .zcia...), never modified; the update is
-not needed. The output folder is a mod folder: copy its contents into the emulator's load/mods/<title>/
-(0004000000126100 for the European game, 0004000000126300 for the American one).
+Materials Exchange, the HUD at 70 % and the cheats' defaults. Four switches control
+the modules: --single-screen, --layered-equipment, --cheats-enabled and --quality-of-life.
+Quest Stars has an installer switch in Other / QoL. Each hunter can turn it on or off under
+Mod Settings > Interface > Menus.
+The game is a decrypted European or American base game or Monster Hunter 4G 1.2 (Rev 1).
+Copy the output into the emulator's mod folder for the game.
 --xx-rom (MH XX's decrypted game, optional) adds the looks of XX's weapons and armor to Layered Gear and the Wyporium's
 trades of the new materials they cost.
 Advanced: --code, an executable of any version with a map (a code.bin or a game file: developers and tests).
@@ -27,7 +24,7 @@ from core.app.edition import edition
 from core.game.executable.rebase import RebaseError
 from core.game.executable.versions import UnsupportedVersion
 from core.app.pipeline import run
-from core.app.settings import CameraDistance, Cheat3D, CheatAspect, CheatFps, HudScale
+from core.app.settings import ButtonIcons, CameraDistance, Cheat3D, CheatAspect, CheatFps, HudScale
 
 
 def main(argv=None) -> int:
@@ -44,13 +41,18 @@ def main(argv=None) -> int:
     parser.add_argument("--rare-exchange", action=argparse.BooleanOptionalAction,
                         help="the Wyporium's Rare Materials Exchange (with Layered Gear)")
     parser.add_argument("--quality-of-life", action=argparse.BooleanOptionalAction,
-                        help="the quality-of-life module: holding A, fast text, the camera, the item boxes and the "
-                             "cheats (off: the game's own)")
+                        help="quality of life, including the controls, camera, item boxes and co-op options")
+    parser.add_argument("--quest-stars", action=argparse.BooleanOptionalAction,
+                        help="mark key quests and quests that unlock others until cleared")
+    parser.add_argument("--scene-skip", action=argparse.BooleanOptionalAction,
+                        help="let A speed up scenes and START skip them outside multiplayer")
     parser.add_argument("--jukebox", action=argparse.BooleanOptionalAction,
                         help="the Housekeeper's Jukebox: playlists of the game's music played in the towns "
                              "(with the quality-of-life module)")
     parser.add_argument("--jukebox-xx", action=argparse.BooleanOptionalAction,
                         help="with the Jukebox and --xx-rom: MH XX's monster, area, town and hall themes in it too")
+    parser.add_argument("--battle-music", action=argparse.BooleanOptionalAction,
+                        help="with the Jukebox: choose the music of fights too, for all of them, by map or by monster")
     parser.add_argument("--skip-intro", action=argparse.BooleanOptionalAction,
                         help="a new character starts on arriving in Val Habar, without the prologue on the sand "
                              "ship (with the quality-of-life module)")
@@ -80,6 +82,9 @@ def main(argv=None) -> int:
                         metavar="PERCENT",
                         help="how far the camera stays from the hunter, in percent of the game's distance (100: the "
                              "game's own; one of %(choices)s)")
+    parser.add_argument("--button-icons", choices=[icons.value for icons in ButtonIcons],
+                        help="the controller whose buttons the game's screens show, in colour or in black and white; "
+                             "a character's choice in the game's Mod Settings comes first")
     parser.add_argument("--hud-scale", choices=[scale.value for scale in HudScale], help="top-screen HUD size in %%")
     parser.add_argument("--cheats-enabled", action=argparse.BooleanOptionalAction,
                         help="turn the mod's cheats on (the Enable cheats box): an unfair advantage in quests, "

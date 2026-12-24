@@ -481,7 +481,11 @@
   "134": {"en": "Nargacuga", "fr": "Nargacuga", "es": "Nargacuga", "de": "Nargacuga", "it": "Nargacuga", "verified": true},
   "135": {"en": "Silverwind Nargacuga", "fr": "Nargacuga Vent-acier", "es": "Nargacuga Argénteo", "de": "Silberwind-Nargacuga", "it": "Ventus Nargacuga", "verified": true},
   "136": {"en": "Lagiacrus", "fr": "Lagiacrus", "es": "Lagiacrus", "de": "Lagiacrus", "it": "Lagiacrus", "verified": true},
-  "139": {"en": "Thunderlord Zinogre", "fr": "Zinogre Feu-du-ciel", "es": "Zinogre Tormenta", "de": "Donnerschlag-Zinogre", "it": "Fulgur Zinogre", "verified": true}
+  "139": {"en": "Thunderlord Zinogre", "fr": "Zinogre Feu-du-ciel", "es": "Zinogre Tormenta", "de": "Donnerschlag-Zinogre", "it": "Fulgur Zinogre", "verified": true},
+  "140": {"en": "Grimclaw Tigrex", "fr": "Tigrex Griffe-sombre", "es": "Tigrex Guadaña", "de": "Düsterklauen-Tigrex", "it": "Furor Tigrex", "verified": true},
+  "141": {"en": "Barioth", "fr": "Barioth", "es": "Barioth", "de": "Barioth", "it": "Barioth", "verified": true},
+  "144": {"en": "Shogun Ceanataur", "fr": "Ceanataur Shogun", "es": "Shogun Ceanataur", "de": "Shogun Ceanataur", "it": "Shogun Ceanataur", "verified": true},
+  "145": {"en": "Malfestio", "fr": "Malfestio", "es": "Malfestio", "de": "Malfestio", "it": "Malfestio", "verified": true}
  },
  "ecology": {
   "124": {
@@ -574,6 +578,34 @@
    "es": "Zinogre con un manto de relámpagos:\r\nel Rey de los Lobos del Trueno es una\r\nleyenda. Con un aullido, mil rayos y\r\ndiez mil truenos se desprenden del\r\ncielo. No te acerques, no lo toques,\r\nporque la ira del Zinogre Tormenta\r\nno tiene piedad.",
    "de": "Ein in Blitze gehüllter Zinogre: Der\r\nKönig der Donnerwölfe ist Legende.\r\n\"Mit einem Heulen schlagen tausend\r\nBlitze und grollen zehntausend Donner.\r\nNähert Euch nicht, verärgert ihn nicht -\r\ndenn der Zorn des \"Donnerschlags\"\r\nkennt keine Gnade.\"",
    "it": "Uno Zinogre ammantato di lampi: il re\r\ndei lupi tonanti è una leggenda. Il suo\r\nululato inonda i cieli di mille lampi, e\r\ndiecimila tuoni. Non avvicinarti... non\r\nirarlo: la collera del \"Fulgur\" non\r\nmostra pietà."
+  },
+  "140": {
+   "en": "Highly developed physical strength\r\nlets it trample anything in its way,\r\nand its raw power overwhelms the\r\nso-called technological strengths\r\nthat humans have spent centuries\r\ncultivating. Even veteran hunters\r\nshudder at its name, \"Grimclaw.\"",
+   "fr": "Monstre capable de tout piétiner sur\r\nson passage grâce à une force physique\r\nqui dépasse la soi-disant puissance\r\ntechnologique que les humains ont mis\r\ndes siècles à développer. Le nom de\r\nGriffe-sombre fait trembler les\r\nchasseurs les plus chevronnés.",
+   "es": "Su potencia física le permite\r\ndestrozar cualquier cosa a su paso,\r\ny su visceral poder abruma a toda\r\nfuerza tecnológica que el ser humano\r\nhaya desarrollado durante siglos.\r\nIncluso los cazadores más veteranos\r\ntiemblan ante el \"Tigrex Guadaña\".",
+   "de": "Mit hochentwickelter Stärke zertrampelt\r\ner alles in seinem Weg. Gegen seine\r\nrohe Kraft sieht die sogenannte\r\ntechnische Überlegenheit der Menschen\r\nalt aus. Selbst Veteranen der Jagd\r\nkriegen kalte Füße, wenn sie den\r\nNamen \"Düsterklaue\" hören.",
+   "it": "Schiaccia tutto e tutti con una forza\r\nfisica smisurata, distruggendo anche i\r\nprodotti della tecnologia umana, frutto\r\ndi svariati secoli di ricerca. Anche i\r\ncacciatori più spavaldi tremano al\r\nsuono del suo nome: \"Furor\"."
+  },
+  "141": {
+   "en": "Wyverns that rule the eternally\r\nfrozen Tundra. Barioth use their\r\nhuge tusks and spiked scales to\r\nmove freely atop the slippery ice;\r\nthis ability makes them very\r\ndifficult to keep up with.",
+   "fr": "Wyverne régnant sur les plaines\r\ngelées de la toundra. Il se déplace\r\nfacilement sur la glace grâce à ses\r\ngrandes défenses et ses écailles\r\npointues. Cette aptitude le rend\r\ndifficile à suivre.",
+   "es": "Wyverns que reinan en la tundra\r\nhelada. Usan sus enormes colmillos\r\ny sus pinchos para moverse\r\nlibremente por el hielo, lo\r\nque hace muy difícil\r\nseguirles el ritmo.",
+   "de": "Wyvern, die das ewige Eis der\r\nTundra beherrschen. Bariothe\r\nbewegen sich mithilfe ihrer\r\nriesigen Hauer und stacheligen\r\nSchuppen frei über das glatte Eis.\r\nDurch diese Fähigkeit sind sie\r\nkaum einzuholen.",
+   "it": "Wyvern che dominano le distese\r\nghiacciate della tundra. I Barioth\r\nsfruttano le grandi zanne e\r\nle squame appuntite per non\r\nscivolare sul permafrost. Tenere\r\nil loro passo è una vera impresa."
+  },
+  "144": {
+   "en": "A large Carapaceon with a\r\ngiant monster's skull on its\r\nback. Its long, sharp pincers\r\nallow it to pierce volcanic\r\nbedrock and travel along\r\nceilings. Sometimes, a\r\nprecious and valuable pearl\r\ncan be found inside its shell.",
+   "fr": "Large carapacéon avec un immense\r\ncrâne de monstre sur son dos.\r\nGrâce à ses grandes pinces, il peut\r\npercer le substrat volcanique et se\r\ndéplacer le long des parois.\r\nSa coquille renferme parfois\r\nune perle précieuse.",
+   "es": "Un gran carapaceon que lleva una\r\ncolosal calavera de monstruo a\r\nsu espalda, y que usa sus afiladas\r\npinzas para atravesar la roca\r\nvolcánica y navegar por el techo.\r\nA veces puede que encuentres una\r\nvaliosa perla dentro de su coraza.",
+   "de": "Ein großer Carapaceon mit einem\r\nriesigen Monsterschädel auf dem\r\nRücken. Mit seinen langen, scharfen\r\nScheren durchbohrt er selbst\r\nVulkangestein und klettert Decken\r\nentlang. Manchmal findet man eine\r\nseltene und wertvolle Perle in\r\nseinem Panzer.",
+   "it": "Un grande Carapaceon con un teschio\r\ngigante di mostro sul dorso. Le sue\r\nlunghe chele taglienti gli permettono\r\ndi forare il sostrato vulcanico e\r\nattaccarsi alle volte delle caverne.\r\nA volte si può trovare una perla\r\npreziosa nel suo guscio."
+  },
+  "145": {
+   "en": "A bird wyvern which is most at home\r\nin the dark. It catches prey with its\r\nwings and talons. Its pivoting neck\r\nis characteristic, and it's worth a\r\nlook to see it turned completely\r\naround to look behind itself. Scales\r\nin its wings can scatter a pollen\r\nthat can confuse its foes.",
+   "fr": "Wyverne rapace vivant dans\r\nl'obscurité, il attrape ses proies\r\navec ses ailes et ses griffes. Il est\r\ncapable de faire pivoter son cou\r\npour voir derrière lui. Les écailles\r\nà l'intérieur de ses ailes peuvent\r\nrépandre un pollen qui désoriente\r\nses victimes.",
+   "es": "Un wyvern alado que prefiere la\r\noscuridad. Atrapa a sus presas con\r\nsus alas y garras. Su distintivo\r\ncuello giratorio es digno de ser\r\nadmirado cuando se gira totalmente\r\nhacia atrás. Sus escamas esparcen\r\nun polen que confunde al enemigo.",
+   "de": "Ein Vogelwyvern, der sich im Dunkeln\r\nam wohlsten fühlt. Er packt Beute\r\nmit seinen Flügeln und Krallen. Mit\r\nseinem charakteristischen Drehhals\r\nkann er den Kopf ganz herumdrehen\r\nund hinter sich schauen. Der von\r\nihm verteilte Flügelstaub verwirrt\r\nGegner.",
+   "it": "Un wyvern volatile che dà il meglio\r\ndi sé nell'oscurità. Cattura la preda\r\ncon le sue ali e gli artigli. Il suo\r\ncollo girevole è caratteristico e\r\nvederlo girato di 180 gradi è\r\nimpressionante. Le squame sulle\r\nali rilasciano un polline capace\r\ndi confondere i nemici."
   }
  }
 }

@@ -19,6 +19,7 @@ from core.game.files import game_layout
 from core.game.data.paths import CURATED_DIR
 from core.game.files.text import japanese
 from core.game.files.text.japanese import JPN
+from core.music.custom.slots import first_id as first_custom_id
 
 CATALOGUE_FILE = CURATED_DIR / "jukebox.json"
 LANGUAGES = game_layout.TEXT_LANGUAGES
@@ -118,7 +119,8 @@ def _range(value: object, what: str) -> tuple[int, int]:
 
 
 def parse(data: Mapping) -> Catalogue:
-    """The catalogue of the file's content, checked: unique ids, known categories and sources, names in the five
+    """The catalogue of the file's content, checked: unique ids below the custom slots', known categories and
+    sources, names in the five
     languages, limits and ranges that make sense."""
     limits, defaults = data["limits"], data["defaults"]
     for key in ("playlists", "tracks", "name_chars"):
@@ -139,6 +141,8 @@ def parse(data: Mapping) -> Catalogue:
         what = f"track {record.get('id')}"
         if not isinstance(record["id"], int) or record["id"] in seen:
             raise CatalogueError(f"{what}: ids are unique numbers")
+        if record["id"] >= first_custom_id():
+            raise CatalogueError(f"{what}: ids from {first_custom_id()} on are the slots of the player's own songs")
         seen.add(record["id"])
         if record["category"] not in keys:
             raise CatalogueError(f"{what}: unknown category {record['category']}")

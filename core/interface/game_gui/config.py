@@ -483,14 +483,13 @@ def load_arrangement(folder: Path = ARRANGEMENT_DIR) -> Arrangement:
 
 
 def load_versions(folder: Path = ARRANGEMENT_DIR) -> dict[str, dict]:
-    """versions.json: game layout name -> {"absent_groups": {group: why}, "parts": {block id: its panes}}; empty when
-    the file does not exist."""
+    """Game-specific missing groups, part panes, default horizontal positions and screens' places from versions.json."""
     path = Path(folder) / VERSIONS
     data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
     data.pop("description", None)
     for game, record in data.items():
-        if not isinstance(record, dict) or set(record) - {"absent_groups", "parts"}:
-            _fail(f"{VERSIONS}, {game}", "must be {absent_groups, parts}")
+        if not isinstance(record, dict) or set(record) - {"absent_groups", "parts", "default_x", "places"}:
+            _fail(f"{VERSIONS}, {game}", "must be {absent_groups, parts, default_x, places}")
         absent, parts = record.get("absent_groups", {}), record.get("parts", {})
         if not (isinstance(absent, dict)
                 and all(isinstance(k, str) and isinstance(v, str) and v for k, v in absent.items())):
@@ -498,27 +497,64 @@ def load_versions(folder: Path = ARRANGEMENT_DIR) -> dict[str, dict]:
         if not (isinstance(parts, dict) and all(isinstance(k, str) and isinstance(v, list) and v
                                                 and all(isinstance(n, str) for n in v) for k, v in parts.items())):
             _fail(f"{VERSIONS}, {game}, parts", "must map each part block to the list of its panes")
+        if not isinstance(record.get("default_x", {}), dict):
+            _fail(f"{VERSIONS}, {game}, default_x", "must map each block to a horizontal position")
+        places = record.get("places", {})
+        if not isinstance(places, dict) or not all(isinstance(blocks, dict) for blocks in places.values()):
+            _fail(f"{VERSIONS}, {game}, places", "must map each screen to its blocks' places")
     return data
+
+
+def _version_places(arrangement: Arrangement, places: dict, where: str) -> dict[tuple[str, str], Placement]:
+    """(screen id, block id) -> the block's place there with the fields a game's `places` sets over the screen's."""
+    screens = {screen.id: screen for screen in arrangement.screens}
+    out = {}
+    for screen_id, records in places.items():
+        if screen_id not in screens:
+            _fail(where, f"unknown screen {screen_id}")
+        for block_id, record in records.items():
+            here = f"{where}, {screen_id}, {block_id}"
+            if block_id not in screens[screen_id].blocks:
+                _fail(here, "unknown block: the screen places no such block")
+            place = _placement(record, here, arrangement.settings).over(screens[screen_id].blocks[block_id])
+            if arrangement.blocks[block_id].part:
+                _part_placement(place, here)
+            if arrangement.blocks[block_id].world:
+                _world_placement(place, here)
+            out[screen_id, block_id] = place
+    return out
 
 
 def adapt(arrangement: Arrangement, game: str, versions: dict[str, dict] | None = None) -> Arrangement:
     """The arrangement for the game layout `game` (`versions` or versions.json): each block without the groups the
     game's layouts lack (`absent_groups`; a block left with none is out, with its place in every screen) and a part
-    block's panes as the game names them (`parts`). MH4U's, or a game with no record, comes back as it is."""
+    block's panes as the game names them (`parts`). `default_x` positions blocks of different widths;
+    `places` sets fields of a block's place on one screen (screen id -> block id -> the fields), over the screen's own.
+    A game with no record keeps the original arrangement."""
     record = (load_versions() if versions is None else versions).get(game)
     if not record:
         return arrangement
     absent, parts = record.get("absent_groups", {}), record.get("parts", {})
-    unknown = sorted(set(parts) - set(arrangement.blocks))
-    if unknown:
-        _fail(f"{VERSIONS}, {game}, parts", f"unknown blocks {unknown}")
+    default_x = record.get("default_x", {})
+    for field_name, values in (("parts", parts), ("default_x", default_x)):
+        unknown = sorted(set(values) - set(arrangement.blocks))
+        if unknown:
+            _fail(f"{VERSIONS}, {game}, {field_name}", f"unknown blocks {unknown}")
+    placed = _version_places(arrangement, record.get("places", {}), f"{VERSIONS}, {game}, places")
     blocks = {}
     for key, block in arrangement.blocks.items():
         groups = tuple(g for g in block.groups if g not in absent)
         if not groups:
             continue
-        blocks[key] = replace(block, groups=groups, part=tuple(parts.get(key, block.part)))
-    screens = [replace(screen, blocks={b: p for b, p in screen.blocks.items() if b in blocks})
+        default = block.default
+        if key in default_x:
+            where = f"{VERSIONS}, {game}, default_x, {key}"
+            default = _placement({"x": default_x[key]}, where, arrangement.settings).over(default)
+            if block.world:
+                _world_placement(default, where)
+        blocks[key] = replace(block, groups=groups, part=tuple(parts.get(key, block.part)), default=default)
+    screens = [replace(screen, blocks={b: placed.get((screen.id, b), p) for b, p in screen.blocks.items()
+                                       if b in blocks})
                for screen in arrangement.screens]
     return replace(arrangement, blocks=blocks, screens=screens)
 

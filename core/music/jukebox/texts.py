@@ -3,8 +3,9 @@ Room_s (lobby message file 0x13) in every language, which jukebox_menu.c shows b
 track_names and category[]; patch.data_block).
 
 After Room_s's own messages come, in this order: the menu's texts (TEXT_KEYS, curated/jukebox_menu.json; a '{}' is a
-number node, which shows string slot 0), the name of each category that holds a track of the build, then the name of
-each track the menu lists, by category in the catalogue's order. Every copy of the file the game reads is changed
+number node, which shows string slot 0), the name of each category that holds a track of the build, the name of each
+track the menu lists, by category in the catalogue's order, then, in a build with battle music, the names of the
+hunting maps and the large monsters (core/music/battle/names.py). Every copy of the file the game reads is changed
 (core_lobby, core_arena, core_result), on the version an earlier step left (`read`: RomFS path -> bytes); every copy
 must hold the same messages, so the numbers are the same everywhere. A name wider than a row is cut to fit, ending in
 the curated 'cut'.
@@ -28,7 +29,10 @@ TEXT_KEYS = ("line", "line_help", "slot", "playlist", "options", "help_main",
              "play", "stop", "add", "edit", "rename", "in_order", "shuffle", "clear", "help_playlist",
              "clear_prompt", "help_categories", "help_songs", "help_edit", "help_moving",
              "halls_off", "halls_on", "keep_session", "keep_always", "loops", "fade", "help_options",
-             "single", "playlists", "help_entry", "help_single")
+             "single", "playlists", "help_entry", "help_single",
+             "own_songs", "battle", "battle_off", "battle_on", "go_on", "start_over", "every", "maps", "monsters",
+             "nothing", "a_song", "a_playlist", "unknown", "help_switch", "help_between", "help_every", "help_maps",
+             "help_monsters", "help_targets", "help_assigned", "help_pick_song", "help_pick_list", "help_refused")
 ROOM_ARCS = ("core_lobby.arc", "core_arena.arc", "core_result.arc")
 ROOM_STEM = "Room_s"
 ROOM_MESSAGES = 153     # the game's own messages in Room_s
@@ -42,14 +46,24 @@ class MenuTextError(ValueError):
 
 
 @dataclass(frozen=True)
+class BattleRows:
+    """The menu's Battle lists (patch.BattleLists): the hunting maps' ids and the large monsters', in the lists' order,
+    and the name message of the first map (each next one's follows it, then the monsters')."""
+    maps: tuple[int, ...]
+    monsters: tuple[int, ...]
+    names: int
+
+
+@dataclass(frozen=True)
 class MenuTexts:
     """What the menu shows (patch.MenuLists): the message of each of TEXT_KEYS, the tracks it lists by category, the
     name message of the first (each next track's follows it) and each category's (first track, tracks, name
-    message)."""
+    message), and the Battle lists of a build with battle music."""
     messages: tuple[int, ...]
     tracks: tuple[int, ...]
     track_names: int
     categories: tuple[tuple[int, int, int], ...]
+    battle: BattleRows | None = None
     files: Mapping[str, bytes] = field(default_factory=dict, repr=False)
 
 
@@ -74,6 +88,9 @@ def cut_to(text: str, width: Mapping, cut: str) -> str:
 
 def _filled(key: str, text: str, catalogue: Catalogue) -> str:
     """A text with its '{}' filled with the widest value the menu shows there."""
+    if key == "help_assigned":      # a name of a row's width, in the help's bigger letters
+        menu = load_menu()
+        return text.replace(SLOT, "n" * int(menu["widths"]["row"]["px"] / text_px("n", menu["widths"]["row"]["font"])))
     value = {"playlist": catalogue.limits["playlists"], "loops": catalogue.loops_range[1],
              "fade": catalogue.fade_range[1]}.get(key, "")
     return text.replace(SLOT, str(value))
@@ -106,7 +123,7 @@ def wide_texts(catalogue: Catalogue, curated: Mapping | None = None) -> list[tup
             for width in (widths["row"], widths["title"]):
                 check(f"category:{category.key}", lang, pick(category.name, lang), width)
         for key in menu["help"]:
-            lines = pick(texts[key], lang).split("\n")
+            lines = _filled(key, pick(texts[key], lang), catalogue).split("\n")
             if len(lines) > widths["help"]["lines"]:
                 found.append((key, lang, len(lines), widths["help"]["lines"]))
             for line in lines:
@@ -128,15 +145,17 @@ def menu_lists(catalogue: Catalogue, tracks: Iterable[Track]) -> list[tuple[str,
 
 
 def menu_messages(lang: str, catalogue: Catalogue, lists: Sequence[tuple[str, Sequence[Track]]],
-                  names: Mapping[int, Mapping[str, str]], curated: Mapping | None = None) -> list[str]:
-    """Every message added to Room_s in one language, in message order: TEXT_KEYS', the categories', the tracks'.
-    `names`: {track id: {language: name}}."""
+                  names: Mapping[int, Mapping[str, str]], curated: Mapping | None = None,
+                  battle: Sequence[Mapping[str, str]] = ()) -> list[str]:
+    """Every message added to Room_s in one language, in message order: TEXT_KEYS', the categories', the tracks', the
+    Battle lists'. `names`: {track id: {language: name}}; `battle`: each map's and monster's name by language."""
     menu = load_menu(curated)
     row, cut = menu["widths"]["row"], menu["cut"]
     out = [game_layout.pick(menu["texts"][key], lang) for key in TEXT_KEYS]
     by_key = {c.key: c for c in catalogue.categories}
     out += [cut_to(game_layout.pick(by_key[key].name, lang), row, cut) for key, _members in lists]
     out += [cut_to(names[t.id][lang], row, cut) for _key, members in lists for t in members]
+    out += [cut_to(name[lang], row, cut) for name in battle]
     return out
 
 
@@ -174,14 +193,21 @@ def room_paths() -> list[str]:
 
 
 def jukebox_menu_texts(read: Callable[[str], bytes], catalogue: Catalogue, tracks: Iterable[Track],
-                       curated: Mapping | None = None) -> MenuTexts:
+                       curated: Mapping | None = None, battle: tuple[Sequence, Sequence] | None = None,
+                       planned: bool = False) -> MenuTexts:
     """The menu's texts for the build's `tracks` (those with a request): every copy of Room_s with the messages added
-    (MenuTexts.files, {RomFS path: new ARC}) and their numbers. `read` gives each file as an earlier step left it."""
+    (MenuTexts.files, {RomFS path: new ARC}) and their numbers. `read` gives each file as an earlier step left it.
+    `battle`: the rows of the hunting maps and of the large monsters in a build with battle music
+    (battle/build.py menu_rows); `planned`: only the numbers are wanted, before every name of theirs is written."""
     lists = menu_lists(catalogue, tracks)
     members = [t for _key, group in lists for t in group]
     maps = map_names(read) if any("map" in t.name for t in members) else None
     reader = message_reader(read)
     names = {t.id: track_names(t, maps, reader) for t in members}
+    fights = []
+    if battle is not None:
+        from core.music.battle.names import row_names
+        fights = row_names([*battle[0], *battle[1]], reader, planned=planned)
     raw = {path: read(path) for path in room_paths()}
     counts = set()
     for path, arc in raw.items():
@@ -196,15 +222,19 @@ def jukebox_menu_texts(read: Callable[[str], bytes], catalogue: Catalogue, track
     files = {}
     for path, arc in raw.items():
         lang = game_layout.split_lang_arc(path)[0]     # MH4G: data/core_lobby.arc is jpn's
-        files[path] = add_messages(arc, lang, menu_messages(lang, catalogue, lists, names, curated), first)
+        files[path] = add_messages(arc, lang, menu_messages(lang, catalogue, lists, names, curated, fights), first)
     categories, at = [], 0
     for index, (_key, group) in enumerate(lists):
         categories.append((at, len(group), first + len(TEXT_KEYS) + index))
         at += len(group)
+    track_names_at = first + len(TEXT_KEYS) + len(lists)
+    rows = None if battle is None else BattleRows(*(tuple(row.id for row in rows) for rows in battle),
+                                                  names=track_names_at + len(members))
     return MenuTexts(messages=tuple(first + i for i in range(len(TEXT_KEYS))), tracks=tuple(t.id for t in members),
-                     track_names=first + len(TEXT_KEYS) + len(lists), categories=tuple(categories), files=files)
+                     track_names=track_names_at, categories=tuple(categories),
+                     battle=rows, files=files)
 
 
-__all__ = ["MENU_FILE", "MenuTextError", "MenuTexts", "ROOM_ARCS", "ROOM_MESSAGES", "TEXT_KEYS", "add_messages",
-           "cut_to", "jukebox_menu_texts", "load_menu", "menu_lists", "menu_messages", "room_paths", "text_px",
-           "wide_texts"]
+__all__ = ["BattleRows", "MENU_FILE", "MenuTextError", "MenuTexts", "ROOM_ARCS", "ROOM_MESSAGES", "TEXT_KEYS",
+           "add_messages", "cut_to", "jukebox_menu_texts", "load_menu", "menu_lists", "menu_messages", "room_paths",
+           "text_px", "wide_texts"]

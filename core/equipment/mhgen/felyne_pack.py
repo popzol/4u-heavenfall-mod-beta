@@ -49,12 +49,12 @@ FELYNE_IDS = FIRST_LOOK + LAST_SOURCE + 1 + SPARE_MODELS      # entries of the m
 # (FIRST_LOOK + folder): the files are the same, so a run with both writes them once (`merged`); no spare is used.
 # So do Nargacuga's X set (folder 18, 136) and Silverwind's two G sets (folder 147, 265).
 # Lagiacrus's three sets and spears (folder 73, 191) too.
-# Thunderlord Zinogre's two sets and spears (folder 148) too.
+# Thunderlord Zinogre's two sets and spears (folder 148) too, and Grimclaw Tigrex's two sets and Whammers (146).
 # 215 (XX's Nyakka collaboration set, a look since its names are ours) would be 333, Astalos' number: it takes the
 # next spare, 334; 335 and 336 are the spares left.
 MODEL_SLOTS = {124: 114, 119: 115, 121: 116, 191: 117, 122: 333, 184: FIRST_LOOK + 184, 151: FIRST_LOOK + 151,
                185: FIRST_LOOK + 185, 18: FIRST_LOOK + 18, 147: FIRST_LOOK + 147,
-               73: FIRST_LOOK + 73, 148: FIRST_LOOK + 148, 215: 334}
+               73: FIRST_LOOK + 73, 148: FIRST_LOOK + 148, 146: FIRST_LOOK + 146, 215: 334}
 PARTS = {"helm": "h", "body": "b", "we": "w"}   # MH4U's archive prefix `o_<part>` -> MHGen's file
 
 # The update's tables (VA; file offset + CODE_BASE) and the literal words their readers load them from. All

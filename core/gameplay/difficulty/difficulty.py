@@ -40,6 +40,7 @@ from core.gameplay.monster_phases import rage_exit
 STUB, CODE, DATA, STATE = "difficulty_stub", "difficulty", "difficulty_data", "difficulty_state"
 # The update's health hook, MH4G's (not "difficulty_health": a block's name would shadow difficulty.c's function)
 HEALTH_STUB, HEALTH_STUB_G = "difficulty_health_stub", "difficulty_health_stub_g"
+EXPEDITION_STATE = "expedition_post_state"      # the posted expedition's (its rank; zeros in a build without the posts)
 OPTIONS_STATE = "mod_options_state"     # the rows' values the solo cheat reads (mod_options.c)
 
 QUEST_SCENE_COPY = 0x6A92D0             # FUN_006a92d0(qm)
@@ -114,7 +115,7 @@ def patch_difficulty(code: bytes, mode: int, option: int | None = None, layout: 
     layout.place(out, STUB)
     layout.place(out, CODE)
     layout.place(out, DATA, pack_data(mode, option))
-    layout.reserve(out, STATE, *((OPTIONS_STATE,) if mode == MODE_SOLO_CHEAT else ()))
+    layout.reserve(out, STATE, EXPEDITION_STATE, *((OPTIONS_STATE,) if mode == MODE_SOLO_CHEAT else ()))
     fields = layout.symbol(CODE, "difficulty_qm_fields")
     for index in range(2):
         session.note_version_data(fields + 4 * index, {key: words[index] for key, words in QM_FIELDS.items()})

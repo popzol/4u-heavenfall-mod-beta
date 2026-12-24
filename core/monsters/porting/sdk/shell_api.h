@@ -303,6 +303,8 @@ void proof_4u_shell_hit_frame(u8 *shell);
 #define ARRAY_COUNT        0x04                      /* an MtTypedArray's count */
 #define ARRAY_DATA         0x10                      /*   and its array of objects */
 #define RSHELL_EFFECTS     0x74                      /* EffectLists (8) */
+#define PEL_U_MARK         1                         /* the word of the list naming his PEL u (shell_data.py) */
+#define PEL_C_MARK         2                         /*   and of a list naming his body's PEL c */
 #define RSHELL_TIED        0x94                      /* PelTiedSeList (8) */
 #define RSHELL_HIT_DATA    0xB8                      /* HitDataList: an rHitDataShell */
 #define RSHELL_HIT_SIZE    0xBC                      /* HitSizeList: an rHitSize */

@@ -45,6 +45,14 @@
    "value": 24,
    "description": "Aspect ratio option: the draw priority of the target marker (ui211_target, 0x13 in the game); above the item bar's 0x17, which the wider picture moves out to the corner, so the marker is never drawn under it (cheats/aspect_ratio.py MARKER_SITE). A whole number 0 to 255; the HUD's panels run 0x14 to 0x17."
   },
+  "quest_list_parked": {
+   "value": -512,
+   "description": "Aspect ratio option: how far the quest list (ui409_list) is opened, in the list's units, while the game keeps it out of the picture at the left (-96 in the game, which a picture of 21:9 or wider shows; 160 is open). Out of the widest ratio's picture, and a number the game's comparison can hold (cheats/aspect_ratio.py QUEST_LIST_PARKED)."
+  },
+  "quest_list_step": {
+   "value": 168,
+   "description": "Aspect ratio option: how far the quest list slides each frame (64 in the game). With quest_list_parked it takes the frames the game takes: 160 less quest_list_parked is a whole number of steps, 4 as in the game."
+  },
   "talk_window_quest_modes": {
    "value": [
     1
@@ -128,6 +136,75 @@
     "red": 7200
    },
    "description": "Cheat 'Long Sword Spirit Gauge (P3rd)' (cheats/spirit_gauge/spirit_gauge.py): the time a spirit level lasts, in the game's units (60 a second): yellow's after red's is over, white's after yellow's, and red's again after a Spirit Roundslash hits at red (the players' Gateway codes' 15300, 23400 and 7200; the game's own are 16200 yellow, 23400 white, 7200 red). Each above 0 and below 1000000."
+  },
+  "anti_flinch_actions": {
+   "value": {
+    "3": [
+     0,
+     1,
+     2,
+     7,
+     8,
+     9
+    ],
+    "1": [
+     11,
+     12,
+     13,
+     3,
+     1,
+     15,
+     25
+    ],
+    "2": [
+     3,
+     7,
+     8,
+     17,
+     27,
+     23,
+     28,
+     1,
+     9,
+     22,
+     11,
+     13,
+     29
+    ],
+    "9": [
+     0,
+     1,
+     26,
+     14,
+     15,
+     12,
+     13,
+     6,
+     5,
+     8,
+     7,
+     10,
+     11,
+     9
+    ],
+    "11": [
+     0,
+     1,
+     2,
+     3,
+     5,
+     24,
+     25,
+     26,
+     28,
+     11,
+     12
+    ],
+    "14": [
+     18
+    ]
+   },
+   "description": "JamoMH's Anti Flinch. Group 4 action numbers (0-31) by weapon class, in code order for Lance, Sword and Shield, Hammer, Gunlance, Dual Blades and Charge Blade."
   },
   "instant_gather_limit": {
    "value": 40,

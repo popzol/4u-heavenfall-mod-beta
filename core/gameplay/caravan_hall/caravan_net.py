@@ -34,11 +34,13 @@ FILTERS = 4
 VISIBLE = 0x01                      # the Caravan's quests in the Hall on, and the console's quest list holds them
 SEAMLESS = 0x02                     # Multijugador total (the row seamless_coop) on
 STORY = 0x04                        # story cutscenes together (gameplay/story_cutscenes/), Caravan quests online on
+EXPEDITIONS = 0x08                  # the posted expeditions' payload with its tail (mark 0xA2; B708, B709)
 # The posts a member sees only with bits, beside the Caravan's own (1 to the curated caravan_hall max_quest, VISIBLE):
 # (first quest id, last quest id, bits). The Everwood's three expeditions posted as quests
-# (gameplay/expedition_post/expedition_post.py QUEST_IDS) need Multijugador total: the post goes through the board's
-# own send like any other, with a longer message
-QUEST_FILTERS: list[tuple[int, int, int]] = [(EXPEDITION_FIRST, EXPEDITION_LAST, SEAMLESS)]
+# (gameplay/expedition_post/expedition_post.py QUEST_IDS) need Multijugador total and this build's payload of the
+# post (no older build announces EXPEDITIONS, so none gets the post: B709): the post goes through the board's own send
+# like any other, with a longer message
+QUEST_FILTERS: list[tuple[int, int, int]] = [(EXPEDITION_FIRST, EXPEDITION_LAST, SEAMLESS | EXPEDITIONS)]
 
 # caravan_net.c PART_*: what else the build has (PART_STORY: story cutscenes together, patched after this block;
 # PART_EXPEDITIONS: the Hall's list takes the posted expeditions' quests, so SEAMLESS waits for a list holding them)

@@ -56,6 +56,9 @@ QPushButton[role="primary"]:hover {{ background: {GOLD_HOVER}; }}
 QPushButton[role="primary"]:pressed {{ background: {ORANGE}; color: {TEXT}; }}
 QPushButton[role="primary"]:disabled {{ background: {CARD}; color: {DISABLED}; border-color: {BORDER}; }}
 
+QPushButton[role="narrow"] {{ padding: 7px 0; }}
+QPushButton[role="narrow"]:focus {{ padding: 6px 0; }}
+
 QPushButton[role="nav"] {{ text-align: left; border: none; border-left: 3px solid transparent; border-radius: 0;
     padding: 11px 18px; background: transparent; font-size: 11.5pt; }}
 QPushButton[role="nav"]:hover {{ background: {CARD}; }}
@@ -70,11 +73,12 @@ QPushButton[role="segment"]:checked:hover {{ background: {VIOLET}; }}
 QPushButton[role="segment"]:disabled {{ color: {DISABLED}; }}
 QPushButton[role="segment"]:checked:disabled {{ background: {CARD_HOVER}; border-color: {BORDER}; }}
 
-QComboBox, QSpinBox, QLineEdit {{ background: {SIDEBAR}; border: 1px solid {BORDER}; border-radius: 8px;
+QComboBox, QSpinBox, QDoubleSpinBox, QLineEdit {{ background: {SIDEBAR}; border: 1px solid {BORDER}; border-radius: 8px;
     padding: 5px 10px; min-height: 22px; selection-background-color: {VIOLET}; }}
-QComboBox:hover, QSpinBox:hover, QLineEdit:hover {{ border-color: {VIOLET}; }}
-QComboBox:focus, QSpinBox:focus, QLineEdit:focus {{ border: 2px solid {GOLD}; padding: 4px 9px; }}
-QComboBox:disabled, QSpinBox:disabled, QLineEdit:disabled {{ color: {DISABLED}; }}
+QComboBox:hover, QSpinBox:hover, QDoubleSpinBox:hover, QLineEdit:hover {{ border-color: {VIOLET}; }}
+QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus, QLineEdit:focus {{ border: 2px solid {GOLD};
+    padding: 4px 9px; }}
+QComboBox:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled, QLineEdit:disabled {{ color: {DISABLED}; }}
 /* lists open below their box with every item in sight (Fusion's popup put the chosen item over the box and cut the
    items above it off) */
 QComboBox {{ combobox-popup: 0; }}
@@ -82,6 +86,12 @@ QComboBox QAbstractItemView {{ background: {CARD}; border: 1px solid {VIOLET};
     selection-background-color: {VIOLET_DARK};
     outline: none; }}
 QComboBox QAbstractItemView::item {{ min-height: 26px; padding: 0 8px; }}
+
+QTableWidget {{ background: {SIDEBAR}; border: 1px solid {BORDER}; border-radius: 8px; gridline-color: {BORDER};
+    selection-background-color: {VIOLET_DARK}; selection-color: {TEXT}; }}
+QTableWidget:focus {{ border-color: {GOLD}; }}
+QHeaderView::section {{ background: {CARD}; color: {MUTED}; border: none; border-bottom: 1px solid {BORDER};
+    padding: 6px 8px; }}
 
 QTabBar::tab {{ background: transparent; padding: 9px 16px; border: none; border-bottom: 2px solid transparent;
     color: {MUTED}; }}

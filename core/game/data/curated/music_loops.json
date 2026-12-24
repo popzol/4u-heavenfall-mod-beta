@@ -1,0 +1,44 @@
+{
+ "suggest": {
+  "value": {
+   "window_s": 0.09,
+   "hop_s": 0.045,
+   "coarse_s": 0.2,
+   "max_frames": 4000,
+   "mel_bands": 32,
+   "low_hz": 60,
+   "high_hz": 8000,
+   "chroma_high_hz": 5000,
+   "chroma_weight": 1.0,
+   "min_loop_s": 8,
+   "smooth_s": 3,
+   "repeat_similarity": 0.75,
+   "min_repeat_s": 3,
+   "same_lag_s": 0.5,
+   "count": 8
+  },
+  "description": "Loop suggestions (core/music/audio/loops.py suggest). The sound is described every hop_s by a window_s spectrum (mel_bands log bands from low_hz to high_hz, and 12 pitch classes up to chroma_high_hz weighted by chroma_weight), averaged over coarse_s (longer for songs over max_frames steps). Two stretches match where their descriptions agree on average over smooth_s. A loop is at least min_loop_s long. A possible repeat is a stretch whose average similarity stays at or above repeat_similarity (1: the same sound) for at least min_repeat_s once the song comes back; the waveform then decides (refine). Suggestions within same_lag_s of a better one's length are the same loop. count: how many suggestions are listed."
+ },
+ "refine": {
+  "value": {
+   "radius_s": 0.3,
+   "segment_s": 2,
+   "block_s": 0.01,
+   "match_residual": 0.1,
+   "hold_s": 1,
+   "gap_s": 0.25,
+   "local_s": 10,
+   "seam_s": 0.02,
+   "silence_floor": 0.001
+  },
+  "description": "Setting a loop to the sample (loops.py refine and suggest). The length is the best waveform cross-correlation of segment_s of audio within radius_s of the guess. A possible repeat is one when somewhere in the song a stretch of at least hold_s has every block_s block after the jump differing from the audio after the start by at most match_residual (difference energy over both blocks' energy; 0: the same), differences up to gap_s long not ending it (a real MP3 rip broke a 70 s repeat with one 0.18 s difference); its start is the earliest sample of the longest such stretch (for a place found only alike, a stretch within local_s of it). The length, and a point moved by hand, follow the audio after both points or before both, whichever matches better (the loop's end may lead into its start as the intro does). The seam is the smaller of those differences over seam_s after the jump or before it, in dB. silence_floor: the block energy, relative to the song's mean, under which two blocks count as equal silence."
+ },
+ "check": {
+  "value": {"seconds": 0.25, "min_snr_db": 20},
+  "description": "The loop tool's check of every saved track (tools/inspect/music_loops_debug.py check_track): `seconds` before the loop's end and after its start are decoded from the file as the game plays them and compared with the audio given to the encoder; under min_snr_db (signal to difference, dB) the save is reported as a problem. Retail-like encoding gives about 37 dB."
+ },
+ "preview": {
+  "value": {"seconds": 4, "min_seconds": 1, "max_seconds": 10, "nudge_ms": [0, 1, 10, 100], "nudge_default": 2, "zone_margin_s": 5, "max_zone_margin_s": 30, "same_db": -10, "alike_db": -5, "jump_ms": [2, 10, 50, 250, 1000], "jump_default": 1, "seek_s": 1, "seek_far_s": 10, "zoom_step": 0.8, "min_view_samples": 64, "undo": 100},
+  "description": "The loop tool's window (tools/inspect/music_loops.py): the jump is heard with `seconds` before the loop's end and as much after its start (min_seconds to max_seconds in the window); the nudge buttons move a point by one of nudge_ms (0: one sample; nudge_default: the one first chosen); a zone painted on the waveform looks for loops starting and ending within zone_margin_s (up to max_zone_margin_s in the window) of its edges. The jump label calls a seam (dB) at or under same_db the same music and at or under alike_db similar: on a real double-lossy rip (YouTube, then MP3) the same music measured -13 to -23 dB along its repeat and a loop 50 ms too long -0.2 to -0.9 dB; a clean source gives about -30 or lower. The close view of the jump shows ± one of jump_ms (jump_default first). The arrow keys move the cursor by seek_s (with Shift seek_far_s); a wheel notch zooms the waveform by zoom_step, down to min_view_samples across; undo keeps that many steps."
+ }
+}

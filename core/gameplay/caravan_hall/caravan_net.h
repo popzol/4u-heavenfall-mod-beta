@@ -18,6 +18,9 @@ typedef unsigned char u8;
 #define CARAVAN_NET_STORY 0x04u       /* story cutscenes together, version 1 (gameplay/story_cutscenes/; docs/gameplay/
                                          quest_cutscenes_online.md): the build has them and the Caravan's quests online
                                          are on (their row, or Multijugador total) */
+#define CARAVAN_NET_EXPEDITIONS 0x08u /* the posted expeditions' payload with its tail (mark 0xA2, B708 and B709): with
+#SEAMLESS, while the quest list holds
+                                         the expeditions' quests. No older build announces it, so none gets such a post */
 
 /* Member `member` (a session slot 0-3, the board's member number and the transport's destination) has announced every
    bit of `bits` and is still the hunter it announced them for. Our own slot, an empty slot, a member that announced

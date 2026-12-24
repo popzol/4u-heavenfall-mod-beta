@@ -20,7 +20,9 @@ Guild Quests of the Quest Pool. MH4U (every version) lays it out as the update d
 * MH4G's file task has a byte at +0x27C (`transfer`) that says a transfer of hunters is on: its card writer then takes
   the hunter's id from the transfer's and its reader does not check it; MH4U has no such mode;
 * no file of MH4G holds anything of Heavenfall's own saves (`no_heav`): the main edition's records, which the update's
-  userN and cardN can carry, are never made there.
+  userN and cardN can carry, are never made there;
+* the sets block starts 2 lower from the data's start (`sets`: data + 0x12600, the update's + 0x12602), so a place in
+  it (the weapon marks' region, equipment/new_gear/weapon_marks.c) is the update's offset from the data plus `sets`.
 
 A routine of ours that reaches the save object reads these from the resident block `save_layout`
 (save_layout.h): the patcher places it (`place`), zero where the update has the layout, and notes the words of the
@@ -47,6 +49,7 @@ LAYOUT = {
     "card": {"jpn_base": 0x144 - 0x18C},
     "transfer": {"jpn_base": 0x27C},
     "no_heav": {"jpn_base": 1},
+    "sets": {"jpn_base": 0x12600 - 0x12602},
 }
 SIZE = 4 * len(LAYOUT)
 assert SIZE == SAVE_LAYOUT_SIZE

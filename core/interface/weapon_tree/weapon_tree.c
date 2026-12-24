@@ -207,6 +207,7 @@ extern const u32 materials_groups[];   /* ui402's groups: the materials box */
 #define SMITH_STATUS 0xE2C
 #define SMITH_KIND 0x2C
 #define SMITH_HAMMER 'H'
+#define SMITH_GEMMA 'K'          /* Gemma, the Elder Hall's smith (gameplay/elder_hall_forge/): her own scene of kind 3 */
 #define OBJ_TAB 0xB8A0           /* the forge's tab (s16), */
 #define OBJ_TAB_KINDS 0xB891     /* the view kind of each tab, */
 #define OBJ_PAGER 0xB8CC         /* the way the status view's page last went (FUN_005ed674's last argument), */
@@ -1397,7 +1398,8 @@ static void buy_refused(u32 obj, u8 *st)
 }
 
 /* The smith's hammer scene, as FUN_009ca7e8's Yes asks for it before the purchase: the status view as at the entry,
-   the preview closed, FUN_009d61e4 with the smith's kind (3 for the smith 'H', 2 when FUN_00a92af0, else 1). Both
+   the preview closed, FUN_009d61e4 with the smith's kind (3 for the smith 'H' and for Gemma 'K', whose forge the
+   Elder Hall has: gameplay/elder_hall_forge/; 2 when FUN_00a92af0, else 1). Both
    ways start it on the tree, though the game's own upgrade has no scene. With Mod Settings' Skip Forging Scene on, kind
    0, as the row gives the Smithy's own purchases (cheats/smithy_skip/): no scene, FUN_009bf778 says it ended (B312). */
 static void scene_start(u32 obj, u8 *st)
@@ -1408,10 +1410,10 @@ static void scene_start(u32 obj, u8 *st)
     u32 kind;
     if (mod_options_state[OPT_SMITHY_SKIP])
         kind = 0;
-    else if (*(u8 *)(*(u32 *)(*(u32 *)(st + ST_FORGER) + SMITH_STATUS) + SMITH_KIND) == SMITH_HAMMER)
-        kind = 3;
-    else
-        kind = hammer_kind(obj) ? 2 : 1;
+    else {
+        u8 smith = *(u8 *)(*(u32 *)(*(u32 *)(st + ST_FORGER) + SMITH_STATUS) + SMITH_KIND);
+        kind = smith == SMITH_HAMMER || smith == SMITH_GEMMA ? 3 : hammer_kind(obj) ? 2 : 1;
+    }
     hammer_scene((u32)preview_mode, kind);
 }
 

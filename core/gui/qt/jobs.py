@@ -113,14 +113,16 @@ def installed_marker(request: InstallRequest) -> dict | None:
 
 
 def copy_mod(request: InstallRequest, build_dir: Path, seed: str, checksum: str, settings: dict, progress=None,
-             title: str | None = None) -> None:
+             title: str | None = None) -> str | None:
     """Copy a build into the request's destination (the emulator's mods folder or the SD card). `title` is the
     build's own (RunResult.mod_title; None: unknown, as when a saved build comes back): it must be the destination's,
-    so a USA build never lands in the European folder or the other way round (raises UnsafeTarget)."""
+    so a USA build never lands in the European folder or the other way round (raises UnsafeTarget).
+    Returns why the player's songs were not copied with it, None when they were or there are none."""
     from core.game.executable.romfs import RomFS
     from core.install.console import build_title, install_sd
     from core.install.deploy import UnsafeTarget, install
     from core.install.hd_textures import adapt_pack, clear_generated
+    songs = None
     if request.console:
         built = build_title(build_dir)
         if built != request.title.upper():
@@ -128,12 +130,13 @@ def copy_mod(request: InstallRequest, build_dir: Path, seed: str, checksum: str,
         install_sd(build_dir, request.target, request.kind, seed=seed, checksum=checksum, settings=settings,
                    replace_unknown=request.replace_unknown, progress=progress)
     else:
-        install(build_dir, request.target, request.kind, seed=seed, checksum=checksum, settings=settings,
-                replace_unknown=request.replace_unknown, progress=progress, title=title or request.title)
+        songs = install(build_dir, request.target, request.kind, seed=seed, checksum=checksum, settings=settings,
+                        replace_unknown=request.replace_unknown, progress=progress, title=title or request.title)
         if request.settings.hd_pack:
             adapt_pack(request.target, Path(build_dir) / "romfs", lambda: RomFS(request.rom), progress)
         else:
             clear_generated(request.target)
+    return songs
 
 
 def discard_build(request: InstallRequest, build_dir: Path) -> None:
@@ -251,6 +254,7 @@ def english_patch(request: InstallRequest) -> tuple:
 def run_install(request: InstallRequest, report) -> InstallOutcome:
     """Build the mod and install it (worker thread). `report` is a worker Reporter: the pipeline's stages and
     progress, then the stage "install" with the copy's progress, then "done"."""
+    from core.gui.strings import songs_notice
     from core.install.build import build
     notices = save_snapshot(request) + migrate_saves(request) + move_saves(request)
     result = build(request.rom, request.settings, console=request.console, kind=request.kind,
@@ -258,9 +262,10 @@ def run_install(request: InstallRequest, report) -> InstallOutcome:
     code = result.checksum.code if result.checksum else ""
     settings = request.settings.for_console() if request.console else request.settings
     report.stage("install")
-    copy_mod(request, result.output_dir, result.seed, code, settings.to_dict(), report.progress, result.mod_title)
+    songs = copy_mod(request, result.output_dir, result.seed, code, settings.to_dict(), report.progress,
+                     result.mod_title)
     discard_build(request, result.output_dir)
-    notices += put_back_kept(request) + english_patch(request)
+    notices += put_back_kept(request) + english_patch(request) + songs_notice(songs)
     report.stage("done")
     return InstallOutcome(install_folder(request), result.seed, code, result, notices)
 

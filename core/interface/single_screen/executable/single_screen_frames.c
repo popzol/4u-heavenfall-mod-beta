@@ -12,7 +12,9 @@ emulator only).
  *  2. the scene is the first of the table's scenes whose `all` bits are all set, whose `any` bits (0: no condition)
  *     have one set and whose `none` bits have none (each mask two words, the low one first); no scene fits: none. The
  *     table's prompt rule (1 + a bit; 0: none) is a condition that is no group: its bit is set while a yes / no prompt
- *     is open (`prompt_open`), so a scene can arrange a prompt's groups apart;
+ *     is open (`prompt_open`), so a scene can arrange a prompt's groups apart. The table's last scenes, the overlays,
+ *     are chosen apart in the same way, for the sets marked OVERLAY: a box many menus share (the page counter, the
+ *     facility's sign), whatever scene is under it;
  *  3. each noted group whose first pane record (group + 8) is its frame null (record + 0 is the null's hash; another
  *     copy of the layout, unwrapped, has another first pane and is left alone) gets, hidden or shown (a page the game
  *     shows later is in place already), the null object's (record + 8) position (+0, +4) cx + k * tx, cy + k * ty
@@ -64,17 +66,19 @@ typedef unsigned int u32;
 typedef unsigned char u8;
 
 #include "single_screen_filter.h"
+#include "single_screen_chat.h"
 
 #define SLOTS 0x600                 /* the GUI manager's group list */
 #define SHOWN 0x400u                /* group + 0x44: the group is shown */
 #define NULL_KIND 1                 /* pane record + 0x10: a null */
 #define NAME_LIMIT 64               /* bytes of a name compared (the layouts' names are shorter) */
-#define MAX_SCENES 19               /* the table's room (interface/single_screen/executable/single_screen_frames.py) */
-#define MAX_SETS 18
+#define MAX_SCENES 29               /* the table's room (interface/single_screen/executable/single_screen_frames.py) */
+#define MAX_SETS 22
 #define MAX_NAMES 160
 #define MAX_WIDE 32                 /* wide points of every frame */
 #define RULE_WORDS 2               /* the scenes read up to 64 group names (MAX_RULES): a bit each, the low word first */
 #define PROMPT_OFF 0x100            /* in a name's set field: the set is left alone while a yes / no prompt is open */
+#define OVERLAY 0x200               /* in a name's set field: the set is framed by the overlays, not by the scenes */
 #define SET_MASK 0xFF
 #define KIND_YES 3                  /* ui006's button kinds of a yes / no prompt (single_screen_prompt.s) */
 #define KIND_NO 6
@@ -87,13 +91,15 @@ struct name { u32 hash, rule, set, wrapper; };
 /* a wide point: key the set's index << 16 | the scene's; way the aspect_side_way where the frame is this one */
 struct wide { u32 key; float way, cx, cy, scale; };
 struct table {
-    u32 count;                                      /* scenes */
+    u32 count;                                      /* scenes, the overlays among them */
     struct scene scenes[MAX_SCENES];
     struct param params[MAX_SETS * MAX_SCENES];     /* [set * MAX_SCENES + scene] */
     struct name names[MAX_NAMES + 1];               /* in ascending hash order, a 0 hash after the last */
     u32 wides;
     struct wide wide[MAX_WIDE];                     /* by key, then ascending way */
     u32 prompt_rule;                                /* 1 + the rule bit set while a yes / no prompt is open; 0: none */
+    struct chat_names chat;
+    u32 overlays;                                   /* the first overlay: from here to count they are chosen apart */
 };
 
 extern const struct table single_screen_frame_table;  /* the block single_screen_frame_table, the patcher's */
@@ -196,10 +202,11 @@ static u32 fits(const struct scene *s, const u32 *shown)
     return !any || any_hit;
 }
 
-static u32 scene_of(const u32 *shown)
+/* The first of the scenes from `first` to `end` that fits; MAX_SCENES: none. */
+static u32 scene_of(const u32 *shown, u32 first, u32 end)
 {
     const struct table *t = &single_screen_frame_table;
-    for (u32 j = 0; j < t->count && j < MAX_SCENES; j++)
+    for (u32 j = first; j < end && j < MAX_SCENES; j++)
         if (fits(&t->scenes[j], shown))
             return j;
     return MAX_SCENES;
@@ -336,6 +343,7 @@ void frames_first_pane(u8 **ref, u8 *group)
 
 static void frames_pass(void)
 {
+    chat_state.active = 0;
     u8 *gui = gui_control;
     if (!gui)
         return;
@@ -374,14 +382,34 @@ static void frames_pass(void)
     u32 rule = single_screen_frame_table.prompt_rule - 1;
     if (prompt && single_screen_frame_table.prompt_rule && rule < 32 * RULE_WORDS)
         shown[rule >> 5] |= 1u << (rule & 31);
-    u32 scene = scene_of(shown);
-    for (u32 i = 0; i < count; i++)
-        frame(groups[i], names[i], scene, prompt);
+    u32 overlays = single_screen_frame_table.overlays;
+    u32 scene = scene_of(shown, 0, overlays);
+    u32 overlay = scene_of(shown, overlays, single_screen_frame_table.count);
+    u8 *commands = 0, *grid = 0, *tabs = 0, *alternate = 0;
+    const struct chat_names *chat = &single_screen_frame_table.chat;
+    u32 chatting = !prompt && (chat->scenes & (1u << scene));
+    for (u32 i = 0; i < count; i++) {
+        frame(groups[i], names[i], names[i]->set & OVERLAY ? overlay : scene, prompt);
+        if (chatting && (W(groups[i], 0x44) & (SHOWN | (15u << 14))) == SHOWN) {
+            u32 hash = names[i]->hash;
+            if (hash == chat->commands)
+                commands = groups[i];
+            else if (hash == chat->grid)
+                grid = groups[i];
+            else if (hash == chat->tabs)
+                tabs = groups[i];
+            else if (hash == chat->alternate)
+                alternate = groups[i];
+        }
+    }
+    if (chatting)
+        chat_render(chat, commands, grid, tabs, alternate);
 }
 
 /* The pad update's pass, skipped once after a late pass (which wrote the values at the render's translates). */
 __attribute__((used)) void frames_update(void)
 {
+    chat_pad();
     if (frames_late) {
         frames_late = 0;
         return;

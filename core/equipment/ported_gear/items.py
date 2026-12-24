@@ -168,10 +168,23 @@ class ItemBook:
         return out
 
     def rarity(self, item: int) -> int:
-        """The rarity of an item as the game shows it (1-10): a new item's record, else MH4U's table; 1 if unknown."""
+        """The rarity of an item as the game shows it (1-10): a new item's record, else MH4U's table; 1 if unknown. A
+        rare material of XX's monsters this book does not define (a plan built with no `materials`: a recipe may ask one
+        of Barioth's, which a run defines whatever it builds) has the rarity of its committed record."""
         if item >= FIRST_NEW_ID:
-            return self.new[item - FIRST_NEW_ID][0].rarity
+            if item - FIRST_NEW_ID in self.new:
+                return self.new[item - FIRST_NEW_ID][0].rarity
+            return self._material_rarity(item)
         return self.mh4u_rarities.get(item, 1)
+
+    @staticmethod
+    def _material_rarity(item: int) -> int:
+        from core.equipment.layered.xx_materials import load_materials
+        materials = load_materials()
+        for material in materials.defined:
+            if materials.id(material) == item and material.mhgen in materials.records:
+                return materials.records[material.mhgen]["rarity"]
+        raise CuratedError(f"item {item}: neither a new item of the run nor a rare material of XX's monsters")
 
     def id(self, monster: str, key: str) -> int:
         return self.ids[monster, key]
@@ -197,8 +210,8 @@ class ItemBook:
         it: `substitutes` first, then the record's); else the MH4U item of that name. None means dropped; an unknown
         name raises."""
         record = self.records[monster]
-        for spec in record.items:
-            if self.english[monster, spec.key] == name:
+        for spec in record.items:     # a recipe's own `substitutes` first (Shogun's Bow asks Shell for his small one)
+            if self.english[monster, spec.key] == name and name not in (substitutes or {}):
                 return self.ids[monster, spec.key]
         table = {**record.substitutes, **(substitutes or {})}
         if name in table:

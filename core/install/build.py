@@ -49,7 +49,9 @@ def _game_problem(path: Path | None, label: str, wanted: str) -> str | None:
     if path is None or not Path(path).is_file():
         return f"{label}: the file was not found"
     try:
-        title = RomFS(Path(path)).title_id
+        romfs = RomFS(Path(path))
+        romfs.check_list()
+        title = romfs.title_id
     except ExtractError as error:
         if error.kind == ENCRYPTED and "decrypt" in Path(path).name.lower():
             return f"{label}: {error}; {MISNAMED_ENCRYPTED}"

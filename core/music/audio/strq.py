@@ -206,13 +206,13 @@ def header_entry(path: str, size: int, head: bytes) -> dict:
             "loop_start": loop_start, "loop_end": loop_end, "type_hash": MADP_TYPE_HASH, "unknown": 2}
 
 
-def add_streams(read: Callable[[str], bytes], queue: str, tracks: list[dict], like: int
-                ) -> tuple[dict[str, bytes], list[int]]:
+def add_streams(read: Callable[[str], bytes], queue: str, tracks: list[dict], like: int,
+                words: dict[int, int] | None = None) -> tuple[dict[str, bytes], list[int]]:
     """({RomFS path: ARC}, the request index of each track): the ARCs of `queue` with a new request at the end for
     every track, rebuilt once. A track is {"path": 'sound\\bgm\\...\\name', "entry": its stream entry (stream_entry,
     header_entry; or a function making it, called only when the queue lacks the path), "db": its level, None for
-    `like`'s}. A request is a copy of request `like` with its own index (word 0), its stream (word 23) and its
-    level (word 9). A path the queue
+    `like`'s}. A request is a copy of request `like` with its own index (word 0), its stream (word 23), its
+    level (word 9) and `words` ({word: value}, the same in every new request). A path the queue
     already has (or an earlier track added) gets no second stream, only a request on that stream. Existing streams
     and requests stay as they are; the result is refused if a stream would have no request or a path twice."""
     stq = parse_strq(read_queue(read, queue))
@@ -221,7 +221,9 @@ def add_streams(read: Callable[[str], bytes], queue: str, tracks: list[dict], li
     index = {}
     for i, s in enumerate(streams):
         index.setdefault(s["path"], i)
-    pattern = requests[like]["words"]
+    pattern = list(requests[like]["words"])
+    for word, value in (words or {}).items():
+        pattern[word] = value
     made = []
     for track in tracks:
         path = track["path"]
@@ -234,14 +236,14 @@ def add_streams(read: Callable[[str], bytes], queue: str, tracks: list[dict], li
                 raise ValueError(f"{queue}: the entry of {path} names {entry['path']}")
             index[path] = len(streams)
             streams.append(entry)
-        words = list(pattern)
-        words[0], words[23] = len(requests), index[path]
+        own = list(pattern)
+        own[0], own[23] = len(requests), index[path]
         if track.get("db") is not None:
             if track["db"] > MAX_VOLUME:
                 raise ValueError(f"{path}: {track['db']} dB is past {MAX_VOLUME}")
-            words[LEVEL_WORD] = struct.unpack("<I", struct.pack("<f", track["db"]))[0]
+            own[LEVEL_WORD] = struct.unpack("<I", struct.pack("<f", track["db"]))[0]
         made.append(len(requests))
-        requests.append({"words": words})
+        requests.append({"words": own})
     paths = [s["path"] for s in streams]
     if len(set(paths[first_new:])) != len(paths) - first_new or set(paths[first_new:]) & set(paths[:first_new]):
         raise ValueError(f"{queue}: two streams with one path")

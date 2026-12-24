@@ -20,7 +20,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from core.monsters.porting.new_id_data import FIRST_NEW_ID, ID_TABLES
-from core.game.executable.blocks import MOD_SETTINGS_PANE_HASHES
+from core.game.executable.blocks import MEMORY_BOOT_ROWS, MOD_SETTINGS_PANE_HASHES
 from core.game.executable.canonical import (
     BASE, arm_branch, arm_branch_target, thumb_branch, thumb_branch_target, to_canonical,
 )
@@ -28,6 +28,7 @@ from core.game.executable.code_space import (
     ABS32, BSS_END, CALL, EXT_START, PACK_REGIONS, PACKS_START, REGIONS, Layout, is_game_address, pack_of,
 )
 from core.game.executable.exheader import bss_end
+from core.game.executable.memory_boot import ROW_SIZE, ROWS_BLOCK
 from core.game.executable.session import Session
 from core.game.executable.versions import VersionMap
 
@@ -94,6 +95,11 @@ EXEMPT: tuple[Exempt, ...] = (
     Exempt("xx_gimmick_table", "XX's gimmick motions: byte and u16 model and rule rows, frames, slot bits, offsets "
            "from its own start and paths (no address), random words that now and then look like a branch or a game "
            "address"),
+    # memory_boot.c struct memory_row: after its key (`app`, a memory size), byte counts only (the packs' room,
+    # Resource's minimum, each heap's size), page multiples that may equal a function's address (System's 0x33F000:
+    # FUN_0033f000); the pointer check only, in each row
+    *(Exempt(ROWS_BLOCK, "the boot's heap sizes: byte counts, which may equal a game address", row * ROW_SIZE + 4,
+             (row + 1) * ROW_SIZE, frozenset({POINTER})) for row in range(MEMORY_BOOT_ROWS)),
 )
 
 

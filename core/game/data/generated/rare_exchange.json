@@ -142,7 +142,25 @@
   {"item": "Thunderlord Electrofur", "name": "Thunderlord Electrofur", "ported": "thunderlord", "rank": 3, "owners": ["thunderlord"], "pool": ["Thunderlord Cortex", "Thunderlord Gleamhorn", "Thunderlord Horn", "Thunderlord Horn+"]},
   {"item": "Thunderlord Boltfur", "name": "Thunderlord Boltfur", "ported": "thunderlord", "rank": 3, "owners": ["thunderlord"], "pool": ["Thunderlord Cortex", "Thunderlord Gleamhorn", "Thunderlord Horn", "Thunderlord Horn+"]},
   {"item": "Elite Thunderlord Scrap", "name": "Elite Thunderlord Scrap", "ported": "thunderlord", "rank": 3, "owners": ["thunderlord"], "scrap": true, "pool": ["Thunderlord Cortex", "Thunderlord Gleamhorn", "Thunderlord Horn", "Thunderlord Horn+"]},
-  {"item": "Perf. Thunderlord Scrap", "name": "Perf. Thunderlord Scrap", "ported": "thunderlord", "rank": 3, "owners": ["thunderlord"], "scrap": true, "pool": ["Thunderlord Cortex", "Thunderlord Gleamhorn", "Thunderlord Horn", "Thunderlord Horn+"]}
+  {"item": "Perf. Thunderlord Scrap", "name": "Perf. Thunderlord Scrap", "ported": "thunderlord", "rank": 3, "owners": ["thunderlord"], "scrap": true, "pool": ["Thunderlord Cortex", "Thunderlord Gleamhorn", "Thunderlord Horn", "Thunderlord Horn+"]},
+  {"item": "Grimclaw Scale", "name": "Grimclaw Scale", "ported": "grimclaw", "rank": 3, "owners": ["grimclaw"], "pool": ["Grimclaw Hardclaw", "Grimclaw Shard"]},
+  {"item": "Grimclaw Scale+", "name": "Grimclaw Scale+", "ported": "grimclaw", "rank": 3, "owners": ["grimclaw"], "pool": ["Grimclaw Hardclaw", "Grimclaw Shard"]},
+  {"item": "Grimclaw Shell", "name": "Grimclaw Shell", "ported": "grimclaw", "rank": 3, "owners": ["grimclaw"], "pool": ["Grimclaw Hardclaw", "Grimclaw Shard"]},
+  {"item": "Grimclaw Carapace", "name": "Grimclaw Carapace", "ported": "grimclaw", "rank": 3, "owners": ["grimclaw"], "pool": ["Grimclaw Hardclaw", "Grimclaw Shard"]},
+  {"item": "Grimclaw Cortex", "name": "Grimclaw Cortex", "ported": "grimclaw", "rank": 3, "owners": ["grimclaw"], "pool": ["Grimclaw Hardclaw", "Grimclaw Shard"]},
+  {"item": "Grimclaw Talon", "name": "Grimclaw Talon", "ported": "grimclaw", "rank": 3, "owners": ["grimclaw"], "pool": ["Grimclaw Hardclaw", "Grimclaw Shard"]},
+  {"item": "Grimclaw Talon+", "name": "Grimclaw Talon+", "ported": "grimclaw", "rank": 3, "owners": ["grimclaw"], "pool": ["Grimclaw Hardclaw", "Grimclaw Shard"]},
+  {"item": "Elite Grimclaw Scrap", "name": "Elite Grimclaw Scrap", "ported": "grimclaw", "rank": 3, "owners": ["grimclaw"], "scrap": true, "pool": ["Grimclaw Hardclaw", "Grimclaw Shard"]},
+  {"item": "Perfect Grimclaw Scrap", "name": "Perfect Grimclaw Scrap", "ported": "grimclaw", "rank": 3, "owners": ["grimclaw"], "scrap": true, "pool": ["Grimclaw Hardclaw", "Grimclaw Shard"]},
+  {"item": "Barioth Scrap+", "name": "Barioth Scrap+", "ported": "barioth", "rank": 2, "owners": ["barioth"], "scrap": true, "pool": ["Amber Tusks+", "Barioth Carapace", "Barioth Claw+", "Barioth Pelt+", "Barioth Spike", "Barioth Tail"]},
+  {"item": "Heavy Barioth Scrap", "name": "Heavy Barioth Scrap", "ported": "barioth", "rank": 3, "owners": ["barioth"], "scrap": true, "pool": ["Barioth Cortex", "Barioth Lash", "Barioth Talon", "Barioth Thickfur", "Heavy Amber Tusk"]},
+  {"item": "Shogun Scrap", "name": "Shogun Scrap", "ported": "shogun_ceanataur", "rank": 1, "owners": ["shogun_ceanataur"], "scrap": true, "pool": ["Ceanataur Claw", "Ceanataur Leg", "Ceanataur Shell"]},
+  {"item": "Shogun Scrap+", "name": "Shogun Scrap+", "ported": "shogun_ceanataur", "rank": 2, "owners": ["shogun_ceanataur"], "scrap": true, "pool": ["Ceanataur Carapace", "Ceanataur Leg+", "Ceanataur Pincer"]},
+  {"item": "Heavy Shogun Scrap", "name": "Heavy Shogun Scrap", "ported": "shogun_ceanataur", "rank": 3, "owners": ["shogun_ceanataur"], "scrap": true, "pool": ["Ceanataur Cortex", "Ceanataur Terraclaw", "Heavy Ceanataur Leg"]},
+  {"item": "Malfestio Scrap+", "name": "Malfestio Scrap+", "ported": "malfestio", "rank": 2, "owners": ["malfestio"], "scrap": true, "pool": ["Azurefeather+", "Malfestio Wing", "Malfestio Wingtalon+"]},
+  {"item": "Malfestio Goldfeather", "name": "Malfestio Goldfeather", "ported": "malfestio", "rank": 2, "owners": ["malfestio"], "pool": ["Azurefeather+", "Malfestio Wing", "Malfestio Wingtalon+"]},
+  {"item": "Heavy Malfestio Scrap", "name": "Heavy Malfestio Scrap", "ported": "malfestio", "rank": 3, "owners": ["malfestio"], "scrap": true, "pool": ["Azure Plume", "Malfestio Grandwing", "Malfestio Hrd Wingtalon", "Malfestio Luckear", "Malfestio Tailblade"]},
+  {"item": "Malfestio Goldfeather+", "name": "Malfestio Goldfeather+", "ported": "malfestio", "rank": 3, "owners": ["malfestio"], "pool": ["Azure Plume", "Malfestio Grandwing", "Malfestio Hrd Wingtalon", "Malfestio Luckear", "Malfestio Tailblade"]}
  ],
  "no_pool": [{"item": 357, "name": "Iodrome Head", "rank": 2, "owners": ["Iodrome"]}]
 }

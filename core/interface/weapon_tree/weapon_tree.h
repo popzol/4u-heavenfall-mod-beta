@@ -102,7 +102,7 @@ extern const struct wt_data weapon_tree_data __attribute__((aligned(4)));
 
 /* ----- the state: the variable weapon_tree_state ---------------------------------------------------------------- */
 
-#define MAX_IDS 336              /* the ids of a class the tree reads (weapon_tree.py MAX_IDS) */
+#define MAX_IDS 352             /* the ids of a class the tree reads (weapon_tree.py MAX_IDS) */
 #define NO_ID 0xFFFF
 #define NO_ROW 0xFF              /* a weapon not placed */
 #define MAX_PLACED_ROWS 255

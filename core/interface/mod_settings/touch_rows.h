@@ -6,15 +6,17 @@ mod_settings.c, which draws the page and the small list, asks of them. */
 
 #define TOUCH_ACTION 0x15       /* touch_rows.py FIRST_ACTION: the rows' actions, after Mod Settings' 0x14 */
 #define TOUCH_KINDS 3           /* Hunters for Hire, Players, Hunter Search */
+#define JUKEBOX_ROW_ACTION (TOUCH_ACTION + TOUCH_KINDS)     /* the Jukebox's row, right under Mod Settings */
 #define TOUCH_LIST_ROWS 5       /* the members' panel's list: four members and Close */
 
-/* The page's line table (8 of u16 file, u16 message): Mod Settings' line `first`, then the rows usable now, packed, then
-   the placeholder; returns how many touch rows it holds */
+/* The page's line table (8 of u16 file, u16 message): Mod Settings' line `first`, the Jukebox's (in a mod that has it),
+   then the touch rows usable now, packed, then the placeholder; returns how many rows it holds after the first */
 int touch_page(const char *menu, const unsigned short *first, int file, int placeholder);
 const void *touch_lines(void);
 int touch_line_action(int row);         /* the page's row 1 on: its action, 0xFF for a placeholder */
+int touch_row_enabled(int row);         /* the page's row 1 on takes A (the Jukebox's is grey outside the town) */
 int touch_help(int action);             /* a row's description (a message of the menu's file) */
-/* A on a touch row: 0 when the menu closes and the row's screen opens after it; else the rows of the panel's list */
+/* A on a row: 0 when the menu closes and the row's screen opens after it; else the rows of the panel's list */
 int touch_pick(int action);
 int touch_list_count(void);             /* the list's rows */
 /* The page's row the list stands beside, as FUN_005e87b4's action: FUN_00618b64 finds the row of an action in the game's

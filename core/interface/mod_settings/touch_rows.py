@@ -6,7 +6,8 @@ Hunter Search, each shown while the game would take a tap on its button, packed 
 the menu and opens its screen through the game's own path. Hunters for Hire opens as a menu: the hunter stands still,
 Up and Down move a cursor over the shown hunters and Move to Hall, A chooses (a hunter's Guild Card, Move to Hall) and B
 closes the panel. On the open members' panel the row opens a small list of what it reached only by touch (a member's
-Player Info, Close). The patches, besides the page's own (mod_settings.py), in the update's executable (canonical):
+Player Info, Close). Above them, in a mod with the Jukebox, goes its row (patch_jukebox_row). The patches,
+besides the page's own (mod_settings.py), in the update's executable (canonical):
 
 - FUN_00a1115c, Hunters for Hire's panel: its rows' hit test (`bl FUN_00d90538` at HIRE_HIT) goes through
   touch_hire_hit, which runs the hire menu: its pad, its cursor (the panel's own touch feedback) and its choices;
@@ -27,7 +28,7 @@ from pathlib import Path
 
 from core.game.data.paths import CURATED_DIR
 from core.game.executable.blocks import TOUCH_ROWS_DATA_SIZE
-from core.game.executable.code_space import Layout
+from core.game.executable.code_space import BASE_ADDRESS, CodeSpaceError, Layout, load_layout
 from core.interface.mod_settings.mod_texts import message_index
 
 SETTINGS_FILE = CURATED_DIR / "mod_settings.json"
@@ -52,6 +53,9 @@ RAW_BUTTONS = {"X": 0x1000}    # the pad's raw buttons (pad + 0x8C) Hunter Searc
 MAX_WAIT = 0xFFFF
 TEXT_LISTS = {"names": KINDS, "helps": KINDS}
 TEXT_KEYS = ("list_help", "name_row", "close")
+JUKEBOX_TEXTS = ("jukebox_name", "jukebox_help")
+JUKEBOX_ACTION = FIRST_ACTION + KINDS    # the Jukebox's row's (touch_rows.h JUKEBOX_ROW_ACTION)
+JUKEBOX_AT = 28                 # struct touch_rows_data's `jukebox`, then `launcher`: 0 until patch_jukebox_row
 
 
 class TouchRowsError(ValueError):
@@ -65,15 +69,16 @@ def load_touch_rows(path: Path = SETTINGS_FILE) -> dict:
     value = raw.get("value") if isinstance(raw, dict) else None
     if not isinstance(value, dict) or not isinstance(raw.get("description"), str):
         raise TouchRowsError("mod_settings.json: touch_rows must be {\"value\": {...}, \"description\": ...}")
-    expected = {*TEXT_LISTS, *TEXT_KEYS, "wait_frames", "switch_button"}
+    single = (*TEXT_KEYS, *JUKEBOX_TEXTS)
+    expected = {*TEXT_LISTS, *single, "wait_frames", "switch_button"}
     if set(value) != expected:
         raise TouchRowsError(f"mod_settings.json: touch_rows needs exactly {sorted(expected)}")
     for name, count in TEXT_LISTS.items():
         keys = value[name]
         if not isinstance(keys, list) or len(keys) != count or not all(isinstance(key, str) for key in keys):
             raise TouchRowsError(f"mod_settings.json: touch_rows {name} must be {count} menu texts' keys")
-    if not all(isinstance(value[name], str) for name in TEXT_KEYS):
-        raise TouchRowsError(f"mod_settings.json: touch_rows {', '.join(TEXT_KEYS)} must be menu texts' keys")
+    if not all(isinstance(value[name], str) for name in single):
+        raise TouchRowsError(f"mod_settings.json: touch_rows {', '.join(single)} must be menu texts' keys")
     wait = value["wait_frames"]
     if not isinstance(wait, int) or isinstance(wait, bool) or not 1 <= wait <= MAX_WAIT:
         raise TouchRowsError(f"mod_settings.json: touch_rows wait_frames must be 1 to {MAX_WAIT}, not {wait!r}")
@@ -84,11 +89,13 @@ def load_touch_rows(path: Path = SETTINGS_FILE) -> dict:
 
 def rows_data(rows: dict | None = None) -> bytes:
     """The block `touch_rows_data` (touch_rows.c struct touch_rows_data): the texts' message indices (u16), the wait
-    (u16) and the switch's raw button (u32)."""
+    (u16), the switch's raw button (u32), the Jukebox's row's two messages (u16) and its two bytes, 0: a mod without
+    the row (patch_jukebox_row)."""
     rows = load_touch_rows() if rows is None else rows
     texts = [*rows["names"], *rows["helps"], *(rows[name] for name in TEXT_KEYS)]
     data = struct.pack(f"<{len(texts) + 1}HI", *(message_index(key) for key in texts), rows["wait_frames"],
                        RAW_BUTTONS[rows["switch_button"]])
+    data += struct.pack("<2H4x", *(message_index(rows[name]) for name in JUKEBOX_TEXTS))
     if len(data) != TOUCH_ROWS_DATA_SIZE:
         raise TouchRowsError(f"touch_rows_data is {TOUCH_ROWS_DATA_SIZE} bytes, the record makes {len(data)}")
     return data
@@ -104,4 +111,20 @@ def patch_touch_rows(out: bytearray, layout: Layout) -> None:
     layout.hook(out, BAR_SWITCH, layout.symbol(STUB, "stub_bar"), original=struct.pack("<I", MOV_R7_0))
 
 
-__all__ = ["FIRST_ACTION", "SITES", "TouchRowsError", "load_touch_rows", "patch_touch_rows", "rows_data"]
+def patch_jukebox_row(code: bytes, layout: Layout | None = None, launcher: bool = False) -> bytes:
+    """`code`, which patch_touch_rows has patched, with the Jukebox's row on the page: its bytes of the rows' data.
+    `launcher`: an Android build's, whose launcher's options can turn the Jukebox, and its row, off. The run must also
+    place the Jukebox's menu, whose jukebox_open the row calls, and load its layout in every place
+    (music/jukebox/start_row.py). Refuses an executable whose page has not the rows' data as patch_touch_rows
+    left it."""
+    layout = layout or load_layout()
+    at, data = layout.address(DATA) - BASE_ADDRESS, rows_data()
+    if code[at:at + len(data)] != data:
+        raise CodeSpaceError("the Jukebox's row needs the page's rows (mod_settings.patch_mod_settings), and once")
+    out = bytearray(code)
+    out[at + JUKEBOX_AT:at + JUKEBOX_AT + 2] = bytes((1, int(launcher)))
+    return bytes(out)
+
+
+__all__ = ["FIRST_ACTION", "JUKEBOX_ACTION", "JUKEBOX_AT", "SITES", "TouchRowsError", "load_touch_rows",
+           "patch_jukebox_row", "patch_touch_rows", "rows_data"]

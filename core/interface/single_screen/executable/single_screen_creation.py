@@ -13,7 +13,10 @@ strip left of them.
   the target x of the data block `single_screen_creation_camera` (six {target x, eye z} float pairs) instead. A target
   to the screen's right of the model puts the model on the left; an eye farther back makes it smaller. Python writes
   the table from the curated `creation_camera` (single_screen.json): per mode the pixels the model moves left and the
-  factor of its camera distance.
+  factor of its camera distance. FUN_00BE1078 sets the camera of the boot's save list, whose hunter and Felyne stand
+  right of the saves (single_screen.py `patch_character_models`): its load at 0xBE11D0 becomes a call of the block.
+  On a picture taller than 5:3 (cheats/aspect_ratio.py) the block puts both eyes as many times farther back as the
+  interface has more units, so the models keep the place and the size of 5:3 beside the menus.
 
 On the canonical executable like every patcher.
 """
@@ -60,7 +63,10 @@ EYE_Z_ORIGINAL = (220.0, 90.0, 90.0, 300.0, 150.0, 305.0)
 FOV_TABLE = 0xDEE34C
 FOV_ORIGINAL = (50.0, 25.0, 40.0, 25.0, 25.0, 42.0)
 HALF_HEIGHT = 120                    # the screen's half height in pixels: the fov is vertical
-CAMERA_CHECKS = ((CAMERA_HOOK, CAMERA_HOOK_ORIGINAL),
+# FUN_00BE1078, the save list's camera: ldr r0, [r4, #0x34] (the camera), right after its eye and target were written
+CHARACTERS_HOOK = 0xBE11D0
+CHARACTERS_HOOK_ORIGINAL = struct.pack("<I", 0xE5940034)
+CAMERA_CHECKS = ((CAMERA_HOOK, CAMERA_HOOK_ORIGINAL), (CHARACTERS_HOOK, CHARACTERS_HOOK_ORIGINAL),
                  *((address, struct.pack("<f", z)) for address, z in zip(EYE_Z_LITERALS, EYE_Z_ORIGINAL)),
                  (FOV_TABLE, struct.pack(f"<{MODES}f", *FOV_ORIGINAL)))
 LEFT_LIMIT = 300                     # pixels, the most the curated file may ask of a mode
@@ -290,7 +296,7 @@ def supports_creation_camera(code: bytes) -> bool:
 
 def patch_creation_camera(code: bytes, camera: CreationCamera | None = None, layout: Layout | None = None) -> bytes:
     """`code` (extended) where the creation's camera modes 0 to 5 get the eye z and target x of `camera` (the curated
-    one by default)."""
+    one by default), and the save list's camera goes through the block too: both back off on a taller picture."""
     layout = layout or load_layout()
     camera = camera or creation_camera()
     for address, old in CAMERA_CHECKS:
@@ -299,8 +305,11 @@ def patch_creation_camera(code: bytes, camera: CreationCamera | None = None, lay
             raise CodeSpaceError(f"character creation camera at {address:#x}: {code[at:at + len(old)].hex()} is not "
                                  f"the update's {old.hex()} (another executable, or already patched)")
     out = bytearray(code)
+    layout.reserve(out, "aspect_side_rise")
     layout.place(out, "single_screen_creation")
     layout.place(out, "single_screen_creation_camera", camera_table(camera))
     layout.hook(out, CAMERA_HOOK, layout.symbol("single_screen_creation", "creation_hook"),
                 original=CAMERA_HOOK_ORIGINAL, link=False)
+    layout.hook(out, CHARACTERS_HOOK, layout.symbol("single_screen_creation", "characters_hook"),
+                original=CHARACTERS_HOOK_ORIGINAL)
     return bytes(out)

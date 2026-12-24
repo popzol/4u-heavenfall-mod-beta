@@ -15,6 +15,10 @@ ANCHOR = 0xFB8140          # static .data table, 0x90 bytes, read only by FUN_00
 ANCHOR_SIZE = 0x90
 
 
+class GameNotReady(LinkError):
+    """The emulator exists but has not mapped the game yet."""
+
+
 class UnknownGame(LinkError):
     """No local executable's anchor table matches the running game (the emulator runs another game, or not yet)."""
 
@@ -91,8 +95,8 @@ def attach(pid: int, candidates: Iterable[tuple[bytes, object]]) -> GameMemory:
     link.close()
     if unknown:
         raise UnknownGame("the emulator runs none of the local executables (local.ini: code, code_update, code_usa)")
-    raise LinkError(f"no game in the emulator yet (process {pid}: {link.scanned} allocations of 8 MB or more looked "
-                    f"into, {len(tables)} page tables by their shape, none holding a game)")
+    raise GameNotReady(f"no game in the emulator yet (process {pid}: {link.scanned} allocations of 8 MB or more "
+                       f"looked into, {len(tables)} page tables by their shape, none holding a game)")
 
 
 def local_candidates(paths: Iterable[Path] | None = None) -> list[tuple[bytes, object]]:

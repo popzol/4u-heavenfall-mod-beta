@@ -133,6 +133,11 @@ OPTION_IDS = {
     # Map Always On, the Cheats group's (cheats/map_skills/): the minimap and the touch screen's map show the whole
     # stage as with the Map item or the Outdoorsman skill
     "cheat_map_always_on": 61,
+    "quest_stars": 62,
+    # 63 and 64 are retired. Anti Flinch starts the next byte of the character's card.
+    "cheat_anti_flinch": 65,
+    "ultimate_ring_style": 66,
+    "button_icons": 67,         # card byte 15, low half
 }
 # The rows of a feature the installer chooses, which mean nothing without it: the row, the feature's Settings field
 # (or property)
@@ -144,7 +149,8 @@ FEATURE_ROWS = {"layered_looks": "layered_equipment",  # Layered Gear's switch (
                 # Autotarget, not where Heavenfall for Android's own lock-on follows (Settings.autotarget_row)
                 "autotarget": "autotarget_row",
                 # Scene Skip's hooks are the installer's switch (Settings.scene_skip): a build without it has none
-                "scene_skip": "scene_skip"}
+                "scene_skip": "scene_skip",
+                "quest_stars": "quest_stars"}
 CHEATS_ALLOWED = "cheats_allowed"   # the gate's variable (mod_options.c struct cheats_allowed)
 LAUNCHER_OPTIONS = "launcher_options"   # the launcher's options read (launcher_options.h struct launcher_options)
 MAILBOX = "mod_mailbox"   # Mod Settings in the app: the game's and the app's mailbox (mod_mailbox.h struct mod_mailbox)
@@ -157,10 +163,9 @@ LAUNCHER_ROWS = {"layered_looks": LAUNCHER_OFF_LAYERED,
 # The Radial Menu's row (a screen's row of mod_settings.json, by its name): the wheel is built with the quality-of-life
 # module, so the launcher's LAUNCHER_OFF_QOL takes it off with the module's options (patch_mod_options' `module`)
 WHEEL_ROW = "radial_menu"
-GATE_SIZE = 20                  # struct cheats_gate: two words of gated options, two of the module's, retry, `launcher`
-MAX_OPTIONS = 64                # the numbers the code has room for (mod_options.c MOD_OPTIONS): the options of half a
-                                # byte (ZONE_OPTIONS, mod_options_state.values), the bit option and the card zone's
-                                # (the Cheats gate's two words of a bit per number hold 64; the card zone holds to 163)
+MAX_OPTIONS = 68                # mod_options.c MOD_OPTIONS: includes retired options 63 and 64
+MASK_BYTES = 4 * ((MAX_OPTIONS + 31) // 32)
+GATE_SIZE = 2 * MASK_BYTES + 4  # struct cheats_gate: cheats and module masks, retry, launcher
 ZONE_OPTIONS = 52               # the options that keep half a byte of the zone: bytes 10-35
 # A bit option (mod_options.c BIT_BYTE, BIT_SHIFT, value_slot): its choice is one bit of the zone's byte 7, the item
 # wheel's flags (bits 0-6: radial_menu.py ZONE_ENABLED), bit 7 is Solo HP (beta)'s; its value is in
@@ -389,13 +394,21 @@ def _same(a: Any, b: Any) -> bool:
 
 
 def page_only_options(path: Path = SETTINGS_FILE) -> list[str]:
-    """The options of the START menu's page only: a `default` of their own in the curated file, no Settings field and
-    no installer choice; every edition's mod has them, but for the cheats (`cheat_options`) and those of an edition's
+    """The START rows with a `default` in the curated file. FEATURE_ROWS checks whether the installer includes them.
+    Excludes the cheats (`cheat_options`) and those of an edition's
     switch (`edition`: edition.json's, the Ultimate Move's ultimate_moves) in an edition without it."""
     from core.app.edition import edition
     current = edition()
     return [option["key"] for option in load_options(path) if "default" in option and not option.get("cheat")
             and ("edition" not in option or getattr(current, option["edition"]))]
+
+
+def installer_rows(path: Path = SETTINGS_FILE) -> list[str]:
+    """The rows whose default the player chooses in the installer too: options of the page with no `default` of their
+    own that the edition offers as installer options (gui_presets.json `install.options`)."""
+    from core.app.presets import load_presets
+    offered = load_presets()["install"]["options"]
+    return [option["key"] for option in load_options(path) if "default" not in option and option["key"] in offered]
 
 
 def cheat_options(path: Path = SETTINGS_FILE) -> list[str]:
@@ -447,18 +460,18 @@ def cheats_retry(path: Path = SETTINGS_FILE) -> int:
     return frames
 
 
-def _mask(keys: Collection[str]) -> int:
+def _mask(keys: Collection[str]) -> bytes:
     mask = 0
     for key in keys:
         mask |= 1 << OPTION_IDS[key]
-    return mask
+    return mask.to_bytes(MASK_BYTES, "little")
 
 
 def gate_data(gated: Collection[str] = (), path: Path = SETTINGS_FILE, launcher: bool = False,
               module: Collection[str] = ()) -> bytes:
     """struct cheats_gate (mod_options.c), the tail of `mod_options_data`: a bit per option of `gated`, the options that
     are 0 while the launcher's flag has not allowed the cheats, a bit per option of `module` (an Android build's: the
-    quality-of-life module's options, 0 while the launcher's options have the module off, LAUNCHER_OFF_QOL), the frames
+    quality-of-life options, held at the game's values with LAUNCHER_OFF_QOL), the frames
     between two reads of a launcher's file that got no answer (curated `cheats_gate`) and `launcher` (an Android build:
     the launcher's options file is read too, launcher_frame); all zeros without either (every mod but a 3DS title's and
     an Android build's: no file is read). Refuses `module` without `launcher`, and a `retry` the launcher's wait (a
@@ -471,9 +484,7 @@ def gate_data(gated: Collection[str] = (), path: Path = SETTINGS_FILE, launcher:
     if launcher and retry > 0xFF:
         raise ModOptionsError(f"mod_settings.json: cheats_gate's retry_frames {retry} is past the launcher's wait "
                               "(255)")
-    mask, quality = _mask(gated), _mask(module)
-    return struct.pack("<4I2H", mask & 0xFFFFFFFF, mask >> 32, quality & 0xFFFFFFFF, quality >> 32, retry,
-                       int(launcher))
+    return _mask(gated) + _mask(module) + struct.pack("<2H", retry, int(launcher))
 
 
 def options_data(settings: Any, available: set[str] | frozenset[str] | list[str], path: Path = SETTINGS_FILE,
@@ -566,6 +577,9 @@ def supports_option(code: bytes, key: str) -> bool:
         return _static_ok(code, CAMERA_DISTANCE)
     if key == "box_equipment":
         return _static_ok(code, (BOX_KIND, BOX_LINES))
+    if key == "quest_stars":
+        from core.interface.key_quests.executable.key_quests import supports_key_quests
+        return supports_key_quests(code)
     if key == "honing_glow":
         return _static_ok(code, HONING_SITES)
     if key == "item_bar_hide":
@@ -622,6 +636,12 @@ def supports_option(code: bytes, key: str) -> bool:
     if key == "ultimate_move":         # the full mod's only (its row's `edition`): Heavenfall Beta carries no
         from core.gameplay.ultimate.ultimate import supports_ultimate     # gameplay/ultimate/
         return supports_ultimate(code)
+    if key == "button_icons":
+        from core.interface.button_icons.button_icons import supports_button_icons
+        return supports_button_icons(code)
+    if key == "ultimate_ring_style":
+        from core.interface.quest_layouts.quest_layouts import supports_quest_layouts
+        return supports_quest_layouts(code)
     if key == "scene_skip":
         from core.gameplay.scene_skip.scene_skip import supports_scene_skip
         return supports_scene_skip(code)
@@ -637,6 +657,7 @@ def _cheat_supports() -> dict[str, Any]:
     """The check of each cheat's hooks (core/cheats/), by the option key of its row. The modules import this one for
     the number of rows, so they are loaded when asked for."""
     from core.cheats.action_cancel.action_cancel import FLEX_OPTION, WHETSTONE_OPTION, supports_action_cancel
+    from core.cheats.anti_flinch.anti_flinch import OPTION as ANTI_FLINCH, supports_anti_flinch
     from core.cheats.aspect_ratio import CHEAT_ROW as ASPECT_ROW, supports_aspect_ratio
     from core.cheats.damage_multipliers.damage_multipliers import (
         CHEATS as DAMAGE_MULTIPLIERS, supports_damage_multipliers,
@@ -651,6 +672,7 @@ def _cheat_supports() -> dict[str, Any]:
     from core.cheats.smithy_skip.smithy_skip import CHEATS as SMITHY_SKIP, supports_smithy_skip
     from core.cheats.spirit_gauge.spirit_gauge import CHEATS as SPIRIT_GAUGE, supports_spirit_gauge
     return {**dict.fromkeys((FLEX_OPTION, WHETSTONE_OPTION), supports_action_cancel),
+            ANTI_FLINCH: supports_anti_flinch,
             **dict.fromkeys(MAP_SKILLS, supports_map_skills), **dict.fromkeys(QUEST_TIMERS, supports_quest_timers),
             **dict.fromkeys(DAMAGE_MULTIPLIERS, supports_damage_multipliers),
             **dict.fromkeys(GUARD_POINT, supports_guard_point), **dict.fromkeys(SPIRIT_GAUGE, supports_spirit_gauge),
@@ -672,9 +694,10 @@ def supports_mod_options(code: bytes) -> bool:
 def available_options(code: bytes, settings: Any, console: bool = False, cheats_gate: bool = False,
                       built_in: Collection[str] | None = None) -> list[str]:
     """The options the player's game can change during play, in the order of OPTION_IDS: the edition's
-    (gui_presets.json, `in_game`) and the page's own (page_only_options), the ones a 3DS can use when `console`, those
-    of a feature the run has (FEATURE_ROWS) and those whose hooks the executable has, but those the edition builds in
-    with no row (`built_in`, default gui_presets.json's: built_in_options). The Cheats group's only with the
+    (gui_presets.json, `in_game`), the installer's with a row (installer_rows) and the page's own (page_only_options),
+    the ones a 3DS can use when `console`, those of a feature the run has (FEATURE_ROWS) and those whose hooks the
+    executable has, but those the edition builds in with no row (`built_in`, default gui_presets.json's:
+    built_in_options). The Cheats group's only with the
     settings' `cheats_enabled`, or with `cheats_gate` (a 3DS title: the group always there, behind the launcher's flag,
     patch_mod_options)."""
     from core.app.presets import built_in_fields, in_game_fields
@@ -682,7 +705,7 @@ def available_options(code: bytes, settings: Any, console: bool = False, cheats_
     left_out = set(built_in_fields() if built_in is None else built_in)
     with_cheats = cheats_gate or getattr(settings, "cheats_enabled", False)
     cheats = cheat_options() if with_cheats else []     # the Cheats group: only with them
-    wanted = [key for key in (*in_game_fields(), *page_only_options(), *cheats)
+    wanted = [key for key in (*in_game_fields(), *installer_rows(), *page_only_options(), *cheats)
               if not (console and key in EMULATOR_ONLY) and key not in left_out
               and (key not in FEATURE_ROWS or getattr(settings, FEATURE_ROWS[key]))]
     return sorted((key for key in wanted if supports_option(code, key)), key=OPTION_IDS.__getitem__)
@@ -703,7 +726,7 @@ def page_gates(available: Collection[str], wheel: bool = False, cheats_gate: boo
     the same."""
     gated = [key for key in available if key in cheat_options()] if cheats_gate else []
     quality = [key for key in available if key in set(module)] if launcher else []
-    rows = {**LAUNCHER_ROWS, **dict.fromkeys(quality, LAUNCHER_OFF_QOL),
+    rows = {**dict.fromkeys(quality, LAUNCHER_OFF_QOL), **LAUNCHER_ROWS,
             **({WHEEL_ROW: LAUNCHER_OFF_QOL} if wheel and module else {})} if launcher else None
     return gated, quality, rows
 
@@ -734,7 +757,7 @@ def patch_mod_options(code: bytes, settings: Any, available: list[str], layout: 
     their own patch was given `launcher` too (music/jukebox/patch.py), and the page leaves out the rows of
     LAUNCHER_ROWS while their feature is off. `module` (with `launcher`): the quality-of-life module's options (the
     Beta's gui_presets.json install.modules), whose rows the page leaves out, and the Radial Menu's (WHEEL_ROW) with
-    `wheel`, and whose values are 0, the game's own, while the launcher's options have the module off
+    `wheel`, and whose values follow the game while the launcher's options have the module off
     (LAUNCHER_OFF_QOL); those `available` lacks are skipped. With `launcher` the game also keeps the mailbox MAILBOX,
     which the app's Mod Settings read and write (mod_mailbox.h; app_rows.py writes the rows file that names it).
     Refuses an executable where a site is not the game's word."""
@@ -813,6 +836,9 @@ def patch_mod_options(code: bytes, settings: Any, available: list[str], layout: 
     if "scene_skip" in available:   # the installer's switch and a row of the page: none of its bytes without them
         from core.gameplay.scene_skip.scene_skip import patch_scene_skip
         out = bytearray(patch_scene_skip(bytes(out), OPTION_IDS["scene_skip"], layout, launcher=launcher))
+    if "button_icons" in available:     # (the run adds the styles' texture: button_icons/art.py texture_files)
+        from core.interface.button_icons.button_icons import patch_button_icons
+        out = bytearray(patch_button_icons(bytes(out), layout))
     if "solo_hp" in available:      # a row of the page, no cheat: not behind Enable cheats or the launcher's flag
         from core.gameplay.difficulty.solo_hp import patch_solo_hp
         out = bytearray(patch_solo_hp(bytes(out), {"solo_hp": OPTION_IDS["solo_hp"]}, layout))
@@ -826,6 +852,7 @@ def patch_cheats_options(code: bytes, available: list[str], layout: Layout) -> b
     it (cheats/aspect_ratio.py CHEAT_ROW). Send All to Box comes after Hold A (patch_mod_options' quality-of-life rows,
     before this): its two calls are the ones Hold A's hooks take, which its stubs then call."""
     from core.cheats.action_cancel.action_cancel import FLEX_OPTION, NO_OPTION, WHETSTONE_OPTION, patch_action_cancel
+    from core.cheats.anti_flinch.anti_flinch import OPTION as ANTI_FLINCH, patch_anti_flinch
     from core.cheats.damage_multipliers.damage_multipliers import patch_damage_multipliers
     from core.cheats.eat_fast.eat_fast import patch_eat_fast
     from core.cheats.guard_point.guard_point import patch_guard_point
@@ -843,6 +870,8 @@ def patch_cheats_options(code: bytes, available: list[str], layout: Layout) -> b
     out = patch_smithy_skip(out, chosen, layout)
     out = patch_send_all_box(patch_instant_gather(out, chosen, layout), chosen, layout)
     out = patch_eat_fast(out, chosen, layout)
+    if ANTI_FLINCH in chosen:
+        out = patch_anti_flinch(out, layout)
     if FLEX_OPTION in chosen or WHETSTONE_OPTION in chosen:
         out = patch_action_cancel(out, layout, (chosen.get(FLEX_OPTION, NO_OPTION),
                                                 chosen.get(WHETSTONE_OPTION, NO_OPTION)))

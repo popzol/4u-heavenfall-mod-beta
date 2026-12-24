@@ -32,6 +32,7 @@ from core.game.files.gui.tex import (BITS_PER_PIXEL, ETC1A4, HEADER_SIZE, LA4, M
                                      TEX_TYPE_HASH, TILE, Tex, parse_tex)
 from core.install import hd_font
 from core.install.cityhash import city_hash64
+from core.interface.button_icons import art as button_icons
 
 GENERATED_FOLDER = "heavenfall_hd"   # inside the pack's folder: only what `adapt_pack` wrote
 PACK_CONFIG = "pack.json"
@@ -516,7 +517,8 @@ def adapt_pack(mods_dir: Path, romfs_dir: Path, open_game: Callable[[], GameFile
                 ready_of.setdefault(picture.texture, []).append(picture)
             new_naming, upside_down = _read_options(folder)
             written += _adapt_font(romfs_dir, pictures, new_naming, upside_down, generated, font)
-            textures = mod_textures(romfs_dir, open_game(), progress, beside={p.beside for p in chosen if p.beside})
+            textures = mod_textures(romfs_dir, open_game(), progress,
+                                    beside={button_icons.SHEET, *(p.beside for p in chosen if p.beside)})
             scale, hashes = None, {}
             work = [(name, base, mod) for name, base, mod in textures.changed]
             work += [(name, None, mod) for name, mod in textures.new
@@ -545,10 +547,27 @@ def adapt_pack(mods_dir: Path, romfs_dir: Path, open_game: Callable[[], GameFile
                     continue
                 if copy is not None:
                     written.append(copy)
+            for sheet, styled, regions in _restyled(textures):
+                try:
+                    copy = _adapt_texture(sheet, styled, pictures, new_naming, upside_down, generated, regions)
+                except READ_ERRORS as error:
+                    log.warning("HD texture pack: a style of the button icons was left out: %s", error)
+                    continue
+                if copy is not None:
+                    written.append(copy)
         _remove_our_files(generated, written)
     except READ_ERRORS as error:
         log.warning("HD texture pack: not adapted: %s", error)
     return written
+
+
+def _restyled(textures: ModTextures) -> list[tuple[bytes, bytes, list[ReadyPicture]]]:
+    """(the game's sheet of button pictures, as Button Icons leaves it in memory, the pictures it draws) of each of its
+    styles: no archive holds these, but the emulator names the picture by what is in memory."""
+    return [(sheet, styled, [ReadyPicture(button_icons.SHEET, path, region) for path, region in ready])
+            for name, data in textures.new if short_name(name) == short_name(button_icons.TEXTURE)
+            for sheet in [textures.neighbours.get(data, {}).get(button_icons.SHEET)] if sheet is not None
+            for styled, ready in button_icons.styled_sheets(sheet, data)]
 
 
 # ---- the pictures a program writes after it updated the mod itself --------------------------------------------------
@@ -601,7 +620,7 @@ def app_pictures(romfs_dir: Path, game: GameFiles, ready: Iterable[ReadyPicture]
     for picture in chosen:
         if picture.region is None:
             whole.setdefault(picture.texture, picture)
-    textures = mod_textures(romfs_dir, game, beside={p.beside for p in chosen if p.beside})
+    textures = mod_textures(romfs_dir, game, beside={button_icons.SHEET, *(p.beside for p in chosen if p.beside)})
     entries: list[dict] = []
     pictures: dict[Path, int] = {}
     known: dict[bytes, dict[str, str]] = {}
@@ -634,6 +653,9 @@ def app_pictures(romfs_dir: Path, game: GameFiles, ready: Iterable[ReadyPicture]
         same_shape = (base.width, base.height, base.format) == (mod.width, mod.height, mod.format)
         if same_shape and mod.format in EMULATOR_FORMAT:           # (`_adapt_texture`'s copies)
             keep +=[file_name(mod, texture_hash(mod, naming)) for naming in (False, True)]
+    for _, styled, _ in _restyled(textures):
+        mod = parse_tex(styled)
+        keep += [file_name(mod, texture_hash(mod, naming)) for naming in (False, True)]
     keep += [name for name in _font_copies(romfs_dir, font) if name not in keep]
     return {"format": APP_FORMAT, "version": APP_VERSION, "default_scale": listed.default_scale, "keep": keep,
             "textures": entries,

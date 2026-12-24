@@ -86,25 +86,29 @@ def android_fields() -> dict:
 
 def _run_for(name: str, overrides: dict | None = None):
     """(run, install_settings, undo): the edition's run and the settings its presets give, with `overrides` (installer
-    options' values) over the defaults. For an overlay, core.app.presets reads the overlay's presets from here until
-    `undo()`: the settings are made from them and the run reads them too (its modules, the intro skip's stop, the START
-    menu's page), as the exported edition's run reads its own."""
-    from core.app import presets
+    options' values) over the defaults. For an overlay, core.app.presets reads the overlay's presets and
+    core.app.edition reads the overlay's edition file from here until `undo()`: the settings are made from them and
+    the run reads them too (its modules, the intro skip's stop, the START menu's page and its edition-only features),
+    as the exported edition's run reads its own."""
+    from core.app import edition as edition_module, presets
     overlay = overlay_folder(name)
     if overlay is None:
         from core.app.pipeline import run
         return run, presets.install_settings({**presets.personal_defaults(), **(overrides or {})}), lambda: None
-    saved = presets.PRESETS_PATH, presets.DEFAULTS_PATH
+    saved = presets.PRESETS_PATH, presets.DEFAULTS_PATH, edition_module.EDITION_FILE
     module_name = f"core._edition_run_{name}"
 
     def undo() -> None:
-        presets.PRESETS_PATH, presets.DEFAULTS_PATH = saved
+        presets.PRESETS_PATH, presets.DEFAULTS_PATH, edition_module.EDITION_FILE = saved
         presets.load_presets.cache_clear()
+        edition_module.edition.cache_clear()
         sys.modules.pop(module_name, None)
 
     curated = overlay / CURATED
     presets.PRESETS_PATH, presets.DEFAULTS_PATH = curated / "gui_presets.json", curated / "gui_defaults.json"
     presets.load_presets.cache_clear()
+    edition_module.EDITION_FILE = curated / "edition.json"
+    edition_module.edition.cache_clear()
     try:
         settings = presets.install_settings({**presets.personal_defaults(), **(overrides or {})})
         spec = importlib.util.spec_from_file_location(module_name, overlay / "core" / "app" / "pipeline.py")

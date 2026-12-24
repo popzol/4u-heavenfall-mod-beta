@@ -33,11 +33,12 @@ from core.game.executable.titles import MH4U_EUR, MH4U_USA
 from core.game.files.gui.lyt import LYT_TYPE_HASH, LytFormatError, parse_lyt
 from core.interface.single_screen.layout.single_screen import LayoutSetting, place_layout
 from core.game.files.gui.tex import TEX_TYPE_HASH, TexFormatError, parse_tex
-from core.interface.game_gui import geometry
+from core.interface.game_gui import aspect, engine, geometry
 from core.interface.game_gui import strings as S
 from core.interface.game_gui.config import ARRANGEMENT_DIR, Arrangement, Block, Placement, Screen
 from core.interface.game_gui.recorder.checks import LayoutIndex, file_values, layout_folders, pair_group
 from core.interface.game_gui.snapshot import Group, Pane, Snapshot
+from core.interface.hud import anchors
 
 RENDER_SETTINGS = ARRANGEMENT_DIR / "render.json"
 TEXTURE_AT = 0x04            # a sprite's data object: its texture's index in the layout's table (the file's, measured)
@@ -81,6 +82,7 @@ class Assets:
         self._decoded: dict[tuple[str, str], np.ndarray | None] = {}
         self._pairs: dict[int, tuple] = {}
         self._fixed: dict[tuple[int, str], object] = {}
+        self._anchors: tuple | None = None
 
     def add_arc(self, label: str, arc) -> None:
         for entry in arc.entries:
@@ -150,6 +152,25 @@ class Assets:
             place_layout(copy, [], setting, self._arc_layouts.get(self._arc_of.get(id(layout)), {}))
             self._fixed[key] = copy
         return self._fixed[key]
+
+    def anchor_table(self, arrangement: Arrangement) -> aspect.AnchorTable:
+        """The aspect ratio's table (hud/anchors.py) of these layouts with the arrangement's fixes, as a run with it
+        makes it from its files."""
+        if self._anchors is None or self._anchors[0] is not arrangement:
+            rules, layouts, grounds = anchors.load_anchor_rules(), {}, []
+            for label, found in self._arc_layouts.items():
+                if anchors.MAP_ARC.fullmatch(Path(label).name):         # the minimap's: the executable moves them
+                    continue
+                for name, layout in found.items():
+                    if name not in layouts:
+                        layouts[name] = self.fixed(layout, arrangement.fixes.get(name))
+                        if anchors.BACKDROP_ARC.fullmatch(Path(label).name) and name not in anchors.hud_owned_layouts():
+                            grounds.append(layouts[name])
+            groups = {group for found in engine.wanted_groups(arrangement).values() for group in found}
+            entries = {**anchors.anchor_entries(layouts, rules, groups), **anchors.hud_entries(layouts)}
+            self._anchors = arrangement, aspect.AnchorTable(
+                anchors.anchor_table(entries, anchors._draw_fits(grounds, rules)), rules)
+        return self._anchors[1]
 
     def texture(self, name: str, near: str | None = None) -> np.ndarray | None:
         """The texture `name` as RGBA (height, width, 4): the copy in the ARC `near` first, else the first found; None
@@ -410,9 +431,15 @@ def draw(canvas: np.ndarray, item: Item) -> None:
     region[inside] = region[inside] * (1 - alpha) + np.clip(color[:, :3], 0.0, 1.0) * alpha
 
 
-def paint(items: Iterable[Item], screen: str, settings: RenderSettings) -> np.ndarray:
-    """`screen`'s picture (height, width, 3) of bytes: the items on it in draw order over the background."""
+def paint(items: Iterable[Item], screen: str, settings: RenderSettings,
+          picture: aspect.Picture | None = None) -> np.ndarray:
+    """`screen`'s picture (height, width, 3) of bytes: the items on it in draw order over the background. `picture`:
+    the top screen's of another aspect ratio, all of its box."""
     width, height = geometry.SCREEN_SIZES[screen]
+    if picture is not None and screen == "top":
+        left, top, right, bottom = picture.box
+        width, height = round(right - left), round(bottom - top)
+        items = [replace(item, corners=[(x - left, y - top) for x, y in item.corners]) for item in items]
     canvas = np.empty((height, width, 3), np.float64)
     canvas[:] = np.asarray(settings.background, np.float64) / 255.0
     for item in sorted((i for i in items if i.screen == screen), key=lambda i: i.key):
@@ -550,11 +577,62 @@ def _stretch(items: list[Item], screen: str) -> tuple[float, float, float, float
             top_height / (max(ys) - min(ys)))
 
 
+def _first_nulls(panes: list[Pane]) -> list[tuple[float, float]]:
+    """(x, scale) of a recorded group's first nulls, each the first child of the one above (aspect_ratio.c)."""
+    out = []
+    while panes and panes[0].kind == "null":
+        fields = panes[0].fields
+        out.append(((fields.get("position") or (0.0, 0.0))[0], (fields.get("scale") or (1.0, 1.0))[0]))
+        panes = panes[0].children
+    return out
+
+
+def _on_picture(items: list[Item], places: list[BlockPlace], table: aspect.AnchorTable, arrangement: Arrangement,
+                picture: aspect.Picture) -> tuple[list[Item], list[BlockPlace]]:
+    """The arranged items and places of the top screen on a picture of another aspect ratio: a block goes to the side
+    its place says (engine.py `_at_its_side`), any other group to its anchor's, and a backdrop grows from the middle."""
+    owned, moved, sides = anchors.hud_owned_layouts(), [], {}
+    for place in places:
+        followed = place.block.part and place.affine is not None and next(
+            (whole for whole in places if whole.block.id == arrangement.whole_of(place.block.id).id
+             and whole.affine is place.affine), None)
+        box, block = (followed or place).box, (followed or place).block
+        side = 0 if box is None or place.screen != "top" or block.layout in owned else anchors.blocks_side(
+            block.groups, box[0], box[2], table.rules)
+        sides[place.block.id] = side * picture.side_way, place
+        moved.append(place if place.box is None or not side else replace(place, box=tuple(
+            value + side * picture.side_way * (axis % 2 == 0) for axis, value in enumerate(place.box))))
+    ways: dict[int, tuple[float, float]] = {}
+    out = []
+    for item in items:
+        name = item.group.name or ""
+        if item.screen != "top" or table.world(name):
+            out.append(item)
+            continue
+        if id(item.group) not in ways:
+            x = (item.group.fields.get("position") or (0.0, 0.0))[0]
+            left, up = table.move(name, picture, x, _first_nulls(item.group.panes))
+            ways[id(item.group)] = -left, -up
+        right, down = ways[id(item.group)]
+        middle = geometry.screen_centre("top")
+        if item.block:
+            side, place = sides[item.block]
+            right += side
+            if place.affine is not None:
+                middle = place.affine.apply(*geometry.screen_centre(place.own_screen))
+        by_x, by_y = table.growth(name, item.pane.name or "", aspect.Picture(picture.in_use)) if item.pane else (1, 1)
+        out.append(replace(item, corners=[(middle[0] + by_x * (x - middle[0]) + right,
+                                           middle[1] + by_y * (y - middle[1]) + down) for x, y in item.corners]))
+    return out, moved
+
+
 def arrange(items: list[Item], snapshot: Snapshot, assets: Assets, arrangement: Arrangement,
-            mode: str = "single_screen") -> tuple[list[Item], Screen | None, list[BlockPlace], list[str]]:
+            mode: str = "single_screen", picture: aspect.Picture | None = None
+            ) -> tuple[list[Item], Screen | None, list[BlockPlace], list[str]]:
     """The items moved by the arrangement: the screen the shown groups match, each block shown at its final
     placement (hidden blocks left out), what is in no block left where the game put it; the fixes made first (their
-    hidden panes left out, their nudged ones moved, a backdrop stretched over the top screen, as the build does)."""
+    hidden panes left out, their nudged ones moved, a backdrop stretched over the top screen, as the build does).
+    `picture`: on a picture of another aspect ratio (`_on_picture`)."""
     shown = [g for g in snapshot.groups() if g.shown]
     names = {g.name for g in shown if g.name}
     warnings: list[str] = []
@@ -651,6 +729,8 @@ def arrange(items: list[Item], snapshot: Snapshot, assets: Assets, arrangement: 
         out.append(replace(item, corners=corners, screen=affine.target if affine else item.screen,
                            priority=item.priority if placement.priority is None else placement.priority,
                            block=block_id))
+    if picture is not None:
+        out, places = _on_picture(out, places, assets.anchor_table(arrangement), arrangement, picture)
     return out, screen, places, warnings
 
 

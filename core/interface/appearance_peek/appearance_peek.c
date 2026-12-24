@@ -18,7 +18,6 @@
  * A unit of the block mod_settings_code (blocks.py), with the screen kit. */
 
 #include "../screen_kit/screen_kit.h"
-#include "../mod_settings/launcher_options.h"
 
 #define PAD_HELD 0x340          /* the pad object: the GUI's buttons held */
 #define BUTTON_L 0x100
@@ -100,16 +99,11 @@ static int l_held(u32 scene, const u8 *menu)
         && (*(const u32 *)(pad + PAD_HELD) & BUTTON_L);
 }
 
-int mod_launcher_off(unsigned int bits);       /* mod_options.c: the launcher turned them all off (0 but on Android) */
-
-/* The five updates' call of FUN_00a8bb9c(scene, menu, mode). An Android build whose launcher has the quality-of-life
- * module off, which holds this, answers as the game alone: no cue, no hiding, as a build without it. */
+/* The five updates' call of FUN_00a8bb9c(scene, menu, mode), patched in single-screen mode. */
 u32 appearance_peek(u32 scene, u8 *menu, u32 mode)
 {
     struct peek_state *s = &appearance_peek_state;
 
-    if (mod_launcher_off(LAUNCHER_OFF_QOL))
-        return box_view_mode(scene, menu, mode);
     s->seen = 1;
     s->missed = 0;
     if (!s->shown)

@@ -1,0 +1,10 @@
+{
+ "description": "The player's own songs: the slots every build with the Jukebox has in its music queues and the limits of a song. first_id, slots and path are saved data's (a playlist and an assignment keep a slot's track id, first_id + slot; a song's file is found by its slot's path): never change them. slots is also the most songs a player can have. path: a slot's file in the RomFS, {slot} its number in three digits; no build ships a file there. index: the file that names the slots in use. rate: the songs' rate in Hz. limits: seconds (the longest song), name_units and name_px (a name's UTF-16 units and its width in the list's font), loop_seconds (the shortest loop). level_dbfs: the RMS level a song is scaled to when it is encoded, limited by its peak.",
+ "first_id": 384,
+ "slots": 128,
+ "path": "sound/bgm/custom/c{slot:03d}.mca",
+ "index": "sound/bgm/custom/songs.bin",
+ "rate": 32728,
+ "limits": {"seconds": 600, "name_units": 24, "name_px": 112, "loop_seconds": 8},
+ "level_dbfs": -17.0
+}

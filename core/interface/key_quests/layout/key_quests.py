@@ -10,10 +10,9 @@ numbers of the list's left tabs (same texture, boad001_GSM_NOMIP, and UVs; no te
   the rank's urgent quest needs;
 * `ui409_list_<n>_unlock`: the star in its own green: a quest whose clearing opens other quests.
 
-Both sit where the game draws the bubble, whose left edge they keep, and the bubble moves right by what the star takes,
-over the row's striped end as the cleared stamp is drawn, so the bubble and a star never overlap and nothing moves
-nearer the quest's title than the game's own bubble (each layout's own panes say where: MH4G's ui409 places its rows
-otherwise; the bubble's right edge stays inside the row's paper). The executable patch
+Both sit just right of the request bubble, over the row's striped end, within the row's paper. Each layout's own
+panes give the places (MH4G's ui409 places its rows differently). The bubble stays in its original position whether
+Quest Stars is on or off. The executable patch
 (interface/key_quests/executable/key_quests.py) shows one of them for a listed quest not yet cleared. Only the layout
 changes, so every ARC of an earlier step (the HUD size, the icons) is patched as it is.
 """
@@ -78,19 +77,13 @@ def _span(pane: Pane) -> tuple[float, float]:
     return min(xs), max(xs)
 
 
-def places(layout: Layout, row: int) -> tuple[float, float]:
-    """(the stars' x, the request bubble's new x) of row `row`, in layout units under the row's null: the star's left
-    edge at the bubble's, the bubble GAP pixels right of the star. Refused when the moved bubble leaves the row's
-    paper."""
-    pane = layout.find(bubble(row))
-    left, right = _span(pane)
-    move = STAR_SIZE[0] + GAP
+def _star_x(layout: Layout, row: int) -> float:
+    """Place the star after the request bubble, in layout units under the row's null."""
+    left = _span(layout.find(bubble(row)))[1] + GAP
     end = _span(layout.find(paper(row)))[1]
-    if right + move > end:
-        raise ValueError(f"row {row}: the bubble moved right by {move:g} pixels would end {right + move - end:g} "
-                         "pixels past the row's paper")
-    star = geometry.to_layout(SCREEN, left + STAR_SIZE[0] / 2, 0.0)[0]
-    return star, pane.position[0] - move
+    if left + STAR_SIZE[0] > end:
+        raise ValueError(f"row {row}: the star would end {left + STAR_SIZE[0] - end:g} pixels past the paper")
+    return geometry.to_layout(SCREEN, left + STAR_SIZE[0] / 2, 0.0)[0]
 
 
 def red_colors(star: Pane, stamp: Pane) -> list[tuple[int, int, int, int]]:
@@ -103,17 +96,13 @@ def red_colors(star: Pane, stamp: Pane) -> list[tuple[int, int, int, int]]:
 
 def patch_layout(raw: bytes) -> bytes:
     """The ui409 layout with each row's two hidden stars (`ui409_list_<n>_key` red, `ui409_list_<n>_unlock` green),
-    beside the cleared stamp in the tree and where the request bubble was on the screen, the bubble moved right of
-    them."""
+    beside the cleared stamp in the tree and right of the request bubble on the screen."""
     layout = parse_lyt(raw)
     star = layout.find(STAR)
     colors = {"key": red_colors(star, layout.find(STAMP_RED)), "unlock": list(star.colors)}
     for row in range(1, ROWS + 1):
         stamp = layout.find(clear_null(row))
-        star_at, bubble_at = places(layout, row)
-        pane = layout.find(bubble(row))
-        pane.position = (bubble_at, pane.position[1])
-        place = (star_at, stamp.position[1])
+        place = (_star_x(layout, row), stamp.position[1])
         behind = stamp
         for kind in KINDS:
             null = layout.insert_null(stamp.parent, stamp, mark_null(row, kind), place, visible=False, behind=behind)

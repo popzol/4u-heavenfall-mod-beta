@@ -955,23 +955,27 @@ static void book_in(u8 *save, const u8 *card)
 
 /* What heav_strip cleans in a card file (the book's gear and logs) in the save object's copies too: the load's reader
  * copied every card before the join's site. The Quest Pool's rows (SAVE_GUILD_QUEST_POOL: save + the book + 0xB5088,
- * FUN_002adc98 0x2ADDC8: 50 Guild Quests, B380) never strip. */
+ * FUN_002adc98 0x2ADDC8: 50 Guild Quests, B380) never strip. A field inside the sets block (the marks' region,
+ * B544) needs no copy: the reader copies the block (`bl card_sets_in`, the join's site 0x2ADDE8) after the join, from
+ * the cleaned card buffer, so the game puts the cleaned bytes into the save object itself. */
 #define FILE_QUEST_POOL 0x72118     /* the card file's */
 #define POOL_QUESTS     50
 #define POOL_STRIDE     0x130
 #define HEAV_PIECE(kind) ((kind) == HF_HEAV_REFS ? HF_HEAV_REF : (kind) == HF_HEAV_LOG ? HF_HEAV_LOG_SIZE : \
-                          HF_HEAV_GROUP_SIZE)
+                          (kind) == HF_HEAV_REGION ? HF_HEAV_REGION_BYTES : HF_HEAV_GROUP_SIZE)
+#define IN_SETS(at, end) ((at) >= SETS_AT && (end) <= SETS_AT + SETS_SIZE)
 #define HEAV_IN_COPIES(file, kind, at, count, stride, groups, group_stride, first, rule, strip) \
     && ((file) != HF_EXTRAS_CARD || !(strip) || ((at) >= FILE_BOOK && (at) + (group_stride) * ((groups) - 1) + (stride) * \
         ((count) - 1) + HEAV_PIECE(kind) <= FILE_BOOK + 100 * CARD_STRIDE) || ((at) >= FILE_QUEST_POOL && \
-        (at) + (stride) * ((count) - 1) + HEAV_PIECE(kind) <= FILE_QUEST_POOL + POOL_QUESTS * POOL_STRIDE))
+        (at) + (stride) * ((count) - 1) + HEAV_PIECE(kind) <= FILE_QUEST_POOL + POOL_QUESTS * POOL_STRIDE) || \
+        IN_SETS(at, (at) + (group_stride) * ((groups) - 1) + (stride) * ((count) - 1) + HEAV_PIECE(kind)))
 _Static_assert(1 HF_HEAV_FIELDS(HEAV_IN_COPIES), "a card field of heav.c outside the copies FUN_002adc98 makes");
 
 static void heav_card_in(u8 *save, const u8 *card)
 {
     u32 g = 0, i = 0, at;
 #define HEAV_IN(file, kind, at_, count, stride, groups, group_stride, first, rule, strip) \
-    if ((file) == HF_EXTRAS_CARD && (strip)) { \
+    if ((file) == HF_EXTRAS_CARD && (strip) && (at_) < SETS_AT) { \
         for (g = 0; g < (groups); g++) \
             for (i = 0; i < (count); i++) { \
                 at = (at_) + g * (group_stride) + i * (stride); \

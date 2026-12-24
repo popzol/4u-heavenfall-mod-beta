@@ -24,13 +24,23 @@ Heavenfall Beta moves the menus of the bottom screen to the top screen, locks on
 | **Steam Deck** (Azahar) | [The web installer or the Linux script](docs/install/steam_deck.md) |
 | **A real 3DS or New 3DS** (custom firmware) | [The Heavenfall Launcher app](docs/install/3ds.md) |
 
-On every platform you need **your own decrypted copy of Monster Hunter 4 Ultimate** (European or American; the update is optional, except for the Android app and the PC port, which need the game with its 1.1 update: the game's only update, which some programs show as version 1.1.0 (European) or 1.3.0 (American)). With an emulator (Azahar or Citra, through the program or the web installer), **your own decrypted Monster Hunter 4G 1.2 (Rev 1)** (the Japanese game) works too: the installer asks its language, English with Klark231's translation, which the mod brings by itself (you do not install his patch: if it is installed in the emulator, the program takes it out and keeps a copy, and the web installer asks you to uninstall it), or Japanese. The Heavenfall app and the 3DS launcher take only Monster Hunter 4 Ultimate. **Your own decrypted copy of Monster Hunter XX** (Japanese) is optional: with it, Layered Gear also has XX's looks and the Jukebox XX's songs. You can dump your games from a cartridge or a 3DS with custom firmware ([how to dump your games](https://3ds.hacks.guide/dumping-titles-and-game-cartridges.html)).
+On every platform you need **your own decrypted copy of Monster Hunter 4 Ultimate** (European or American). The Android app and the PC port also need its update:
+
+| | European game | American game |
+|---|---|---|
+| **Android app and PC port** | with the **European** 1.1 update (some programs show it as 1.1.0) | with the **American** 1.1 update (some programs show it as 1.3.0) |
+| **Emulator, web installer and 3DS** | the update is optional | the update is optional |
+
+The game and its update must be of the same region. **If the European game never started in the Android app 1.2.0**, update the app to 1.3.0 and let it build the game's code once more; your save stays.
+
+With an emulator (Azahar or Citra, through the program or the web installer), **your own decrypted Monster Hunter 4G 1.2 (Rev 1)** (the Japanese game) works too: the installer asks its language, English with Klark231's translation, which the mod brings by itself (you do not install his patch: if it is installed in the emulator, the program takes it out and keeps a copy, and the web installer asks you to uninstall it), or Japanese. The Heavenfall app and the 3DS launcher take only Monster Hunter 4 Ultimate. **Your own decrypted copy of Monster Hunter XX** (Japanese) is optional: with it, Layered Gear also has XX's looks and the Jukebox XX's songs. You can dump your games from a cartridge or a 3DS with custom firmware ([how to dump your games](https://3ds.hacks.guide/dumping-titles-and-game-cartridges.html)).
 
 > **Status:** Beta. It works with **Azahar** and **Citra** on PC, with the PC port (no emulator), with **Azahar** or the Heavenfall app on Android, and on a real 3DS through the launcher (without Single Screen Mode, which is for emulators only). It has not been tried on a real Steam Deck yet.
 
 ## What the mod adds
 
 - **Single Screen Mode** (emulators): every menu of the bottom screen on the top screen.
+  In chat, press Right from the second column, then Up or Down and A to choose a command.
 - **Lock-on with L**, **Kick on Select**, **holding A** to keep gathering, **faster text**, a **faster camera** and a **closer or farther camera**.
 - The START menu's third page opens **Hunters for Hire**, **Players** and **Hunter Search** without the touch screen; Hunters for Hire opens as a menu (the D-pad and A choose, B closes it), and in Hunter Search, X turns the search on or off.
 - **Damage numbers** over monsters, in three styles (off unless you switch them on).
@@ -41,8 +51,11 @@ On every platform you need **your own decrypted copy of Monster Hunter 4 Ultimat
 - A **weapon tree** at the Smithy: Forge Weapons shows each weapon class as a tree to forge and upgrade from.
 - A **World-style sharpness gauge** that shrinks as each colour wears down.
 - **Item marks**: a yellow star (white if you prefer) on upgraded items such as Mega Potions (two on level 3 ammo), and rare materials that glow on the quest rewards screen.
-- A **Jukebox** at your Housekeeper: one song or playlists of the game's music, played in the towns instead of their
-  own; with Monster Hunter XX's game, XX's monster, area, town and hall themes too.
+- A **Jukebox** at your Housekeeper and on the START menu's third page: one song or playlists of the game's music,
+  played in the towns instead of their own, and the music of your fights, for all of them, a map or one monster;
+  with Monster Hunter XX's game, XX's monster, area, town and hall themes too.
+- **Your own songs** in the Jukebox, up to 128, from any audio or video file: added in the Windows program's *My
+  songs* page, on the web installer or in the Android app (not on a 3DS).
 - **A smaller HUD**, from 90% to 50%.
 - **Layered Gear** at the Smithy: wear the look of any armor, weapon or Felyne gear over your own, with Monster Hunter XX's looks too, and the Wyporium's Rare Materials Exchange. Every item box puts on the looks you own, and its Sets line holds the game's Equipment Sets, Layered Sets and Combined Sets (an equipment set with a Layered Set, put on together). Your Guild Card shows your looks. Mod Settings can hide it for a character.
 - **Display options**: 3D, glow and blur off, frame rate, field of view and more.
@@ -50,7 +63,7 @@ On every platform you need **your own decrypted copy of Monster Hunter 4 Ultimat
 
 **Your save stays MH4U's.** The game still reads and writes MH4U's own save files, and once it has saved with room on the SD card they hold nothing MH4U does not know; what only Heavenfall Beta has (Layered Gear and its sets, your settings, the Jukebox) is kept in files of its own beside them. There is nothing to do: you can play MH4U in between, and saves made with the earlier Beta carry on, with the original kept as a backup. [Playing MH4U without the mod](docs/back_to_mh4u.md) takes a few clicks, on a 3DS too.
 
-Almost everything is changed during play: START menu, third page, **Mod Settings**. The installer only asks for Single Screen Mode, Layered Gear, the HUD size, the aspect ratio, the Jukebox and the cheats.
+Change most options during play on the third page of the START menu under **Mod Settings**. In **Interface → Menus**, each hunter can turn **Quest Stars** on or off. The emulator installers also let you leave quest stars out under **Options → Other / QoL**.
 
 The full list is in **[what the mod adds](docs/features.md)**, and every change in the **[changelog](CHANGELOG.md)**.
 
@@ -74,6 +87,7 @@ The full list is in **[what the mod adds](docs/features.md)**, and every change 
 - **Damage numbers:** their features and options follow PurplefinNeptuna's Monster Hunter Generations Ultimate mod "Damage Numbers"; the digits are drawn from Open Sans (SIL Open Font License 1.1).
 - **World-style sharpness gauge:** by Jamo (JamoMH), from the mod "MH4U MH4G World Style Sharpness Indicator"
 - **Fixed Advanced Quests cheat:** by Jamo (JamoMH), from his code "Quest Rotation Stabilizer / Advanced Quest Stabilizer"
+- **Anti Flinch** by Jamo (JamoMH), adapted from his EUR and USA codes.
 - **Skip Smithy Forging Animation:** by Zarios, from his codes "Skip Smithy forging animation" and "Restore Smithy forging animation"
 - **Eat and Drink Faster cheat:** the skill it answers for and the speeds were found by khorne-hub in the Android app 4u-native
 - **Long Sword Spirit Gauge (P3rd) cheat:** by QQ 207565704, ZiRan_ice and Caza_MH, from their codes "Long Sword Spirit Gauge MHP3rd Mod" (MH4U USA 1.1)

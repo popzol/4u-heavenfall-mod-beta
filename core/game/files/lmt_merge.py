@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import dataclasses
 import struct
-from typing import Callable, Iterable
+from typing import Callable, Iterable, Mapping
 
 from core.game.files.motion_list import ENTRY, HEADER, MAGIC, VERSION, MotionListError
 
@@ -235,26 +235,33 @@ def _append_motion(out: bytearray, data: bytes, offsets: tuple[int, ...], slot: 
 
 
 def merge_motions(target: bytes, source: bytes, slots: Iterable[int], *, events: str | EventTable = EVENTS_MH4U,
-                  still_root: Iterable[int] = ()) -> bytes:
+                  still_root: Iterable[int] = (), to: Mapping[int, int] | None = None) -> bytes:
     """`target` with the motions of `source`'s `slots` in the same slots of `target`, which must be empty. The new
     motions are appended after the target's last byte (entry, then block) and the header's offsets of the slots
     point at them; every other byte stays. `events`: EVENTS_MH4U (default) or EVENTS_KEEP, see the module, or a
     function (slot, frames, the table's file offset) -> the motion's event table, which goes where the others do.
-    `still_root`: slots (among `slots`) whose root-translation track is made static, so the motion plays in place."""
+    `still_root`: slots (among `slots`) whose root-translation track is made static, so the motion plays in place.
+    `to`: the target's slot of a source slot, where it is not the same (a motion of another list, or past the
+    target's slots); `events` and `still_root` still name the source's slot."""
     wanted = sorted(set(slots))
     still = set(still_root)
-    if not still <= set(wanted):
-        raise MotionListError(f"still root for {sorted(still - set(wanted))}: not among the slots merged")
+    moved = dict(to or {})
+    if not still <= set(wanted) or not set(moved) <= set(wanted):
+        raise MotionListError(f"still root or slots moved for {sorted((still | set(moved)) - set(wanted))}: not "
+                              "among the slots merged")
+    places = [moved.get(slot, slot) for slot in wanted]
+    if len(set(places)) != len(places):
+        raise MotionListError(f"two motions for one slot of the target: {places}")
     held, carried = _slot_offsets(target), _slot_offsets(source)
-    for slot in wanted:
-        if slot >= len(held):
-            raise MotionListError(f"slot {slot:#x}: the target has {len(held)} slots")
-        if held[slot]:
-            raise MotionListError(f"slot {slot:#x} of the target is not empty")
+    for slot, place in zip(wanted, places):
+        if not 0 <= place < len(held):
+            raise MotionListError(f"slot {place:#x} is outside the target's {len(held)} slots")
+        if held[place]:
+            raise MotionListError(f"slot {place:#x} of the target is not empty")
         if slot >= len(carried) or not carried[slot]:
             raise MotionListError(f"slot {slot:#x} of the source holds no motion")
     out = bytearray(target)
-    for slot in wanted:
-        struct.pack_into("<I", out, HEADER + 4 * slot,
+    for slot, place in zip(wanted, places):
+        struct.pack_into("<I", out, HEADER + 4 * place,
                          _append_motion(out, source, carried, slot, events, slot in still))
     return bytes(out)

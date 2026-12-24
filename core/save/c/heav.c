@@ -2,13 +2,16 @@
 (heav_tables.h, generated from it).
  *
  * As extras.c: the table is code (`field_get`), so the object holds no data section; GCC is kept from emitting
- * memset / memcpy calls, jump tables and lookup tables; no divide (a book card's number is counted out). */
+ * memset / memcpy calls, jump tables and lookup tables; no divide (a book card's number is counted out). The
+ * expedition records (field 19) are cleaned by the Everwood's guard (everwood_record.c, linked with this file) with a
+ * build that holds no new species and HF_HEAV_HOSTS as its hosts. */
 
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC optimize("no-tree-loop-distribute-patterns", "no-jump-tables", "no-tree-switch-conversion")
 #endif
 
 #include "heav.h"
+#include "everwood_record.h"
 
 typedef uint8_t u8;
 typedef uint16_t u16;
@@ -167,7 +170,7 @@ static u32 place_of(const struct field *f, u32 index, u32 *card)
     u32 n = index - f->first, group = 0;
     if (f->kind == HF_HEAV_RECORDS)
         return f->at + 2u * index;
-    if (f->kind == HF_HEAV_TAIL)
+    if (f->kind == HF_HEAV_TAIL || f->kind == HF_HEAV_REGION)
         return f->at;
     while (n >= f->count) {
         n -= f->count;
@@ -197,9 +200,22 @@ static u32 data_size(const struct field *f)
         size = 4;
     else if (f->kind == HF_HEAV_TAIL)
         size = HF_HEAV_TAIL_SIZE;
+    else if (f->kind == HF_HEAV_REGION)
+        size = HF_HEAV_REGION_BYTES;
+    else if (f->kind == HF_HEAV_EXPEDITION)
+        size = HF_HEAV_EXPEDITION_DATA;
     else
         size = 8;
     return size + (f->rule == HF_HEAV_BOOK ? 4u : 0u);
+}
+
+/* What MH4U holds of the expedition species: none of the new ones, and their hosts (written by code: no data) */
+static void mh4u_species(struct everwood_species *s)
+{
+    zero((u8 *)s, sizeof *s);
+#define HFH_HOST(species_, host_) s->host[(species_) - EVERWOOD_FIRST_NEW] = (u8)(host_);
+    HF_HEAV_HOSTS(HFH_HOST)
+#undef HFH_HOST
 }
 
 /* ---- what MH4U lacks -------------------------------------------------------------------------------------------- */
@@ -411,6 +427,13 @@ static int past(const u8 *file, const struct field *f, u32 index)
         return felyne_marks((u8 *)file + at, 0, 0);
     if (f->kind == HF_HEAV_QUEST_WORD)
         return (rd32(file + at) & HF_HEAV_QUEST_MASK) != 0;
+    if (f->kind == HF_HEAV_REGION)
+        return any(file + at, HF_HEAV_REGION_BYTES);
+    if (f->kind == HF_HEAV_EXPEDITION) {
+        struct everwood_species s;
+        mh4u_species(&s);
+        return everwood_lacks(file + at, &s);
+    }
     record_get(file, f, index, record);
     return any(record, 8);
 }
@@ -418,7 +441,11 @@ static int past(const u8 *file, const struct field *f, u32 index)
 static void clean_at(u8 *file, const struct field *f, u32 index)
 {
     u32 at = place_of(f, index, 0);
-    if (f->kind == HF_HEAV_REFS)
+    if (f->kind == HF_HEAV_EXPEDITION) {
+        struct everwood_species s;
+        mh4u_species(&s);
+        everwood_clean(file + at, file + at, &s);
+    } else if (f->kind == HF_HEAV_REFS)
         placeholder(file + at, file + at);
     else if (f->kind == HF_HEAV_LOG)
         log_clean(file + at);
@@ -435,6 +462,8 @@ static void clean_at(u8 *file, const struct field *f, u32 index)
         wr32(file + at, rd32(file + at) & ~HF_HEAV_QUEST_MASK);
     else if (f->kind == HF_HEAV_TAIL)
         zero(file + at, HF_HEAV_TAIL_SIZE);
+    else if (f->kind == HF_HEAV_REGION)
+        zero(file + at, HF_HEAV_REGION_BYTES);
     else {
         u8 none[8];
         zero(none, 8);
@@ -509,7 +538,17 @@ static u32 entry_data(struct crc *c, const u8 *file, const struct field *f, u32 
         wr32(p, rd32(file + at) & HF_HEAV_QUEST_MASK);
     else if (f->kind == HF_HEAV_TAIL)
         copy(p, file + at, HF_HEAV_TAIL_SIZE);
-    else
+    else if (f->kind == HF_HEAV_REGION)
+        copy(p, file + at, HF_HEAV_REGION_BYTES);
+    else if (f->kind == HF_HEAV_EXPEDITION) {   /* the CRC32 of the record as clean_at leaves it, then the record */
+        struct everwood_species s;
+        mh4u_species(&s);
+        everwood_clean(p + 4, file + at, &s);
+        crc_begin(c);
+        crc_add(c, p + 4, EVERWOOD_RECORD_SIZE);
+        wr32(p, crc_end(c));
+        copy(p + 4, file + at, EVERWOOD_RECORD_SIZE);
+    } else
         record_get(file, f, index, p);
     return data_size(f);
 }
@@ -942,6 +981,14 @@ int hf_heav_join(uint8_t *file, uint32_t size, const uint8_t *heav, uint32_t hea
                 } else if (f.kind == HF_HEAV_TAIL) {
                     if (!tail_past(file + at))
                         copy(file + at, was, HF_HEAV_TAIL_SIZE);
+                } else if (f.kind == HF_HEAV_REGION) {
+                    for (n = 0; n < HF_HEAV_REGION_BYTES; n++)
+                        file[at + n] |= was[n];
+                } else if (f.kind == HF_HEAV_EXPEDITION) {
+                    crc_begin(&c);              /* only while the record is the one the export left (no quest since) */
+                    crc_add(&c, file + at, EVERWOOD_RECORD_SIZE);
+                    if (crc_end(&c) == rd32(was))
+                        copy(file + at, was + 4, EVERWOOD_RECORD_SIZE);
                 }
             }
         }

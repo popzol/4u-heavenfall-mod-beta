@@ -1,13 +1,16 @@
 """Executable patches of the HUD size option, written for the update's code.bin (canonical).
 
-Minimap icons: the map layouts are shrunk by data towards the map's top-right
+Minimap icons: HUD Layout scales the whole drawing on the top screen, leaving
+the game's projection and zoom intact on both screens. Without HUD Layout,
+the map layouts are shrunk by data towards the map's top-right
 corner, but the code places the minimap icons (ui250) every frame for the
 full-size map, and likewise the visible circle of the stage map shown without
 the Map item. These eight call sites of FUN_006c40e0 (world -> map
 projection) are redirected to a wrapper (asm/minimap_wrapper.s) that maps the
 projected position the same way. With the minimap zoomed on the current area the
 same functions take an area's zoom and offset from FUN_005a5f14 instead, and the
-Everwood's whole map a fixed point per area from FUN_005a7bec: their calls go to
+Everwood's whole map a fixed point per area from FUN_005a7bec (the monsters) and
+FUN_005a7ca0 (the hunters and their companions): their calls go to
 minimap_zoom.c, which scales those the same way., and .
 
 Mount gauge: FUN_00b98454 moves the monster face (ui204_face) along the bar
@@ -22,6 +25,11 @@ sits beside it (the Gunlance's shells: x -20); they are scaled the same way.
 Talk windows: one layout (ui005) serves the villages, the Gathering Hall and the quests, so the data keeps them at
 full size under one null each (build.HUD_IN_QUEST), and talk_size.c, called each frame in place of sMhMain::frame's
 call of FUN_005a805c, gives those nulls the HUD size while the game mode is a quest's.
+
+The bowgun's scope: the game places "Reload", the siege mode's rounds and the loaded bullets under the crosshair, while
+the data and the aspect ratio hold their groups at the top left corner. scope_ammo.c, called in place of FUN_00b8105c's
+last call, keeps the three at the middle of the picture while the scope is up. The aspect ratio's patch makes it too
+(cheats/aspect_ratio.py): it moves the groups at every HUD size.
 
 Target switch (not part of the HUD size): FUN_00b94854 runs the touch-screen
 target camera panel and has a button shortcut test; it is redirected to
@@ -60,7 +68,7 @@ from core.game.executable.version_hooks import in_hole
 
 __all__ = ["BASE_ADDRESS", "CodePatchError", "bl_target", "encode_bl", "encode_branch", "face_params",
            "patch_hud", "patch_interface", "supports_target_switch", "patch_minimap_icons", "patch_mount_gauge",
-           "patch_sharpness_slide",
+           "patch_scope_ammo", "patch_sharpness_slide",
            "patch_talk_size", "patch_target_button", "patch_target_face", "supports_target_face", "talk_size_data"]
 
 CodePatchError = CodeSpaceError
@@ -79,10 +87,19 @@ ICON_CALLS = (
 AREA_ZOOM = 0x5A5F14
 ZOOM_CALLS = (0xB836A8, 0xB8F10C, 0xB95704, 0xB82E38, 0xB82EDC, 0xB87F40, 0xB8BB04, 0xB979BC)
 ZOOM_HALF = 64.0    # 128 * W/2 / W: the offset that moves the zoomed view's icons as the projection's W/2 does
-# FUN_00b954ec's call of FUN_005a7bec (the Everwood's fixed point of an area), which overwrites the players' projection
-# on map 13's whole-map view
+# The Everwood's fixed point of an area, which overwrites every icon's projection on map 13's whole-map view: the
+# monsters' (FUN_00b954ec's call of FUN_005a7bec) and the hunters', their Felynes' and the companions' (the calls of
+# FUN_005a7ca0, the same table's other two shorts). Address of the call -> (the game's function, minimap_zoom.c's)
 AREA_POINT = 0x5A7BEC
 POINT_CALL = 0xB959BC
+AREA_HUNTER_POINT = 0x5A7CA0
+HUNTER_POINT_CALLS = (
+    0xB82FA4, 0xB83320,  # FUN_00b87e74
+    0xB838D4,  # FUN_00b835e0
+    0xB8BCD0,  # FUN_00b8b9f8: the hunters
+)
+POINT_CALLS = {POINT_CALL: (AREA_POINT, "minimap_point"),
+               **dict.fromkeys(HUNTER_POINT_CALLS, (AREA_HUNTER_POINT, "minimap_hunter_point"))}
 # Literal pool of FUN_00b98454 (only read there): face x = START + STEP * progress.
 MOUNT_FACE_FLOATS = {0xB987D4: -98.0, 0xB987D8: 45.0}
 # Literal pool of FUN_00b9d0f0 (only read there), which places the sharpness group (ui202_kireaji) through
@@ -101,6 +118,10 @@ POPUP_UPDATE = 0x5A805C
 TALK_FRAME_CALL = 0xAF53D0
 TALK_WINDOWS = 6    # the windows talk_size_data holds (talk_size.c TALKS)
 GAME_MODES = 32     # the game control's byte +0x2B as bits of a word
+# FUN_00b8105c (the bowguns' and the Gunlance's ammunition, each frame): its last call, of FUN_00ba2794(bullets, row, in
+# the scope), once it has placed ui202_reload, ui202_tamakazu30 and ui202_b_tama
+SCOPE_AMMO_CALL = 0xB818D8
+AMMO_GROUPS_SHOW = 0xBA2794
 
 # L + D-pad up: the D-pad / C-stick actions are called from FUN_00b1cdf0 through asm/dpad_filter.s.
 DPAD_HOOK = 0xB1D0B0
@@ -151,7 +172,8 @@ def patch_minimap_icons(code: bytes, factor: float, layout: Layout | None = None
     circle, offset = MINIMAP_CIRCLE_OFFSET
     if len(out) < _offset(circle) + 4 or struct.unpack_from("<f", out, _offset(circle))[0] != offset:
         raise CodePatchError(f"unexpected value at {circle:#x}: not the update's executable")
-    for sites, callee in ((ICON_CALLS, PROJECT), (ZOOM_CALLS, AREA_ZOOM), ((POINT_CALL,), AREA_POINT)):
+    for sites, callee in ((ICON_CALLS, PROJECT), (ZOOM_CALLS, AREA_ZOOM), ((POINT_CALL,), AREA_POINT),
+                          (HUNTER_POINT_CALLS, AREA_HUNTER_POINT)):
         for site in sites:
             if bl_target(out, site) != callee:
                 raise CodePatchError(f"unexpected instruction at {site:#x}: not the update's executable")
@@ -164,7 +186,8 @@ def patch_minimap_icons(code: bytes, factor: float, layout: Layout | None = None
         layout.hook(out, site, "minimap_wrapper", calls=PROJECT)
     for site in ZOOM_CALLS:
         layout.hook(out, site, "minimap_zoom", calls=AREA_ZOOM)
-    layout.hook(out, POINT_CALL, layout.symbol("minimap_zoom", "minimap_point"), calls=AREA_POINT)
+    for site, (callee, name) in POINT_CALLS.items():
+        layout.hook(out, site, layout.symbol("minimap_zoom", name), calls=callee)
     struct.pack_into("<f", out, _offset(circle), offset * factor)
     return bytes(out)
 
@@ -221,10 +244,25 @@ def patch_talk_size(code: bytes, factor: float, layout: Layout | None = None) ->
     return bytes(out)
 
 
-def patch_hud(code: bytes, factor: float, layout: Layout | None = None) -> bytes:
-    """Every executable patch of the HUD size option."""
-    code = patch_sharpness_slide(patch_mount_gauge(patch_minimap_icons(code, factor, layout), factor), factor)
-    return patch_talk_size(code, factor, layout)
+def patch_scope_ammo(code: bytes, layout: Layout | None = None) -> bytes:
+    """`code` where the bowgun's "Reload", rounds and bullets stay under the scope's crosshair, whatever the HUD size
+    and the picture's shape do to their corner (scope_ammo.c, which reads both from the game's memory). The HUD size's
+    patch and the aspect ratio's both ask for it: nothing to do the second time."""
+    layout = layout or load_layout()
+    if bl_target(code, SCOPE_AMMO_CALL) == layout.address("scope_ammo"):
+        return bytes(code)
+    out = bytearray(code)
+    layout.place(out, "scope_ammo")
+    layout.hook(out, SCOPE_AMMO_CALL, "scope_ammo", calls=AMMO_GROUPS_SHOW)
+    return bytes(out)
+
+
+def patch_hud(code: bytes, factor: float, layout: Layout | None = None, *, hud_minimap: bool = False) -> bytes:
+    """HUD size patches. With HUD Layout's minimap the game projects every marker at native size."""
+    if not hud_minimap:
+        code = patch_minimap_icons(code, factor, layout)
+    code = patch_sharpness_slide(patch_mount_gauge(code, factor), factor)
+    return patch_scope_ammo(patch_talk_size(code, factor, layout), layout)
 
 
 def supports_target_switch(code: bytes) -> bool:
@@ -330,12 +368,12 @@ def patch_target_face(code: bytes, factor: float = 1.0, layout: Layout | None = 
 
 
 def patch_interface(code: bytes, factor: float, target_switch: bool = False, target_face: bool = False,
-                    edge: tuple[float, float] = NO_EDGE, gated: bool = False) -> bytes:
+                    edge: tuple[float, float] = NO_EDGE, gated: bool = False, *, hud_minimap: bool = False) -> bytes:
     """Every interface patch the randomizer's settings ask for: the HUD size (below 1), L + D-pad up, the target
     face (`edge`: the interface's size against the game's, scale.py). `gated`: the switch is a choice of the START
     menu's options (patch_target_button)."""
     if factor < 1:
-        code = patch_hud(code, factor)
+        code = patch_hud(code, factor, hud_minimap=hud_minimap)
     if target_switch:
         code = patch_target_button(code, gated=gated)
     if target_face:

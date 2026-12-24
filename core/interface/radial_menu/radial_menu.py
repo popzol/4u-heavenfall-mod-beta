@@ -200,7 +200,8 @@ def patch_radial_wheel(code: bytes, layout: Layout | None = None, settings: dict
     layout.place(out, DRAW_DATA, draw_data((settings or load_settings())["sector_to_slot"]))
     layout.hook(out, HOOK, STUB, calls=HOOK_CALLEE)
     layout.hook(out, PAD_HOOK, PAD_STUB, calls=PAD_HOOK_CALLEE)
-    layout.reserve(out, *VARIABLES)                     # in the extension's variables
+    # in the extension's variables; the last one the aspect ratio's, 0 without it (radial_draw.c root_follow)
+    layout.reserve(out, *VARIABLES, "aspect_side_rise")
     if launcher:
         layout.reserve(out, LAUNCHER_OPTIONS)
     return bytes(out)

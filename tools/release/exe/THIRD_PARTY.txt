@@ -10,6 +10,9 @@ Programs and libraries inside the _internal folder:
 * Qt for Python (PySide6) and Qt, used under the GNU LGPL version 3, https://www.qt.io/qt-for-python
   The Qt libraries are the unmodified files in _internal\PySide6; you may replace them with your own build.
   Their source code is at https://code.qt.io
+* FFmpeg (GNU LGPL version 2.1 or later), https://ffmpeg.org, the unmodified libraries that Qt for Python carries
+  (av*.dll and sw*.dll in _internal\PySide6), to read the audio and video files you add as songs
+* NumPy (BSD licence), https://numpy.org, with OpenBLAS (BSD licence), https://www.openblas.net, for those songs
 * PyInstaller (GPL version 2 with the exception that allows bundling any program), https://pyinstaller.org
 * python-zstandard and Zstandard (BSD licence), https://github.com/indygreg/python-zstandard, for Azahar's
   compressed game files

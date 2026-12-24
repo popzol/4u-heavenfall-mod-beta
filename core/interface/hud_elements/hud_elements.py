@@ -6,9 +6,9 @@ change shows at once. The choices are the hunter's, kept in the card file's tail
 Elements: the minimap (on an emulator only, since it needs every map layout in the mod), the Hunting Horn's songs
 (interface/horn_songs/, wherever the songs are) and the full mod's Ultimate Move ring (gameplay/ultimate/ring.py).
 
-* The minimap: the map layouts (every `MAP_ARC`, each language) and the map's icons (ui250 of core_quest.arc) get a
-  null around each root group's children (wrapper_name; wrap_minimap_files: after the HUD size scaled them, so a choice
-  scales the installed files); hud_minimap_frame gives the nulls the choice on the top screen.
+* The minimap: the map layouts (including MH4G's in stage ARCs) and the icons (ui250 of core_quest.arc) get a
+  null around each root group's children (wrapper_name, wrap_minimap_files). On the top screen hud_minimap_frame
+  scales them to the installed or chosen size. On the touch panel they stay at game size.
 * The songs: horn_songs.c places its list's null from the choice.
 
 The executable (the update's, canonical) changes in:
@@ -42,6 +42,7 @@ from core.game.executable.blocks import GAME_SYMBOLS, HUD_ELEMENTS_DATA_SIZE
 from core.game.executable.code_space import BASE_ADDRESS, CodeSpaceError, Layout, bl_target, load_layout
 from core.game.files.arc import parse_arc, write_arc
 from core.game.files.gui.lyt import LYT_TYPE_HASH, LytFormatError, Pane, name_hash, parse_lyt
+from core.interface.hud.scale import Anchor
 
 TUNING_FILE = CURATED_DIR / "hud_elements.json"
 CODE, DATA = "mod_settings_code", "hud_elements_data"
@@ -54,7 +55,7 @@ MAP_WRAPPERS = 8                # hud_elements.h HUD_MAP_WRAPPERS: a map layout'
 ICON_WRAPPERS = 24              # HUD_ICON_WRAPPERS: ui250's (22), named after the maps' (B200: the map's own groups
                                 # are told apart, their place the one every group is scaled about)
 MAX_WRAPPERS = MAP_WRAPPERS + ICON_WRAPPERS
-ELEMENT_DATA = struct.Struct("<7f4B")           # struct hud_element_data
+ELEMENT_DATA = struct.Struct("<7fB2bB")         # struct hud_element_data
 HEADER = struct.Struct(f"<{MAX_WRAPPERS}I4f")   # struct hud_data: the wrappers' hashes, the visible pixels
 TAIL = struct.Struct(f"<{MAX_SIZES}B6BH")       # the sizes, their count, the sample, the quest's mode, the moves, help
 WRAPPER = "hf_minimap"          # the nulls around each minimap root group's children (hud_minimap_frame): this, "_"
@@ -151,21 +152,29 @@ def sample_note_set(code: bytes | None) -> int:
     return best
 
 
+def anchor_sides(anchor: Anchor) -> tuple[int, int]:
+    """struct hud_element_data's side_x, side_y: the sides of the picture `anchor` keeps to, in the pixels' directions
+    (-1 left or top, 1 right or bottom, 0 neither; a layout's axes, the anchor's, are the other way round)."""
+    x, y = anchor.value or (0, 0)
+    return -x, -y
+
+
 def element_data(key: str, factor: float, edge: tuple[float, float]) -> bytes:
     """struct hud_element_data of the element `key` at the HUD size `factor` and the interface's `edge` (width, height
     against the game's): its installed scale, its top right corner in pixels where the install put it, its box at
-    scale 1, the minimap's corner in its layouts' coordinates; shown."""
+    scale 1, the minimap's corner in its layouts' coordinates; shown, and the sides of the picture it keeps to."""
     from core.interface.horn_songs import layout as horn
     width, height = edge
     shift_x, shift_y = HALF_WIDTH * (width - 1), HALF_HEIGHT * (height - 1)     # the HUD keeps to the corner
     if key == "minimap":
         return ELEMENT_DATA.pack(factor, SCREEN_WIDTH + shift_x, MINIMAP_TOP - shift_y, MINIMAP_SIDE,
-                                 MINIMAP_SIDE + horn.MINIMAP_OVERHANG, *MINIMAP_ANCHOR, 1, 0, 0, 0)
+                                 MINIMAP_SIDE + horn.MINIMAP_OVERHANG, *MINIMAP_ANCHOR, 1,
+                                 *anchor_sides(Anchor.TOP_RIGHT), 0)
     tuning = horn.load_tuning()
     left, top, right, bottom = horn.list_box(tuning, factor)
     scale = horn.list_scale(factor, tuning)
     return ELEMENT_DATA.pack(scale, right + shift_x, top - shift_y, (right - left) / scale, (bottom - top) / scale,
-                             0.0, 0.0, 1, 0, 0, 0)
+                             0.0, 0.0, 1, *anchor_sides(horn.ANCHOR), 0)
 
 
 def data_block(elements: Collection[str], factor: float = 1.0, edge: tuple[float, float] = (1.0, 1.0),
@@ -267,7 +276,8 @@ def wrap_arc(raw: bytes, names: Collection[str] | None = None, fallback: Pane | 
     """The ARC with every layout (or those of `names`) wrapped (wrap_layout, with `fallback` and `icons`)."""
     arc = parse_arc(raw)
     for entry in arc.entries:
-        if entry.type_hash == LYT_TYPE_HASH and (names is None or entry.name.split("\\")[-1] in names):
+        if entry.type_hash == LYT_TYPE_HASH and (
+                names is None or entry.name in names or entry.name.split("\\")[-1] in names):
             entry.data = wrap_layout(entry.data, fallback, icons)
     return write_arc(arc)
 
@@ -286,14 +296,12 @@ def _fallbacks(rom, files: Mapping[str, bytes]) -> dict[str, Pane]:
 
 def wrap_minimap_files(rom, files: Mapping[str, bytes]) -> Iterator[tuple[str, bytes]]:
     """(RomFS path, new ARC) of each language's core_quest.arc with its map icons' layout wrapped and of every map ARC
-    wrapped, each on `files`' copy when an earlier step made one (the HUD size's, scaled), else the game's. A map
+    wrapped, each on `files`' copy when an earlier step made one, else the game's. A map
     layout without a plain null of its own copies the icons' (ui250's) of its language."""
-    from core.interface.hud.build import MAP_ARC
+    from core.interface.hud.build import minimap_layouts
     fallbacks = _fallbacks(rom, files)
-    for path in rom.walk():
-        found = game_layout.split_lang_arc(path)
-        if found and MAP_ARC.fullmatch(found[1]):
-            yield path, wrap_arc(files.get(path) or rom.read(path), fallback=fallbacks[found[0]])
+    for path, lang, raw, names in minimap_layouts(rom, files):
+        yield path, wrap_arc(raw, names, fallback=fallbacks[lang])
     for lang in game_layout.languages():
         path = game_layout.lang_arc(lang, QUEST_ARC)
         yield path, wrap_arc(files.get(path) or rom.read(path), {MINIMAP_ICONS}, icons=True)
@@ -315,6 +323,6 @@ def wrap_new_map_files(rom, files: Mapping[str, bytes]) -> dict[str, bytes]:
 __all__ = ["CARD_AT", "CARD_BLOCK", "CODE", "DATA", "ELEMENTS", "ELEMENT_IDS", "HUD_HIDE_AT", "HUD_VARIANTS_AT",
            "HudElementsError", "ICON_WRAPPERS", "LOAD_AT", "MAP_WRAPPERS", "MAX_SIZES", "MAX_WRAPPERS", "MENU_HIDE_AT",
            "MENU_VARIANTS_AT", "STATE",
-           "STORE_AT", "WRAPPER", "available_elements", "data_block", "element_data", "load_tuning",
+           "STORE_AT", "WRAPPER", "anchor_sides", "available_elements", "data_block", "element_data", "load_tuning",
            "patch_hud_elements", "sample_note_set", "supports_hud_elements", "wrap_arc", "wrap_layout",
            "wrap_minimap_files", "wrap_new_map_files", "wrapper_hashes", "wrapper_name"]

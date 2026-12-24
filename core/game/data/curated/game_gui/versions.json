@@ -1,8 +1,19 @@
 {
-  "description": "What the arrangement does differently in a game other than MH4U: per game layout name (game_layout.GameLayout.name), `absent_groups` (root group -> why: the game's layout has none, so its blocks keep the groups the game has and a block with none is left out) and `parts` (a part block's panes where the game's layout names them otherwise). A group or pane missing from a game's layout that is not named here is an error.",
+  "description": "Differences by game layout. `absent_groups` maps missing root groups to reasons, `parts` lists each changed part's panes, `default_x` positions blocks whose width differs between games, and `places` sets fields of a block's place on one screen (screen id, block id, then the fields as in screens/) where the game's layout starts at another corner. A group or pane missing from a game's layout that is not named here is an error.",
   "mh4g": {
     "absent_groups": {
       "ui803_language_settei": "the Japanese game has one language: its title menu has no language setting"
+    },
+    "default_x": {
+      "ui804.copyright": 92,
+      "ui805.press": 128.5
+    },
+    "places": {
+      "weapon_guide": {
+        "ui239.page": {"x": 4.8},
+        "ui241.page": {"y": 40.0},
+        "ui242.page": {"x": 4.8}
+      }
     },
     "parts": {
       "ui804.logo": [

@@ -36,12 +36,18 @@ MONSTERS = {"Mizutsune": "Mizu.", "Alatreon": "Alatre.", "Glavenus": "Glave.", "
             "Hellblade": "Hell.", "Zornklingen": "Zorn.",
             "Soulseer": "Soul.", "Karmaseher": "Karma.", "Arcanum": "Arca.",
             # Thunderlord Zinogre (French "Feu-du-ciel" has no clean cut: its piece drops "du" in the record)
-            "Thunderlord": "Thunder.", "Donnerschlag": "Donner.", "Fulgur": "Ful.", "Tormenta": "Tormen."}
+            "Thunderlord": "Thunder.", "Donnerschlag": "Donner.", "Fulgur": "Ful.", "Tormenta": "Tormen.",
+            # Grimclaw Tigrex (Italian "Furor" is short already; "Tigrex" has no clean cut: it is in NEVER_CUT;
+            # French "Griffe-sombre" is cut like Boltreaver's "Prince-orage" ("Prin."): at the end of its first
+            # syllable; XX's own mid-syllable "Griffe-s" is written in full again by EXPANSIONS)
+            "Grimclaw": "Grim.", "Griffe-sombre": "Grif.", "Düsterklauen": "Düster.",
+            # Shogun Ceanataur (Ce-a-na-taur, the same word in every language: MH4U's own Ceanataur pieces keep theirs)
+            "Ceanataur": "Ceana."}
 
 # Monsters whose name is never abbreviated (Maccao is not abbreviated): a name that does not fit
 # loses a syllable of another word instead. A word holding one of these is never cut, in any language ("Maccao-Rest",
 # the German compound "GroßMaccaoLederhaut").
-NEVER_CUT = ("Maccao",)
+NEVER_CUT = ("Maccao", "Tigrex")
 
 # Words dropped first when a name is too long (the joining words of each language).
 FILLERS = {"eng": ("of",), "fre": ("de", "du", "des"), "ger": (),
@@ -50,8 +56,14 @@ FILLERS = {"eng": ("of",), "fre": ("de", "du", "des"), "ger": (),
 # Cuts the games' own texts (MH Generations') made inside a syllable, written in full again before the name is fitted.
 # Only the forms the ported monsters' names contain; the tests list any other (a new monster adds his).
 EXPANSIONS: dict[str, dict[str, str]] = {
-    "eng": {"Perf.": "Perfect"},        # XX's "Perf. Thunderlord Scrap"
-    "fre": {"Hallebar.": "Hallebarde", "Gem.dragon": "Gemme dragon", "Macc": "Maccao", "Astal": "Astalos"},
+    "eng": {"Perf.": "Perfect",         # XX's "Perf. Thunderlord Scrap"
+            # XX's own cuts of Grimclaw Tigrex's Felyne weapons (a space dropped, a letter dropped)
+            "GrimclawWhammer": "Grimclaw Whammer", "GrimclawWhammr": "Grimclaw Whammer"},
+    "fre": {"Hallebar.": "Hallebarde", "Gem.dragon": "Gemme dragon", "Macc": "Maccao", "Astal": "Astalos",
+            "Gr-sombre": "Griffe-sombre",       # MHGU's cut of Grimclaw Tigrex's Charge Blade
+            # XX's own cuts of his Felyne gear and Perfect Scrap ("Écraseur Griffe-s F", "Âme Griffe-s. X"); the form
+            # with the dot comes first so that its dot goes
+            "Griffe-s.": "Griffe-sombre", "Griffe-s": "Griffe-sombre"},
     "ger": {"VersengSchnurrhaa.": "VersengSchnurrhaare",
             # XX's own cuts of the Deviants' armor (a letter dropped, or no hyphen)
             "ZornklingenArmschien": "Zornklingen-Armschienen", "ZornklingenBeinschin": "Zornklingen-Beinschienen",

@@ -140,6 +140,8 @@ def build(game: str | Path, target: str | Path, personal: dict, language: str,
     with tempfile.TemporaryDirectory() as temporary:
         try:
             settings = presets.install_settings({**defaults, **chosen})
+            if not settings.jukebox:        # the page greys battle music out and keeps its value: nobody asked for it
+                settings = dataclasses.replace(settings, battle_music=False)
             if game_language in MH4G_LANGUAGES:
                 settings = dataclasses.replace(settings, mh4g_language=game_language)
             result = run(Path(game), Path(temporary) / "mod", settings, stage=announce,

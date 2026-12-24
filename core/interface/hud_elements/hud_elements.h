@@ -30,7 +30,10 @@ struct hud_element_data {
     float right, top;               /* the installed top right corner, top-screen pixels at the installed ratio */
     float width, height;            /* its box at scale 1.0, pixels */
     float anchor_x, anchor_y;       /* the minimap's: that corner in its groups' layout coordinates */
-    unsigned char shown, pad[3];    /* 1: the mod has the element's row */
+    unsigned char shown;            /* 1: the mod has the element's row */
+    signed char side_x, side_y;     /* the sides of the picture it keeps to, in the pixels' directions: -1 left or top,
+                                       1 right or bottom, 0 neither */
+    unsigned char pad;
 };
 
 struct hud_data {                   /* the block hud_elements_data (hud_elements.py data_block), 424 bytes */
@@ -68,7 +71,7 @@ extern const struct hud_data hud_elements_data;
 extern struct hud_state hud_elements_state;
 
 /* The element's size and place now: 1 with a choice, 0 for the installed ones. `ratio`: its size against the
- * installed one (the files are at the installed size, so this is what scales them), `dx`, `dy`: its move in
+ * installed one (the minimap multiplies this by its installed scale), `dx`, `dy`: its move in
  * top-screen pixels, right and down, kept inside the picture shown now (hud_keep_inside: a choice made on a wider
  * picture is drawn at a narrower one's edge, the choice kept). */
 int hud_element_place(int element, float *ratio, float *dx, float *dy);

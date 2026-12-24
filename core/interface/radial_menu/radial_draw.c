@@ -51,15 +51,17 @@
  *
  * The root null's place and scale come from the choices' position, size and text size (radial_draw.py wheel_places: at
  * the right and at the bottom left the wheel keeps to the screen's edges at every size, and a size that would leave the
- * screen is drawn at the largest that fits). The text size scales the 8 name nulls and the big name's null and moves
- * them so each name keeps to its diamond (radial_draw.py name_box): written with the root's place.
+ * screen is drawn at the largest that fits). Those places are the game's own frame's (400 x 240): on a wider or a
+ * taller picture (cheats/aspect_ratio.c) root_follow adds, every frame, what its sides moved. The text size scales the
+ * 8 name nulls and the big name's null and moves them so each name keeps to its diamond (radial_draw.py name_box):
+ * written with the root's place.
  *
  * A slot's craft mark (a plus of the game's item sheet at the top right of its picture) shows when its bit of the mask
  * the wheel last gave radial_mark_craftable is set and the slot has an item; the mask is 0 until the wheel gives one.
  *
  * Build: tools/build/build_code_space.py (arm-none-eabi-gcc, Thumb, a unit of radial_wheel.c's block; the game's
- * functions and variables are named in blocks.py GAME_SYMBOLS). Nothing here computes with floats: every value is
- * copied as its bits (radial_draw.py computes them).
+ * functions and variables are named in blocks.py GAME_SYMBOLS). Only root_follow computes with floats, in ARM: every
+ * other value is copied as its bits (radial_draw.py computes them).
  */
 
 typedef unsigned int u32;
@@ -170,6 +172,9 @@ extern const struct draw_data radial_draw_data;
 extern struct draw_state radial_draw_state;
 extern struct menu_state radial_menu_state;
 extern u32 gui_control, item_control, game_control, health_binder;
+extern float aspect_side_way;           /* cheats/aspect_ratio.c: how far the picture's left and right are past the
+                                           game's frame, 200 (w - 1); 0 without the aspect ratio */
+extern float aspect_side_rise;          /* ... and its top and bottom, 120 (h - 1) */
 extern char start_list_ui[];                                    /* the START menu's list binder */
 extern char start_menu[];                                       /* the START menu's object */
 
@@ -185,6 +190,7 @@ GAME void start_list_group(char *binder, u32 group, u32 shown);  /* FUN_00d94358
 int radial_choices(struct choices *out);                        /* radial_wheel.c: the character's choices */
 
 #define W(base, off) (*(volatile u32 *)((base) + (off)))
+#define F(base, off) (*(volatile float *)((base) + (off)))
 #define H(base, off) (*(volatile u16 *)((base) + (off)))
 #define B(base, off) (*(volatile u8 *)((base) + (off)))
 
@@ -407,15 +413,45 @@ static void null_place(u32 pane, const u32 *at, u32 scale)
     W(data, NULL_SCALE + 4) = scale;
 }
 
-/* The null's place and size: the centre, the right or the bottom left of the screen, at the chosen size; or one of
- * Edit Slots' layouts; and the names' nulls at the place's text size (the big name's moves to its slot in paint_mark) */
-static void paint_place(const struct panes *panes, u32 place)
+/* The root's x, y and scale of a place, in the game's own frame: the centre, the right or the bottom left of the
+ * screen, at the chosen size; or one of Edit Slots' layouts */
+static const u32 *place_at(u32 place)
 {
     const struct draw_data *draw = &radial_draw_data;
     u32 text = place_text(place), menu = (place - MENU_PLACE) % MENU_PLACES, quest = place % QUEST_PLACES;
-    const u32 *at = place >= MENU_PLACE ? draw->menu_place[text][menu / MAX_SIZES][menu % MAX_SIZES]
-                                        : draw->place[text][quest / MAX_SIZES < POSITIONS ? quest / MAX_SIZES : 0]
-                                                     [quest % MAX_SIZES];
+    return place >= MENU_PLACE ? draw->menu_place[text][menu / MAX_SIZES][menu % MAX_SIZES]
+                               : draw->place[text][quest / MAX_SIZES < POSITIONS ? quest / MAX_SIZES : 0]
+                                            [quest % MAX_SIZES];
+}
+
+/* The root where its place is on the picture in use, written every frame: the ratio can change in the game with the
+ * place as it was. The quest's group does not move by itself: at the right and at the bottom left the root goes with
+ * those edges. Edit Slots' group goes to the right with the list (aspect_ratio.c aspect_group_x): the small wheel
+ * stays beside it and the centred one takes that way back. A layout's x grows to the left and its y upwards. */
+ARM static void root_follow(u32 root, u32 place)
+{
+    u32 at = (u32)place_at(place), data = W(root, PANE_DATA);
+    float x = F(at, 0), y = F(at, 4);
+    if (place >= MENU_PLACE) {
+        if ((place - MENU_PLACE) % MENU_PLACES < MAX_SIZES)
+            x += aspect_side_way;
+    } else if (place % QUEST_PLACES / MAX_SIZES == POSITION_RIGHT) {
+        x -= aspect_side_way;
+    } else if (place % QUEST_PLACES / MAX_SIZES == POSITION_BOTTOM_LEFT) {
+        x += aspect_side_way;
+        y -= aspect_side_rise;
+    }
+    F(data, NULL_X) = x;
+    F(data, NULL_Y) = y;
+}
+
+/* The root's place and size, and the names' nulls at the place's text size (the big name's moves to its slot in
+ * paint_mark) */
+static void paint_place(const struct panes *panes, u32 place)
+{
+    const struct draw_data *draw = &radial_draw_data;
+    const u32 *at = place_at(place);
+    u32 text = place_text(place);
     null_place(panes->root, at, at[2]);
     for (u32 slot = 0; slot < SLOTS; slot++)
         null_place(panes->child[NAMES + slot], draw->name_at[text][slot], draw->text_scale[text]);
@@ -669,6 +705,8 @@ ARM void radial_frame(void)
     struct want want;
     observe(&want, state->hunter, &choices);
     draw(group, &panes, state, &want);
+    if (state->painted)
+        root_follow(panes.root, state->place);
     if (state->painted && !is_shown(group)) {   /* never the file's own picture: shown once painted */
         group_show(group, 1);
         gui_group_order(group, data->layer, data->priority);
@@ -820,6 +858,8 @@ ARM void radial_menu_wheel(const struct choices *c, u32 layout, u32 marked, u32 
         return;
     }
     draw(group, &panes, state, &want);
+    if (state->painted)
+        root_follow(root, state->place);
     menu_body(group, layout == LAYOUT_CENTRED);
     if (state->painted && !menu->shown) {       /* never the file's own picture: shown once painted */
         null_show(root, 1);

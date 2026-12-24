@@ -44,7 +44,8 @@ typedef int s32;
 #include "mod_mailbox.h"
 #include "../radial_menu/radial_choices.h"
 
-#define MOD_OPTIONS 64        /* mod_options.py MAX_OPTIONS (the Cheats gate's two words hold a bit for each) */
+#define MOD_OPTIONS 68          /* mod_options.py MAX_OPTIONS */
+#define MASK_WORDS ((MOD_OPTIONS + 31) / 32)
 #define ZONE_OPTIONS 52         /* mod_options.py ZONE_OPTIONS: the options that keep half a byte of the zone; the next
                                    ones are bit options, whose value is in mod_options_state.bit_values */
 #define BIT_BYTE 7              /* mod_options.py BIT_OPTION_BYTE, BIT_OPTION_SHIFT: the bit option's place, the item wheel's
@@ -96,7 +97,10 @@ enum {
     OPT_SCENE_SKIP = 58,            /* read by gameplay/scene_skip/scene_skip.c through mod_option_value */
     OPT_EAT_FAST = 59,              /* read by cheats/eat_fast/ through mod_option_value and mod_option_payload */
     OPT_SEAMLESS_COOP = 60,         /* the card zone's: read by gameplay/seamless_coop/ through mod_option_value */
-    OPT_MAP_ALWAYS_ON = 61          /* the card zone's: read by cheats/map_skills/ through mod_option_value */
+    OPT_MAP_ALWAYS_ON = 61,         /* the card zone's: read by cheats/map_skills/ through mod_option_value */
+    OPT_ANTI_FLINCH = 65,           /* card byte 14, low half. Slots 63 and 64 remain reserved. */
+    OPT_RING_STYLE = 66,            /* card byte 14, high half */
+    OPT_BUTTON_ICONS = 67           /* card byte 15, low half */
 };
 #define LOCK_ON_YES 1               /* Lock-On's values: 0 No, 1 Yes (L + D-pad up, the face, the hint), 2 Icon Only */
 
@@ -124,8 +128,8 @@ struct mod_option {             /* mod_options.py options_data */
  * file is read too (launcher_frame), with the same `retry`, and `module` names the options of the quality-of-life
  * module, 0 while the launcher's options have it off (LAUNCHER_OFF_QOL; their rows are off the page then). */
 struct cheats_gate {
-    u32 options[2];             /* bit n % 32 of word n / 32: option n at its default while the cheats are not allowed */
-    u32 module[2];              /* bit n % 32 of word n / 32: option n is 0 while the launcher has the module off */
+    u32 options[MASK_WORDS];    /* bit n % 32 of word n / 32: option n at its default while the cheats are not allowed */
+    u32 module[MASK_WORDS];     /* the options that follow the launcher's quality-of-life switch */
     u16 retry;                  /* the frames between two reads of the flag that got no answer */
     u16 launcher;               /* 1: the launcher's options are read into launcher_options; 0: never */
 };
@@ -161,7 +165,7 @@ struct mod_options_data {
     struct card_zone card;      /* last: the fields before it stay where they were */
 };
 
-_Static_assert(sizeof(struct mod_options_data) == 16 + MOD_OPTIONS * 4 + MOD_POOL * 10 + 20 + MOD_WIDE * 2 + 12,
+_Static_assert(sizeof(struct mod_options_data) == 16 + MOD_OPTIONS * 4 + MOD_POOL * 10 + 28 + MOD_WIDE * 2 + 12,
                "blocks.py MOD_OPTIONS_DATA_SIZE");
 
 struct cheats_allowed {         /* blocks.py: the variable cheats_allowed (a title with the gate reserves it) */
@@ -219,7 +223,7 @@ _Static_assert(__builtin_offsetof(struct mod_options_state, camera_state) == 100
 _Static_assert(__builtin_offsetof(struct mod_options_state, bit_values) == 104, "mod_options.py BIT_VALUES_AT");
 _Static_assert(__builtin_offsetof(struct mod_options_state, card_values) == 108, "mod_options.py CARD_VALUES_AT");
 _Static_assert(CARD_FIRST - ZONE_OPTIONS <= 4, "mod_options_state.bit_values");
-_Static_assert(sizeof(struct mod_options_state) <= 120, "blocks.py: the variable mod_options_state");
+_Static_assert(sizeof(struct mod_options_state) <= 124, "blocks.py: the variable mod_options_state");
 
 extern const struct mod_options_data mod_options_data;
 extern struct mod_options_state mod_options_state;
@@ -238,6 +242,8 @@ extern const u32 appearance_binds[];    /* FUN_005976a8's table of ui415's root 
 u32 group_find(u32 manager, const u32 *key);                /* FUN_00b045a8: a group's index by the name's hash */
 u32 group_at(u32 manager, u32 index);                       /* FUN_00b048f0: that group, 0 for none */
 void appearance_peek_frame(void);       /* interface/appearance_peek/appearance_peek.c: the cue's end */
+void anti_flinch_frame(int enabled);    /* cheats/anti_flinch/anti_flinch.c */
+void button_icons_frame(u32 style);     /* interface/button_icons/button_icons.c */
 void touch_rows_frame(void);            /* touch_rows.c: a touch row's screen, once the START menu is closed */
 int touch_rows_hire_menu(void);         /* touch_rows.c: Hunters for Hire runs as a menu */
 
@@ -303,7 +309,10 @@ static void card_seal(u8 *zone)
 /* A mod with the Cheats group's gate (a 3DS title's): some option is gated */
 static int cheats_gated(void)
 {
-    return (mod_options_data.gate.options[0] | mod_options_data.gate.options[1]) != 0;
+    for (int i = 0; i < MASK_WORDS; i++)
+        if (mod_options_data.gate.options[i])
+            return 1;
+    return 0;
 }
 
 /* The flag file has allowed the cheats this launch (always 0 in a mod without the gate, which never reads it) */
@@ -318,19 +327,25 @@ int mod_cheats_allowed(void)
 int mod_launcher_off(unsigned int bits)
 {
     bits &= ~ENTRY_HIDDEN;      /* the Caravan's bit is no launcher option any more */
-    return mod_options_data.gate.launcher && bits &&
-           (!launcher_options.answered || (launcher_options.off & bits) == bits);
+    if (!mod_options_data.gate.launcher || !bits)
+        return 0;
+    /* Scene Skip has its own switch and also goes off with the whole module. A list goes only
+     * when every switch represented in it is off. */
+    unsigned int off = launcher_options.off;
+    if (off & LAUNCHER_OFF_QOL)
+        off |= LAUNCHER_OFF_SCENE_SKIP;
+    return !launcher_options.answered || (off & bits) == bits;
 }
 
 /* The value option `id` is held at whatever the character chose, -1 for none: a gated cheat's default while the cheats
  * are not allowed (a cheat's default is the game's own); in an Android build whose launcher has the quality-of-life
- * module off, the module's options' first value (as a build without the module: the game's own) */
+ * module off, the game's own value (the first choice except for the original honing glow) */
 static int forced_value(int id)
 {
     const struct cheats_gate *gate = &mod_options_data.gate;
 
     if (gate->launcher && (gate->module[id >> 5] >> (id & 31) & 1) != 0 && launcher_turned_off(LAUNCHER_OFF_QOL))
-        return 0;
+        return id == OPT_HONING_GLOW;
     if ((gate->options[id >> 5] >> (id & 31) & 1) != 0 && !mod_cheats_allowed())
         return mod_options_data.options[id].default_value;
     return -1;
@@ -774,6 +789,10 @@ void mod_frame(void)
     state->camera_rest = camera_distance(CAMERA_REST, payload_of(OPT_DISTANCE)[0]);
     state->camera_event = camera_distance(CAMERA_EVENT, payload_of(OPT_DISTANCE)[0]);
     state->camera_state = camera_distance(CAMERA_STATE, payload_of(OPT_DISTANCE)[0]);
+    if (mod_options_data.options[OPT_ANTI_FLINCH].count)
+        anti_flinch_frame(mod_option_value(OPT_ANTI_FLINCH));
+    if (mod_options_data.options[OPT_BUTTON_ICONS].count)
+        button_icons_frame(mod_option_value(OPT_BUTTON_ICONS));
     appearance_peek_frame();
     touch_rows_frame();
 }

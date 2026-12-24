@@ -100,11 +100,14 @@ import json
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from functools import cache
+from math import ceil
 from pathlib import Path
 
+from core.cheats.aspect_table import cheat_ratio, menu_ratios
 from core.game.files import game_layout
 from core.game.files.arc import ArcEntry, parse_arc, write_arc
 from core.game.data.paths import CURATED_DIR
+from core.interface.game_gui import geometry
 from core.interface.hud.build import GameFiles
 from core.game.files.gui.lanl import LANL_TYPE_HASH, Animations, Property, parse_lanl
 from core.game.files.gui.lyt import CONTAINERS, LYT_TYPE_HASH, MAX_DEPTH, Layout, Pane, PaneKind, name_hash, parse_lyt
@@ -123,7 +126,9 @@ LAYER_PREFIX = "ss_"     # the name of a layer's sprite is this and the image's 
 # bands"), the Wyceum's (v05a00_map.arc: ui455 and ui456, which only the game GUI engine places); a stage ARC of
 # STAGE_LAYOUTS places only the curated layouts it names (the rooms
 # hold the Camaradas' board, ui480 / ui481, and the Palico menus', ui470 / ui471 and the clothes chooser ui415, which
-# the creation's binder table puts on the top screen there too: it takes the title's setting, "The Palico menus")
+# the creation's binder table puts on the top screen there too: it takes the title's setting, "The Palico menus").
+# Left out: core_end2.arc, the ending scene's, with a copy of the help menu ui560: only the town's and the quests'
+# loaders bind that menu (FUN_002a43a8), the ending's scene does not
 ARCS = ("core_lobby.arc", "core_common.arc", "core_title.arc", "core_dlc.arc", "core_arena.arc",
         "v00a00_map.arc", "v05a01_map.arc", "v05a02_map.arc", "v00a01_map.arc", "v03a01_map.arc", "v04a00_map.arc",
         "v05a00_map.arc", "monnyan_core.arc")
@@ -189,7 +194,7 @@ class Layer:
 @dataclass(frozen=True)
 class Band:
     """A new sprite, a copy of the layout's sprite `pane`, sized and placed over `box` (left, top, right, bottom:
-    top-screen pixels of the 400 x 240 screen; it may run past it, since a picture of another shape shows more) and
+    top-screen pixels of the 400 x 240 screen; it may lie past it, since a picture of another shape shows more) and
     tinted `color` (RGBA of its four corners): a strip of one colour made from a sprite the layout has (opaque ones: the
     texture's alpha stays). `pane` itself stays as it is (`hide` clears it)."""
     pane: str
@@ -315,19 +320,22 @@ def _load_bands(records: object, name: str) -> tuple[Band, ...]:
     if not isinstance(records, list):
         raise ValueError(f"single_screen.json, {where}: must be a list of {{pane, box, color}}")
     bands = []
+    sizes = [ratio.factors()[1:] for ratio in (*menu_ratios(), cheat_ratio())]
+    half_width = SCREEN_HALF_WIDTH * max(width for width, _ in sizes)
+    half_height = SCREEN_HALF_HEIGHT * max(height for _, height in sizes)
     for record in records:
         if not isinstance(record, dict) or not {"pane", "box"} <= set(record) <= _BAND_KEYS:
             raise ValueError(f"single_screen.json, {where}: each needs pane and box, and may have color")
         if not isinstance(record["pane"], str):
             raise ValueError(f"single_screen.json, {where}: pane must be a name")
         box = record["box"]
-        width, height = 2 * SCREEN_HALF_WIDTH, 2 * SCREEN_HALF_HEIGHT
         if (not isinstance(box, list) or len(box) != 4
                 or any(isinstance(v, bool) or not isinstance(v, int | float) for v in box)
                 or not box[0] < box[2] or not box[1] < box[3]
-                or box[0] >= width or box[2] <= 0 or box[1] >= height or box[3] <= 0):
+                or box[0] >= SCREEN_HALF_WIDTH + half_width or box[2] <= SCREEN_HALF_WIDTH - half_width
+                or box[1] >= SCREEN_HALF_HEIGHT + half_height or box[3] <= SCREEN_HALF_HEIGHT - half_height):
             raise ValueError(f"single_screen.json, {where}: box must be [left, top, right, bottom] pixels that meet "
-                             f"the {width:g} x {height:g} top screen, right and bottom past left and top")
+                             "the picture of an offered ratio, right and bottom past left and top")
         color = record.get("color", [0, 0, 0, 255])
         if not isinstance(color, list) or len(color) != 4:
             raise ValueError(f"single_screen.json, {where}: color must be 4 numbers (RGBA)")
@@ -854,7 +862,7 @@ def _cover_screen(layout: Layout, name: str) -> None:
         else:
             pane.position = (x * scale[0], y * scale[1])
         if pane.size is not None and pane.kind != PaneKind.NULL:
-            pane.size = (pane.size[0] * scale[0], pane.size[1] * scale[1])
+            pane.size = geometry.grown_size(pane, *scale)
 
 
 def priority_offsets(layout: Layout, setting: LayoutSetting) -> dict[int, int]:
@@ -981,13 +989,18 @@ def keyboard_backdrop_width(path: Path = SETTINGS_FILE) -> int:
     return width
 
 
-def keyboard_backdrop_files(rom: GameFiles, width: int | None = None) -> dict[str, bytes]:
+def keyboard_backdrop_files(rom: GameFiles, width: int | None = None, aspect: bool = False) -> dict[str, bytes]:
     """(RomFS path -> ARC) of the name keyboard's Common.arc with its backdrop window widened to `width` (the curated
     one by default; the window stays centred, so it grows to both sides), for each region's folder the game has. The
     keyboard's layouts are 320 wide and sit in the middle of the 400-wide top screen, where the scene shows at the
-    sides. A width of 320 changes nothing. Raises KeyError when the layout or its window is not there, ValueError when
-    the game has no keyboard archive."""
-    width = keyboard_backdrop_width() if width is None else width
+    sides. `aspect`: the picture's ratio can change in the game (the aspect option), so the window covers the widest and
+    the tallest one, whatever the installed one is. A width of 320 changes nothing. Raises KeyError when the layout or
+    its window is not there, ValueError when the game has no keyboard archive."""
+    width, height = keyboard_backdrop_width() if width is None else width, 0
+    if aspect:
+        sizes = [ratio.factors() for ratio in (*menu_ratios(), cheat_ratio())]
+        width = max(width, ceil(2 * SCREEN_HALF_WIDTH * max(w for _, w, _ in sizes)))
+        height = ceil(2 * SCREEN_HALF_HEIGHT * max(h for _, _, h in sizes))
     if width <= 320:
         return {}
     out = {}
@@ -1003,7 +1016,7 @@ def keyboard_backdrop_files(rom: GameFiles, width: int | None = None) -> dict[st
             raise KeyError(f"{path}: no layout {layout_name}")
         layout = parse_lyt(entries[layout_name].data)
         pane = layout.find(pane_name)
-        pane.size = (float(width), pane.size[1])
+        pane.size = (float(width), max(pane.size[1], float(height)))
         entries[layout_name].data = layout.to_bytes()
         out[path] = write_arc(arc)
     if not out:

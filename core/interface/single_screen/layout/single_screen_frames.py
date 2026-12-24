@@ -26,11 +26,18 @@ The curated `frames` of single_screen.json:
   move. The block goes in a straight line from the frame (at 5:3) to the first one, from one to the next, and keeps the
   last on a wider picture, so a panel uses the room a wider picture leaves (the quality goal that every screen looks
   good at every ratio). The mod's ratios are a few fixed widths, so two points at neighbouring ones
-  change a scene's arrangement between them with nothing in between. A scene's lists may name `PROMPT_RULE`
-  ("yes/no prompt"), true while a yes / no prompt of ui006 is open (the block's own test, as for `prompt_off`).
+  change a scene's arrangement between them with nothing in between; and `hud` (optional): HUD size ("100", in
+  percent) -> the whole frame in a mod installed with that size, for a panel between HUD elements that leave it less
+  room the bigger they are (docs/bugs, B261); a size it does not name takes the frame itself. A scene's lists may
+  name `PROMPT_RULE`
+  ("yes/no prompt"), true while a yes / no prompt of ui006 is open (the block's own test, as for `prompt_off`);
+* `overlays` (optional): scenes of the same form, chosen apart from `scenes` (the first of them that fits), for sets of
+  their own: the page counters and the facility's sign, which several menus share and which can be up over any scene
+  (the help window opens over every menu).
 """
 
 import json
+from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -39,8 +46,8 @@ from core.game.files.gui.lyt import Layout, Pane
 
 SETTINGS_FILE = CURATED_DIR / "single_screen.json"
 FRAME_SUFFIX = "_frame"      # the null each framed root group holds everything in
-MAX_SCENES = 19              # the block's tables (interface/single_screen/executable/single_screen_frames.py)
-MAX_SETS = 18
+MAX_SCENES = 29              # the block's tables (interface/single_screen/executable/single_screen_frames.py)
+MAX_SETS = 22
 MAX_RULES = 64               # distinct group names the scenes read: one bit each, in two words
 MAX_NAMES = 160              # distinct group names in the block's table (the scenes' and the sets')
 MAX_WIDE = 32                # wide points of every frame, in the block's table
@@ -102,11 +109,16 @@ class FrameScene:
 @dataclass(frozen=True)
 class Frames:
     """The curated `frames`: the sets (name, root groups), the scenes in order, the layouts framed in some ARCs only,
-    and the sets left alone while a yes / no prompt is open."""
+    the sets left alone while a yes / no prompt is open, and the overlays, scenes chosen apart for sets of their own."""
     sets: tuple[tuple[str, tuple[str, ...]], ...] = ()
     scenes: tuple[FrameScene, ...] = ()
     only_in: tuple[tuple[str, tuple[str, ...]], ...] = ()
     prompt_off: tuple[str, ...] = ()
+    overlays: tuple[FrameScene, ...] = ()
+
+    def overlay(self, shown) -> FrameScene | None:
+        """The first overlay that fits the groups `shown`, or None: chosen apart from the scene."""
+        return next((scene for scene in self.overlays if scene.fits(shown)), None)
 
     def scene(self, shown) -> FrameScene | None:
         """The first scene that fits the groups `shown` (the block's choice; `PROMPT_RULE` among them while a yes / no
@@ -122,7 +134,7 @@ class Frames:
     def rules(self) -> tuple[str, ...]:
         """The distinct group names the scenes read, in order of first use: bit n of the block's masks is name n."""
         names: list[str] = []
-        for scene in self.scenes:
+        for scene in (*self.scenes, *self.overlays):
             for name in (*scene.all, *scene.any, *scene.none):
                 if name not in names:
                     names.append(name)
@@ -157,7 +169,14 @@ def _place(value: dict, where: str) -> tuple[float, tuple[float, float]]:
     return float(scale), (float(at[0]), float(at[1]))
 
 
-def _frame(value: object, where: str) -> Frame:
+def _frame(value: object, where: str, hud_size: str = "") -> Frame:
+    if isinstance(value, dict) and "hud" in value:
+        sizes = value["hud"]
+        if not isinstance(sizes, dict) or not all(size.isdigit() for size in sizes):
+            raise ValueError(f"{where}, hud: HUD size in percent -> frame")
+        own = {size: _frame(item, f"{where}, hud {size}") for size, item in sizes.items()}
+        base = _frame({key: item for key, item in value.items() if key != "hud"}, where)
+        return own.get(hud_size, base)
     if not isinstance(value, dict) or not {"scale", "at"} <= set(value) <= {"scale", "at", "way", "wide"}:
         raise ValueError(f"{where}: scale and at (and way, wide), nothing else")
     scale, at = _place(value, where)
@@ -177,15 +196,32 @@ def _frame(value: object, where: str) -> Frame:
     return Frame(scale, at, way, tuple(points))
 
 
-def frame_settings(path: Path = SETTINGS_FILE) -> Frames:
-    """The curated `frames` of single_screen.json (none: no frames)."""
+def _scenes(items: list, names: Collection[str], where: str, hud_size: str) -> tuple[FrameScene, ...]:
+    scenes = []
+    for item in items:
+        if not isinstance(item, dict) or set(item) != {"name", "all", "any", "none", "frames"} or not isinstance(
+                item["name"], str):
+            raise ValueError(f"{where}, scenes: name, all, any, none and frames each")
+        at = f"{where}, scene {item['name']}"
+        if not isinstance(item["frames"], dict) or any(name not in names for name in item["frames"]):
+            raise ValueError(f"{at}, frames: set name -> frame (the sets: {', '.join(names)})")
+        scenes.append(FrameScene(item["name"], _names(item["all"], f"{at}, all"), _names(item["any"], f"{at}, any"),
+                                 _names(item["none"], f"{at}, none"),
+                                 tuple((name, _frame(value, f"{at}, frames, {name}", hud_size))
+                                       for name, value in item["frames"].items())))
+    return tuple(scenes)
+
+
+def frame_settings(path: Path = SETTINGS_FILE, hud_size: str = "") -> Frames:
+    """The curated `frames` of single_screen.json (none: no frames), as a mod with the HUD at `hud_size` percent has
+    them ("": the sizes with no frame of their own)."""
     record = json.loads(Path(path).read_text(encoding="utf-8")).get("frames")
     if record is None:
         return Frames()
     where = "single_screen.json, frames"
     if not isinstance(record, dict) or not {"sets", "scenes"} <= set(record) <= {"sets", "scenes", "only_in",
-                                                                                 "prompt_off"}:
-        raise ValueError(f"{where}: sets and scenes (and only_in, prompt_off), nothing else")
+                                                                                 "prompt_off", "overlays"}:
+        raise ValueError(f"{where}: sets and scenes (and only_in, prompt_off, overlays), nothing else")
     sets, seen = [], set()
     if not isinstance(record["sets"], dict) or not 0 < len(record["sets"]) <= MAX_SETS:
         raise ValueError(f"{where}, sets: 1 to {MAX_SETS} names -> root groups")
@@ -199,26 +235,21 @@ def frame_settings(path: Path = SETTINGS_FILE) -> Frames:
     if not isinstance(only_in, dict):
         raise ValueError(f"{where}, only_in: layout -> ARC names")
     only = tuple((layout, _names(arcs, f"{where}, only_in, {layout}")) for layout, arcs in only_in.items())
-    scenes = []
-    if not isinstance(record["scenes"], list) or not 0 < len(record["scenes"]) <= MAX_SCENES:
-        raise ValueError(f"{where}, scenes: a list of 1 to {MAX_SCENES}")
+    scenes, overlays = record["scenes"], record.get("overlays", [])
+    if not isinstance(scenes, list) or not isinstance(overlays, list) or not scenes \
+            or len(scenes) + len(overlays) > MAX_SCENES:
+        raise ValueError(f"{where}, scenes: a list of at least 1, with the overlays at most {MAX_SCENES}")
     names = dict(sets)
-    for item in record["scenes"]:
-        if not isinstance(item, dict) or set(item) != {"name", "all", "any", "none", "frames"} or not isinstance(
-                item["name"], str):
-            raise ValueError(f"{where}, scenes: name, all, any, none and frames each")
-        at = f"{where}, scene {item['name']}"
-        if not isinstance(item["frames"], dict) or any(name not in names for name in item["frames"]):
-            raise ValueError(f"{at}, frames: set name -> frame (the sets: {', '.join(names)})")
-        scenes.append(FrameScene(item["name"], _names(item["all"], f"{at}, all"), _names(item["any"], f"{at}, any"),
-                                 _names(item["none"], f"{at}, none"),
-                                 tuple((name, _frame(value, f"{at}, frames, {name}"))
-                                       for name, value in item["frames"].items())))
     prompt_off = _names(record.get("prompt_off", []), f"{where}, prompt_off")
     if any(name not in names for name in prompt_off):
         raise ValueError(f"{where}, prompt_off: set names (the sets: {', '.join(names)})")
-    frames = Frames(tuple(sets), tuple(scenes), only, prompt_off)
-    wides = sum(len(frame.wide) for scene in frames.scenes for _name, frame in scene.frames)
+    frames = Frames(tuple(sets), _scenes(scenes, names, where, hud_size), only, prompt_off,
+                    _scenes(overlays, names, where, hud_size))
+    shared = {name for scene in frames.scenes for name, _frame in scene.frames} & {
+        name for scene in frames.overlays for name, _frame in scene.frames}
+    if shared:
+        raise ValueError(f"{where}, overlays: {', '.join(sorted(shared))} is framed by a scene too")
+    wides = sum(len(frame.wide) for scene in (*frames.scenes, *frames.overlays) for _name, frame in scene.frames)
     if wides > MAX_WIDE:
         raise ValueError(f"{where}: {wides} wide points, the block's table holds {MAX_WIDE}")
     if len(frames.rules()) > MAX_RULES:
