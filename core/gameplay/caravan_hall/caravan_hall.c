@@ -137,6 +137,7 @@
                                      money's, the slot then "z" B464) */
 #define LOBBY_QUEST 0x97C4        /* the lobby: the quest the player took (u16) */
 #define LOBBY_SHEETS 0x126CE      /* the lobby: the Quest Board's sheets (s16) */
+#define SLOT_QUEST 2              /* a board slot's quest, u16 (read at 0xA3701C's and 0xA48FA8's own test) */
 #define SLOT_MEMBERS 0x2020       /* a board slot's record (FUN_002460fc): its members, */
 #define SLOT_MEMBER 0x2028        /* each one's session slot (12 bytes apart) */
 #define MEMBER_SIZE 12
@@ -1364,11 +1365,13 @@ static u32 hub_kind(u32 hub)
     return hub == HUB_G ? KIND_HALL_G : hub == HUB_BIG ? KIND_HALL_BIG : KIND_HALL;
 }
 
-/* 0xA48F54 (a Quest Board sheet's kind test, hub in r5) and 0xA36FC0 (the join test, hub in fp): in a village with a
-   room the board's quests are the Hall's, each sheet of its hub's kind */
-u32 caravan_hall_board_kind(u8 *game, u32 hub)
+/* 0xA48F54 (a Quest Board sheet's kind test, hub in r5, the board's slot in r8) and 0xA36FC0 (the join test, hub in fp,
+   slot in r9): in a village with a room the board's quests are the Hall's, each sheet of its hub's kind. A posted
+   expedition is taken wherever the hunter stands, the Elder Hall too */
+u32 caravan_hall_board_kind(u8 *game, u32 hub, const u8 *slot)
 {
-    return village_group() ? hub_kind(hub) : lobby_stage(game);
+    return village_group() || (expeditions_on() && expedition_quest(*(const u16 *)(slot + SLOT_QUEST)))
+               ? hub_kind(hub) : lobby_stage(game);
 }
 
 /* ----- the marks ------------------------------------------------------------------------------------------------- */
@@ -1525,12 +1528,13 @@ __asm__(
     "   bl      caravan_hall_stage\n"
     "   add     sp, sp, #4\n"
     "   pop     {r1, r2, r3, r12, pc}\n"
-    /* the board's sheet test (FUN_00a48da0 at 0xA48F54, the sheet's hub in r5) and join test (FUN_00a36d34 at
-       0xA36FC0, the hub in fp) */
+    /* the board's sheet test (FUN_00a48da0 at 0xA48F54, the sheet's hub in r5, its slot in r8) and join test
+       (FUN_00a36d34 at 0xA36FC0, the hub in fp, the slot in r9) */
     "caravan_hall_sheet_kind_shim:\n"
     "   push    {r1, r2, r3, r12, lr}\n"
     "   sub     sp, sp, #4\n"
     "   mov     r1, r5\n"
+    "   mov     r2, r8\n"
     "   bl      caravan_hall_board_kind\n"
     "   add     sp, sp, #4\n"
     "   pop     {r1, r2, r3, r12, pc}\n"
@@ -1538,6 +1542,7 @@ __asm__(
     "   push    {r1, r2, r3, r12, lr}\n"
     "   sub     sp, sp, #4\n"
     "   mov     r1, fp\n"
+    "   mov     r2, r9\n"
     "   bl      caravan_hall_board_kind\n"
     "   add     sp, sp, #4\n"
     "   pop     {r1, r2, r3, r12, pc}\n"
