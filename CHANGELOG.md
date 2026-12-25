@@ -2,6 +2,11 @@
 
 What Heavenfall Beta gives you. The program's own changes are under "The program".
 
+## Unreleased
+
+### Fixes
+- The web installer lets you remove Monster Hunter XX's game at any time, even while it makes the mod.
+
 ## 0.5.0
 
 ### Interface

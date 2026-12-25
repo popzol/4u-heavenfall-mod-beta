@@ -27,7 +27,8 @@ const TEXTS = {
     xxChecking: "Comprobando Monster Hunter XX…",
     xxGood: "✓ Monster Hunter XX: {name}",
     xxBad: "✗ {problem}. El mod se creará sin Monster Hunter XX.",
-    xxRemove: "Quitar",
+    xxRemove: "Quitar Monster Hunter XX",
+    xxRemoved: "Has quitado Monster Hunter XX: vuelve a crear el mod.",
     engine: "Preparando el motor (la primera vez descarga unos 15 MB)…",
     checking: "Comprobando el juego…",
     gameGood: "✓ Monster Hunter 4 Ultimate, {region}: {name}",
@@ -155,7 +156,8 @@ const TEXTS = {
     xxChecking: "Checking Monster Hunter XX…",
     xxGood: "✓ Monster Hunter XX: {name}",
     xxBad: "✗ {problem}. The mod will be made without Monster Hunter XX.",
-    xxRemove: "Remove",
+    xxRemove: "Remove Monster Hunter XX",
+    xxRemoved: "You removed Monster Hunter XX: make the mod again.",
     engine: "Getting the engine ready (the first time downloads about 15 MB)…",
     checking: "Checking the game…",
     gameGood: "✓ Monster Hunter 4 Ultimate, {region}: {name}",
@@ -313,7 +315,6 @@ function setState(state) {
   refreshBuild();
   $("#game").disabled = state === "building";
   $("#xx").disabled = state === "building";
-  $("#xx-remove").disabled = state === "building";
   $("#letters").disabled = state === "building";
   $("#progress").hidden = state !== "building";
   page.songs?.draw();
@@ -646,6 +647,11 @@ function refuseLetters() {
   showLetters();
 }
 
+// The check being answered is the chosen file's: not that of one taken out, or changed for another, meanwhile.
+function xxAwaited() {
+  return document.body.dataset.xx === "checking" && page.asked.lastIndexOf("checkXx") === 0;
+}
+
 // MH XX's check, if one was under way, ended with the worker or with an error: the page must not wait for it.
 function uncheckedXx(problem = text("unchecked")) {
   if (document.body.dataset.xx !== "checking") return;
@@ -679,6 +685,7 @@ const HANDLERS = {
     drawDiagnostics();
   },
   checkedXx({ result }) {
+    if (!xxAwaited()) return;
     page.xx = result;
     document.body.dataset.xx = result.ok ? "good" : "bad";
     showXx();
@@ -715,6 +722,7 @@ const HANDLERS = {
   built({ result, blob, seconds, memory, read }) {
     stopWorker();
     stopBuilding();
+    uncheckedXx();          // asked again meanwhile (the page's language changed)
     page.read = read;
     if (!result.ok) {
       page.failure = result.problem;
@@ -749,7 +757,7 @@ const HANDLERS = {
     const [work] = page.asked;
     if (work === "letters" || work === "checkXx") {
       if (work === "letters") refuseLetters();
-      else uncheckedXx();
+      else if (xxAwaited()) uncheckedXx();
       drawDiagnostics();
       return;
     }
@@ -804,8 +812,20 @@ function checkXx() {
   drawDiagnostics();
 }
 
+// At any moment: a mod with the file in it, made or being made, is not the one asked for any more; one made without it
+// (a refused file) stays.
 function removeXx() {
-  xxChanged();
+  const { building, result, letters } = page;
+  if (page.xx?.ok) {
+    if (building) {
+      stopWorker();
+      stopBuilding();
+      if (letters && !letters.result) makeLetters(letters.file);      // asked just before, and stopped with the worker
+      setState("ready");
+    }
+    xxChanged();
+    if (building || result) setStatus("#build-status", text("xxRemoved"));
+  }
   page.xxFile = null;
   page.xx = null;
   document.body.dataset.xx = "";
