@@ -1,11 +1,13 @@
-# Publishes the web page on GitHub Pages (docs/develop/development.md, "The web page"): for a tag, with the release, or
-# by hand (Actions > Web page > Run workflow). Settings > Pages > Source must be "GitHub Actions", and for a tag
-# Settings > Environments > github-pages must allow the tags v*.
+# Publishes the web page on GitHub Pages (docs/develop/development.md, "The web page"): for a tag, with the release, when
+# the page's own files change on main, or by hand (Actions > Web page > Run workflow). Settings > Pages > Source must be
+# "GitHub Actions", and for a tag Settings > Environments > github-pages must allow the tags v*.
 name: Web page
 
 on:
   push:
     tags: ["v*"]
+    branches: [main]
+    paths: ["web/**"]        # (a tag's push does not look at the paths)
   workflow_dispatch:
 
 permissions:
