@@ -135,6 +135,8 @@ from core.gui.qt.install_texts import (  # noqa: F401
     T_XX_HELP_MORE,
     T_XX_OPTIONAL,
     T_XX_OPTIONAL_MORE,
+    T_XX_REMOVE,
+    T_XX_REMOVE_MORE,
     _REGION_WORDS,
     by_region,
 )
@@ -294,6 +296,11 @@ class InstallPage(PcPortMixin, Page):
         pick.clicked.connect(lambda: self._pick_file(which, title))
         row.addWidget(edit, 1)
         row.addWidget(pick, 0, Qt.AlignmentFlag.AlignVCenter)
+        if which == "xx":
+            self.xx_remove = button(T_XX_REMOVE)      # shown while there is a file and it is optional (`_validate`)
+            tooltip(self.xx_remove, T_XX_REMOVE_MORE)
+            self.xx_remove.clicked.connect(lambda: self.state.leave_xx_out())
+            row.addWidget(self.xx_remove, 0, Qt.AlignmentFlag.AlignVCenter)
         inner.addLayout(row)
         line = QHBoxLayout()                          # "✓ Valid · Europe" and where it was found, on one line
         line.setSpacing(10)
@@ -508,8 +515,10 @@ class InstallPage(PcPortMixin, Page):
     def _find_games(self) -> None:
         """Fill the pickers that are empty, or whose saved file is gone, with the games found in the emulators and the
         player's folders (install/find_games.py): the best one of each, the others in the picker's list. A picker the
-        player fills meanwhile is left alone."""
-        started = {"rom": self.state.rom_path, "xx": self.state.xx_rom_path}
+        player fills meanwhile is left alone, and so is MH XX's once he took its file out."""
+        started = {"rom": self.state.rom_path}
+        if not self.state.xx_left_out:
+            started["xx"] = self.state.xx_rom_path
         finder, stop = self.finder, self._stop_search
 
         def work(report):
@@ -530,6 +539,8 @@ class InstallPage(PcPortMixin, Page):
         self._searching = False
         gone, found = result
         for which in gone if found is not None else []:
+            if which == "xx" and self.state.xx_left_out:
+                continue                          # chosen and taken out while the search ran
             candidates = list(found.mh4u if which == "rom" else found.xx)
             self._found[which] = candidates
             if candidates and self._path(which) == started[which]:
@@ -559,7 +570,8 @@ class InstallPage(PcPortMixin, Page):
         if chosen >= 0:
             text = T_FOUND[candidates[chosen].source].format(language, place=candidates[chosen].place)
         else:
-            text = T_SEARCHING(language) if self._searching and not path else ""
+            looked_for = not path and not (which == "xx" and self.state.xx_left_out)
+            text = T_SEARCHING(language) if self._searching and looked_for else ""
         note, combo = self._found_labels[which], self._found_combos[which]
         note.setText(text)
         note.setVisible(bool(text))
@@ -720,6 +732,7 @@ class InstallPage(PcPortMixin, Page):
         need_xx = self.uses_xx
         self.rom_edit.setText(rom)
         self.xx_edit.setText(xx)
+        self.xx_remove.setVisible(bool(xx) and not self.wants_xx)
         self._rows["xx"].setVisible(self.shows_xx)
         self._check_serial += 1
         serial = self._check_serial

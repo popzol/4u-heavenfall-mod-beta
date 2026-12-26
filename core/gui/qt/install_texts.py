@@ -38,6 +38,11 @@ T_MH4U = T("Monster Hunter 4 Ultimate", "Monster Hunter 4 Ultimate")
 T_MHXX = T("Monster Hunter XX (japonés)", "Monster Hunter XX (Japanese)")
 T_CHOOSE = T("Elegir…", "Choose…")
 T_NOT_CHOSEN = T("Sin elegir", "Not chosen")
+T_XX_REMOVE = T("Quitar", "Remove")
+T_XX_REMOVE_MORE = T("El mod se hará sin Monster Hunter XX. Los aspectos suyos que lleves puestos se quitan al cargar "
+                     "la partida; lo comprado se conserva y vuelve si lo eliges otra vez.",
+                     "The mod will be made without Monster Hunter XX. Its looks you are wearing come off when the "
+                     "hunter loads; what you bought is kept and comes back if you choose it again.")
 T_CHECKING = T("Comprobando…", "Checking…")
 T_OK = T("✓ Correcto", "✓ Valid")
 T_BAD = T("✗ {problem}", "✗ {problem}")

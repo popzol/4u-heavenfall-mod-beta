@@ -13,6 +13,7 @@ PREFERENCES_PATH = edition().home / "gui.json"
 class Preferences:
     rom_path: str = ""
     xx_rom_path: str = ""      # MH XX's ROM, asked for only while the options need it (Settings.needs_xx)
+    xx_left_out: bool = False  # the player took it out where it is optional: not looked for until he chooses one
     mh4g_language: str = ""    # MH4G's language (Settings.mh4g_language); "" follows the computer's language
     output_dir: str = str(Path.cwd() / "output")
     last_settings: dict = field(default_factory=dict)

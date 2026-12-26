@@ -47,7 +47,19 @@ class AppState(QObject):
 
     @xx_rom_path.setter
     def xx_rom_path(self, value: str) -> None:
+        if value:
+            self.preferences.xx_left_out = False
         self._set("xx_rom_path", value)
+
+    def leave_xx_out(self) -> None:
+        """The player takes MH XX's file out: no run reads it, and it is not looked for until he chooses one again."""
+        self.preferences.xx_left_out = True
+        self._set("xx_rom_path", "")
+
+    @property
+    def xx_left_out(self) -> bool:
+        """MH XX's file is out by the player's choice, which counts only while his options do not need it."""
+        return self.preferences.xx_left_out and not self.needs_xx
 
     @property
     def needs_xx(self) -> bool:

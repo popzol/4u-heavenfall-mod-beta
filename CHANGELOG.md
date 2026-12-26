@@ -6,6 +6,8 @@ What Heavenfall Beta gives you. The program's own changes are under "The program
 
 ### Fixes
 - The web installer lets you remove Monster Hunter XX's game at any time, even while it makes the mod.
+- Changing an option or the game's language while the web installer works no longer leaves you the old choice.
+- The program's Install page can remove Monster Hunter XX's game again, and no longer adds it back by itself.
 
 ## 0.5.0
 

@@ -28,6 +28,7 @@ const TEXTS = {
     xxGood: "✓ Monster Hunter XX: {name}",
     xxBad: "✗ {problem}. El mod se creará sin Monster Hunter XX.",
     xxRemove: "Quitar Monster Hunter XX",
+    xxChosen: "Has elegido Monster Hunter XX: vuelve a crear el mod.",
     xxRemoved: "Has quitado Monster Hunter XX: vuelve a crear el mod.",
     engine: "Preparando el motor (la primera vez descarga unos 15 MB)…",
     checking: "Comprobando el juego…",
@@ -53,6 +54,7 @@ const TEXTS = {
     leftOut: "Se ha dejado fuera: {notices}",
     download: "Descargar {name}",
     changed: "Has cambiado las opciones: vuelve a crear el mod.",
+    gameLanguageChanged: "Has cambiado el idioma del juego: vuelve a crear el mod.",
     failed: "✗ No se pudo crear el mod: {message}",
     stopped: "✗ La creación se ha parado: lleva {minutes} min sin avanzar nada. No es que tu dispositivo vaya lento. "
       + "Vuelve a intentarlo.",
@@ -157,6 +159,7 @@ const TEXTS = {
     xxGood: "✓ Monster Hunter XX: {name}",
     xxBad: "✗ {problem}. The mod will be made without Monster Hunter XX.",
     xxRemove: "Remove Monster Hunter XX",
+    xxChosen: "You chose Monster Hunter XX: make the mod again.",
     xxRemoved: "You removed Monster Hunter XX: make the mod again.",
     engine: "Getting the engine ready (the first time downloads about 15 MB)…",
     checking: "Checking the game…",
@@ -183,6 +186,7 @@ const TEXTS = {
     leftOut: "Left out: {notices}",
     download: "Download {name}",
     changed: "You changed the options: make the mod again.",
+    gameLanguageChanged: "You changed the game's language: make the mod again.",
     failed: "✗ The mod could not be made: {message}",
     stopped: "✗ Making the mod has stopped: nothing has moved for {minutes} min. This is not your device being slow. "
       + "Try again.",
@@ -446,15 +450,10 @@ function isEnabled(option) {
   return (!option.requires || isOn(option.requires)) || Boolean(option.also_with && isOn(option.also_with));
 }
 
-// A mod already made no longer matches the options.
 function optionsChanged() {
   save(SAVED_OPTIONS, page.values);
   refreshOptions();
-  if (document.body.dataset.state === "built") {
-    forgetMod();
-    setStatus("#build-status", text("changed"));
-    setState("ready");
-  }
+  if (page.building || page.result) askedAnew("changed");      // a failure's message stays
 }
 
 function optionChanged(field, value) {
@@ -555,11 +554,11 @@ function stopWorker() {
   page.worker = null;
   page.asked = [];
   clearInterval(page.watchTimer);
-  if (asked.size) queueMicrotask(askAgain);
+  queueMicrotask(askAgain);
 }
 
 // What the songs' part asked of the worker (its SONGS) and has no answer yet, by id. Each question holds all it needs,
-// so one that a stopped worker leaves unanswered goes to the next worker.
+// so one that a stopped worker leaves unanswered goes to the next worker; so do the letters' picture and MH XX's file.
 const asked = new Map();
 let questions = 0;
 
@@ -574,6 +573,8 @@ function askSongs(call, values) {
 
 function askAgain() {
   for (const { message } of asked.values()) ask(message);
+  if (page.letters && !page.letters.result) askLetters();
+  if (document.body.dataset.xx === "checking" && !page.asked.includes("checkXx")) checkXx();
 }
 
 // A new worker starts empty: nothing of an earlier build stays in memory.
@@ -792,17 +793,23 @@ function showXx() {
   else setStatus("#xx-status", text("xxBad", { problem: page.xx.problem }), "bad");
 }
 
-// A mod made without (or with) MH XX, or in another language of Monster Hunter 4G, is not the one asked for any more
-function xxChanged() {
+// What the player asks for has changed: the mod made, or being made, is not it any more (`why` says so), and what failed
+// may not fail again.
+function askedAnew(why) {
+  const had = page.building || page.result;
+  if (page.building) {
+    stopWorker();
+    stopBuilding();
+  }
   forgetMod();
-  if (["built", "failed"].includes(document.body.dataset.state) && page.game?.ok) {
-    setStatus("#build-status", "");
+  if (["building", "built", "failed"].includes(document.body.dataset.state) && page.game?.ok) {
+    setStatus("#build-status", had ? text(why) : "");
     setState("ready");
   }
+  drawDiagnostics();
 }
 
 function checkXx() {
-  xxChanged();
   page.xx = null;
   document.body.dataset.xx = "checking";
   $("#xx-remove").hidden = false;
@@ -812,20 +819,8 @@ function checkXx() {
   drawDiagnostics();
 }
 
-// At any moment: a mod with the file in it, made or being made, is not the one asked for any more; one made without it
-// (a refused file) stays.
 function removeXx() {
-  const { building, result, letters } = page;
-  if (page.xx?.ok) {
-    if (building) {
-      stopWorker();
-      stopBuilding();
-      if (letters && !letters.result) makeLetters(letters.file);      // asked just before, and stopped with the worker
-      setState("ready");
-    }
-    xxChanged();
-    if (building || result) setStatus("#build-status", text("xxRemoved"));
-  }
+  if (page.xx?.ok) askedAnew("xxRemoved");      // a mod made without the file (it was refused) stays
   page.xxFile = null;
   page.xx = null;
   document.body.dataset.xx = "";
@@ -873,13 +868,17 @@ function makeLetters(picture) {
   }
   page.letters = { file: picture, result: null, url: null };
   showLetters();
-  ask({ type: "letters", file: page.file, picture });
+  askLetters();
+}
+
+function askLetters() {
+  ask({ type: "letters", file: page.file, picture: page.letters.file });
 }
 
 function gameLanguageChanged() {
   page.gameLanguage = $("#game-language").value;
   save(SAVED_GAME_LANGUAGE, page.gameLanguage);
-  xxChanged();
+  askedAnew("gameLanguageChanged");
   drawDiagnostics();
 }
 
@@ -1052,6 +1051,7 @@ function connect() {
     const [file] = event.target.files;
     if (!file) return;
     page.xxFile = file;
+    askedAnew("xxChosen");
     checkXx();
   });
   $("#xx-remove").addEventListener("click", removeXx);

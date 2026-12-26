@@ -276,8 +276,9 @@ def update_installed(targets: Iterable | None = None, preferences=None, search: 
             tell("current", folder=folder, version=version)
         else:
             settings = settings_from_marker(marker.get("settings"))
-            needs_xx = settings.needs_xx    # MH XX's file: needed by the saved options, or offered by the edition
-            rom, xx = find_games(folder.name.upper(), preferences, search, needs_xx or current.xx_offered)
+            needs_xx = settings.needs_xx    # MH XX's file: needed by the saved options, or offered by the edition and
+            offers_xx = current.xx_offered and not preferences.xx_left_out      # not taken out by the player
+            rom, xx = find_games(folder.name.upper(), preferences, search, needs_xx or offers_xx)
             if rom is None or (needs_xx and xx is None):
                 tell("no_game", folder=folder)
                 report.left.append(folder)
