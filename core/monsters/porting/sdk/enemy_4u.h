@@ -263,6 +263,13 @@ void enemy_set_status(uEnemy *self, u32 status);
 /* Whether the current motion has finished (bit 2 of this+0x246), 0xB05DF4. */
 u32 enemy_motion_ended(uEnemy *self);
 
+/* What em_api.h declares under these names goes through new_id.c, which first plays the motion's sounds that MH XX has
+ * played by then: an action that cuts its motion at a frame would lose them (B981). */
+#define enemy_motion_at         motion_at_4u            /* 0x91AB1C */
+#define enemy_motion_at_1       motion_at_1_4u          /* 0x93906C */
+#define enemy_motion_at_frame   motion_at_frame_4u      /* 0x941DBC */
+#define enemy_motion_at_frame_1 motion_at_frame_1_4u    /* 0x94A50C */
+
 /* Model part `n` (this+0xF4 holds them), 0x1A4814. */
 void *enemy_part(uEnemy *self, u32 n);
 
@@ -367,6 +374,7 @@ void shell_launch_01(uEnemy *self, u32 kind, u32 n, const float *pos);
 void shell_launch_02(uEnemy *self, u32 kind, u32 n);
 void shell_launch_41(uEnemy *self, u32 kind, u32 n, const float *pos);
 u32 proof_4u_shell_register(void *monster, u32 kind);
+void proof_4u_shell_limit(void *monster, s32 count);
 int proof_4u_shell_registered(void *monster, u32 kind);
 #else
 /* Base 00 (0xB4): uShell001, as Crimson Fatalis' fireball (0x89E788: joint 3, sub-kind 0x38, 0x39 for
@@ -914,9 +922,16 @@ ENEMY_VARIANT_GETTER(enemy_climb, ENEMY_CLIMB, climb, const float)
 #endif
 #endif
 
-/* MH Generations' shell manager keeps a limit for two owners (0x92410C); MH4U's has none. The port's sShell has
- * the fields (sdk/shell_api.h SMGR_LIMIT), not the function yet: his shells' phase (F) writes it. */
-static inline void shell_owner_limit(uEnemy *self, s32 count) { (void)self, (void)count; }
+/* The shell manager's limit for two owners (0x92410C; MH4U has no such manager: the port's own, effect_player/
+ * hook_4u.c). Past it, a new shell of his ends his oldest one. */
+static inline void shell_owner_limit(uEnemy *self, s32 count)
+{
+#ifdef SHELLS_ON_PORT
+    proof_4u_shell_limit(self, count);
+#else
+    (void)self, (void)count;
+#endif
+}
 
 /* The current area's ground height: 0x6C2888 reads the quest's area itself; Zinogre's slot 54 passes his area all
  * the same, as MH Generations' 0x8A5BC0 takes it. */

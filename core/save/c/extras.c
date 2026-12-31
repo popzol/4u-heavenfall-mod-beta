@@ -2,7 +2,7 @@
  * both follow HF_EXTRAS_FIELDS (extras_tables.h, generated from it).
  *
  * The table is code, not data: `field_get` expands HF_EXTRAS_FIELDS into one row after another, so the object holds
- * no data section and needs no relocation. GCC is kept from turning loops into memset / memcpy calls and branches
+ * only the constant ID tables beside its code. GCC is kept from turning loops into memset / memcpy calls and branches
  * into jump tables or lookup tables (the pragma below; the same as -fno-tree-loop-distribute-patterns
  * -fno-jump-tables -fno-tree-switch-conversion). */
 
@@ -11,6 +11,7 @@
 #endif
 
 #include "extras.h"
+#include "heav_tables.h"
 
 typedef uint8_t u8;
 typedef uint16_t u16;
@@ -124,6 +125,7 @@ static u32 crc32(const u8 *p, u32 n)
 /* An image's CRC: every byte of it but the CRC's own four */
 static u32 image_crc(struct crc *c, const u8 *image, u32 size)
 {
+    if (size==HF_EXTRAS_USER_IMAGE_SIZE && image[4]<3) size=0x6000;
     crc_begin(c);
     crc_add(c, image, HF_EXTRAS_CRC_AT);
     crc_add(c, image + HF_EXTRAS_CRC_AT + 4, size - HF_EXTRAS_CRC_AT - 4);
@@ -273,6 +275,18 @@ static u8 *cat_at(u8 *image, u32 k) { return image + HF_EXTRAS_USER_CATS_AT + HF
 
 static u32 place_of(const u8 *e) { return rd16(e) & HF_EXTRAS_PLACE; }
 
+static u32 card_flag_at(u32 i) { return i < 2 ? 0x786bd + i : 0x784f8 + 140 + (i-2)*150; }
+static u32 card_flag_mask(u32 i) { return !i ? 254 : i == 1 ? 1 : 0x2d; }
+
+static int moved_item(u32 i) { return i == 1873 || (1910 <= i && i <= 1916); }
+static u32 ticket_home(u32 i)
+{
+    static const u16 id[]={857,860,863,864,870,1893,1905,1906};
+    return id[i==1873 ? 7 : i-1910];
+}
+
+static int hide_item(u32 i) { return i >= HF_EXTRAS_FIRST_NEW_ITEM || moved_item(i); }
+
 /* hf_extras_image_kind with the caller's CRC table (one table on the stack, not two) */
 static int image_kind(const u8 *image, u32 size, struct crc *c)
 {
@@ -288,18 +302,43 @@ static int image_kind(const u8 *image, u32 size, struct crc *c)
     else
         return 0;
     shape_of(kind, &s);
-    if (size < s.image_size || rd16(image + 4) != HF_EXTRAS_VERSION)
+    if (kind==HF_EXTRAS_USER && image[4]<3) {
+        if (size!=0x6000 && size<s.image_size) return 0;
+        s.image_size=0x6000;
+    }
+    if (size < s.image_size || !rd16(image+4) || rd16(image+4)>4 ||
+        (image[4]==4 && (kind!=HF_EXTRAS_CARD || image[7]>1)) ||
+        (kind==HF_EXTRAS_USER && image[4]==3 && !(image[7]&128)))
         return 0;
     if (rd32(image + HF_EXTRAS_CRC_AT) != image_crc(c, image, s.image_size))
         return 0;
     count = rd16(image + HF_EXTRAS_COUNTS_AT);
+    if (kind == HF_EXTRAS_USER && image[4]==3) {
+        if (rd16(image+0x45c)>1500) return 0;
+        s.image_size=0x8b00-12*rd16(image+0x45c);
+    }
+    if (kind == HF_EXTRAS_USER && (image[7]&128) &&
+        (image[4]<2 || image[7]>129 || rd16(image+0x44c)>HF_SET_PARTS ||
+         rd16(image+0x444)*30 + rd16(image+0x446)*4 + count*6 + rd16(image+0x44c)*10 +
+         (image[4]==3 ? rd16(image+HF_SORT_COUNT)*6 : 0) > s.image_size-4096 ||
+         rd16(image+0x448) > rd16(image+0x444) || rd16(image+0x44a) > rd16(image+0x446))) return 0;
+    if (kind == HF_EXTRAS_USER && (image[7]&128)) {
+        if (rd16(image+0x44e)>=1500) return 0;
+        for (k=0;k<rd16(image+0x44c);k++) {
+            const u8 *link=image+4096+count*6+k*10;
+            u32 part=rd16(link), pet=part>=320;
+            if (part>=512 || (part&7)>=(pet ? 3u : 6u) ||
+                (rd16(link+2)>=rd16(image+0x444+2*pet) &&
+                 (pet || (rd16(link+2)&0xc000)!=HF_SET_DIRECT || (rd16(link+2)&2047)>=1500))) return 0;
+        }
+    }
     left = rd16(image + HF_EXTRAS_COUNTS_AT + 2);
     cats = rd16(image + HF_EXTRAS_CATS_COUNT_AT);
     if (count > s.capacity || left > count || cats > (kind == HF_EXTRAS_USER ? HF_EXTRAS_CAT_CAPACITY : 0u))
         return 0;
     for (k = 0; k < count; k++) {
         const u8 *e = entry_in(image, &s, k);
-        if (!item_field(kind, place_of(e), &f) || rd16(e + 2) < HF_EXTRAS_FIRST_NEW_ITEM)
+        if (!item_field(kind, place_of(e), &f) || (rd16(e + 2) < HF_EXTRAS_FIRST_NEW_ITEM && !(image[4]>=2 && moved_item(rd16(e+2)))))
             return 0;
         flagged += rd16(e) >> 15;
     }
@@ -451,10 +490,84 @@ int hf_extras_mark_covers(u32 mark, u32 generation) { return ((mark - generation
 
 /* ---- has, split ----------------------------------------------------------------------------------------------------- */
 
+/* The old image offset remains readable. A marked stash now stays with the hunter until it empties. */
+#define OLD_STASH (HF_EXTRAS_DATA_AT + 0x12510u)
+#define OLD_STASH_IN 0x2C8u
+#define OLD_STASH_SIZE 0xACu
+
+static int pending(const u8 *plain, const struct field *f)
+{
+    return f->file == HF_EXTRAS_USER && f->at == OLD_STASH && rd16(plain + OLD_STASH) == 0x5046;
+}
+
+/* The published split also moved waiters out of tagged files. Only the original tag and
+ * the empty destination establish ownership, never the number of encoded pieces. */
+static int legacy_stash(const u8 *p)
+{
+    u32 held = rd16(p + 2), i;
+    if (!held || held > 42)
+        return 0;
+    for (i = 0; i < held; ++i) {
+        u32 place = rd16(p + 4 + 4 * i), record = place >> 2;
+        if ((place & 3) == 3 || (record >= 51 && record < 64) || record > 664)
+            return 0;
+    }
+    return 1;
+}
+
+u32 hf_extras_palico(const u8 *p)
+{
+    u32 id = rd16(p + 2);
+    if (id != HF_HEAV_DERRING || !p[1])
+        return id;
+#define HFX_COUNT(type, count) if (p[0] == type && p[1] <= (type == 1 ? 38u : 41u)) return count + p[1] - 1;
+    HF_HEAV_FELYNE(HFX_COUNT)
+#undef HFX_COUNT
+#define HFX_CODE(type, piece, code) if (p[0] == type && p[1] == code) return piece;
+    HF_HEAV_FELYNE_CODES(HFX_CODE)
+#undef HFX_CODE
+    return id;
+}
+
+/* An image's stash onto a file that is not the one it was split from (MH4U played it since). Each entry left a Derring in
+ * its place. 1: the stash is in the file, to be resolved as ever (or there is none). 0, nothing changed: the box holds a
+ * piece like one of them, by its id or its code, so whether it is that one cannot be told and all of them wait. Only a
+ * full stash leaves raw pieces beside it: they are others while the box still has a Derring for each of its entries. */
+int hf_extras_claims(u8 *plain, const u8 *image)
+{
+    const u8 *s = image + OLD_STASH_IN, *box = plain + HF_EXTRAS_DATA_AT + 0xBB4E, *p;
+    u32 i, k, slot, type, held = rd16(s + 2), spare[3] = {0, 0, 0};
+    if ((image[7] & 128) || rd16(s) != 0x5046 || !legacy_stash(s))
+        return 1;
+    if (rd16(plain + OLD_STASH) == 0x5046)
+        return same(plain + OLD_STASH, s, OLD_STASH_SIZE);
+    for (k = 0, p = box; k < 600; k++, p += 4)
+        if (p[0] < 3 && !p[1] && rd16(p + 2) == 2)
+            spare[p[0]]++;
+    for (i = 0; i < held; i++) {
+        slot = (rd16(s + 4 + 4 * i) >> 2) - 64;
+        type = rd16(s + 4 + 4 * i) & 3;
+        type = type ? type - 1 : 2;
+        if (slot > 600)
+            continue;                               /* worn: puts a piece on, never one more in the box */
+        if (held == 42 && spare[type]) {
+            spare[type]--;
+            continue;
+        }
+        for (k = 0, p = box; k < 600; k++, p += 4)
+            if (p[0] == type && hf_extras_palico(p) == rd16(s + 6 + 4 * i))
+                return 0;
+    }
+    copy(plain + OLD_STASH, s, OLD_STASH_SIZE);
+    return 1;
+}
+
 /* 1 if field f of `plain` holds anything to set apart */
 static int field_has(const u8 *plain, const struct field *f)
 {
     u32 i;
+    if (pending(plain, f))
+        return 0;
     if (f->kind == HF_EXTRAS_ZONE || f->kind == HF_EXTRAS_MARK)
         return any(plain + f->at, f->size);
     if (f->kind == HF_EXTRAS_CATS) {
@@ -472,7 +585,7 @@ static int field_has(const u8 *plain, const struct field *f)
         return 0;
     }
     for (i = 0; i < slots_of(f); i++)
-        if (rd16(plain + slot_at(f, f->first + i)) >= HF_EXTRAS_FIRST_NEW_ITEM)
+        if (hide_item(rd16(plain + slot_at(f, f->first + i))))
             return 1;
     return 0;
 }
@@ -487,6 +600,9 @@ static int has(u32 kind, const u8 *plain, u32 size)
         return HF_EXTRAS_E_ARG;
     if (size != s.size)
         return HF_EXTRAS_E_SIZE;
+    if (kind==HF_EXTRAS_CARD)
+        for (row=0; row<5; row++)
+            if (plain[card_flag_at(row)] & card_flag_mask(row)) return 1;
     for (row = 0; field_get(row, &f); row++)
         if (f.file == kind && field_has(plain, &f))
             return 1;
@@ -495,7 +611,9 @@ static int has(u32 kind, const u8 *plain, u32 size)
 
 int hf_extras_user_has(const u8 *user, u32 size) { return has(HF_EXTRAS_USER, user, size); }
 
-int hf_extras_card_has(const u8 *card, u32 size) { return has(HF_EXTRAS_CARD, card, size); }
+#include "book.h"
+
+int hf_extras_card_has(const u8 *card, u32 size) { return hf_extras_card_has_at(card, size, 0); }
 
 /* The newest of the images in (in_a, in_b): 0, 1, or HF_EXTRAS_NONE (none in) */
 static int newest_of(const u8 *a, const u8 *b, int in_a, int in_b)
@@ -567,6 +685,22 @@ int hf_extras_pick_file(const u8 *a, u32 a_size, const u8 *b, u32 b_size, u32 ki
         return HF_EXTRAS_E_ARG;
     if (kind != HF_EXTRAS_USER)
         return hf_extras_pick_known(a, a_size, b, b_size, kind, hf_extras_card_tag(plain), 0, 0, 0, 0, identity, slot);
+    {
+        const u8 *m = plain + HF_SELECTOR;
+        int mode = hf_clean_mode(m, identity, slot);
+        if (a_size != HF_EXTRAS_USER_IMAGE_SIZE && a_size != 0x6000) a = 0;
+        if (b_size != HF_EXTRAS_USER_IMAGE_SIZE && b_size != 0x6000) b = 0;
+        if (mode == 3) return HF_EXTRAS_NONE;
+        if (mode == 1 || mode == 2) {
+            if (hf_extras_image_kind(a,a_size)==HF_EXTRAS_USER && hf_clean_matches(m,a,identity,slot)) return 0;
+            if (hf_extras_image_kind(b,b_size)==HF_EXTRAS_USER && hf_clean_matches(m,b,identity,slot)) return 1;
+            return HF_EXTRAS_NONE;
+        }
+        if (a && a_size>=8 && (a[7]&128)) a = 0;
+        if (b && b_size>=8 && (b[7]&128)) b = 0;
+        if (mode == 4)
+            return hf_extras_pick_known(a,a_size,b,b_size,kind,rd32(m+8),rd32(m+12),m[6],rd32(m+16),rd32(m+20),identity,slot);
+    }
     return hf_extras_pick_known(a, a_size, b, b_size, kind, hf_extras_user_tag(plain), hf_extras_tail_crc(plain),
                                 has(HF_EXTRAS_USER, plain, HF_EXTRAS_USER_SIZE) == 1,
                                 rd32(plain + HF_EXTRAS_PLAY_TIME_AT), hf_extras_whole_mark(plain), identity, slot);
@@ -579,7 +713,7 @@ static u32 count_items(u32 kind, const u8 *plain)
     for (row = 0; field_get(row, &f); row++)
         if (f.file == kind && f.kind == HF_EXTRAS_ITEMS)
             for (i = 0; i < slots_of(&f); i++)
-                n += rd16(plain + slot_at(&f, f.first + i)) >= HF_EXTRAS_FIRST_NEW_ITEM;
+                n += hide_item(rd16(plain + slot_at(&f, f.first + i)));
     return n;
 }
 
@@ -605,6 +739,8 @@ struct taking { struct crc *crc; u32 items, cats; };
 static void field_take(u8 *plain, u8 *image, const struct shape *s, const struct field *f, struct taking *t)
 {
     u32 i, at, word;
+    if (pending(plain, f))
+        return;
     if (f->kind == HF_EXTRAS_ZONE) {
         copy(image + f->image_at, plain + f->at, f->size);
         if (f->at <= HF_EXTRAS_CARD_MARK_AT && HF_EXTRAS_CARD_MARK_AT - f->at < f->size &&
@@ -630,21 +766,28 @@ static void field_take(u8 *plain, u8 *image, const struct shape *s, const struct
             }
         }
     } else if (f->kind == HF_EXTRAS_BOOK) {
+        int changed=0;
         for (i = 0; i < f->count; i++) {
             at = f->at + f->stride * i;
-            if (any(plain + at, f->size)) {
+            if (book_gear(plain + at - f->check_at, image + BOOK_ROW(i), image[7], 0) || any(plain + at, f->size)) {
                 u8 *to = image + f->image_at + (f->size + 4) * i;
                 copy(to, plain + at, f->size);
-                wr32(to + f->size, book_crc(t->crc, plain, f, i));
+                changed=1;
                 zero(plain + at, f->size);
             }
         }
+        /* The native pages can be identical to one of the projections. */
+        if (changed)
+            for (i=0; i<f->count; ++i)
+                wr32(image+f->image_at+(f->size+4)*i+f->size,book_crc(t->crc,plain,f,i));
     } else {
         for (i = 0; i < slots_of(f); i++) {
             at = slot_at(f, f->first + i);
-            if (rd16(plain + at) >= HF_EXTRAS_FIRST_NEW_ITEM) {
+            if (hide_item(rd16(plain + at))) {
                 put_entry(entry_at(image, s, t->items++), f->first + i, rd16(plain + at), rd16(plain + at + 2));
-                zero(plain + at, 4);
+                if (f->rule==HF_EXTRAS_SET && moved_item(rd16(plain+at)))
+                    wr16(plain+at,ticket_home(rd16(plain+at)));
+                else zero(plain + at, 4);
             }
         }
     }
@@ -698,6 +841,7 @@ static int split(u32 kind, u8 *plain, u32 size, u32 slot, const u8 *carry, u32 c
     }
     zero(image, s.entries_at);
     zero(entry_at(image, &s, taken + left), s.image_size - s.entries_at - HF_EXTRAS_ENTRY_SIZE * (taken + left));
+    if (kind == HF_EXTRAS_CARD) image[7] = !!identity_at;  /* card split passes jp here */
     t.crc = &c;
     t.items = 0;
     t.cats = 0;
@@ -706,6 +850,19 @@ static int split(u32 kind, u8 *plain, u32 size, u32 slot, const u8 *carry, u32 c
             field_take(plain, image, &s, &f, &t);
     wr32(image, s.magic);
     wr16(image + 4, HF_EXTRAS_VERSION);
+    if (kind==HF_EXTRAS_CARD)
+        for (k=0;k<5;k++) {
+            u8 *p=plain+card_flag_at(k);
+            image[0x1818+k]=*p & card_flag_mask(k);
+            *p &= ~card_flag_mask(k);
+            if (image[0x1818+k]) image[4]=2;
+        }
+    for (k = 0; k < taken + left; k++)
+        if (moved_item(rd16(entry_in(image,&s,k)+2))) image[4] = kind==HF_EXTRAS_CARD ? 3 : 2;
+    if (kind == HF_EXTRAS_CARD) {
+        if (any(image + BOOK_AT, 17 * HF_EXTRAS_BOOK_CARDS)) image[4] = 4;
+        else image[7] = 0;
+    }
     image[HF_EXTRAS_SLOT_AT] = (u8)slot;
     wr32(image + HF_EXTRAS_GENERATION_AT, generation);
     wr32(image + HF_EXTRAS_TAG_AT, kind == HF_EXTRAS_USER ? crc_of(&c, plain + HF_EXTRAS_DATA_AT,
@@ -737,6 +894,12 @@ int hf_extras_split_user(u8 *user, u32 size, u32 slot, const u8 *carry, u32 carr
                                    HF_EXTRAS_USER_IDENTITY_AT);
 }
 
+int hf_extras_split_card_at(u8 *card, u32 size, u32 slot, const u8 *carry, u32 carry_size, u8 *image, u32 image_size,
+                            u32 generation, u32 jp)
+{
+    return split(HF_EXTRAS_CARD, card, size, slot, carry, carry_size, image, image_size, generation, jp);
+}
+
 int hf_extras_split_card(u8 *card, u32 size, u32 slot, const u8 *carry, u32 carry_size, u8 *image, u32 image_size,
                          u32 generation)
 {
@@ -754,51 +917,66 @@ static u32 le(const u8 *p, u32 n)
     return v;
 }
 
-/* Each block back to its card: at its own place while the record there still has the block's CRC; else (MH4U moved
- * the card: a delete moves every later card up one place) to the first record with that CRC; only into a zero block.
- * The records' CRCs only when a block waits (a block changes no record's CRC) */
+/* A deletion can shift a native twin into an import's old position.
+ * Only an all-import group can safely reserve surviving home positions. */
 static void book_join(u8 *plain, const u8 *image, const struct field *f, struct crc *c)
 {
-    u32 crcs[HF_EXTRAS_BOOK_CARDS];
-    u8 known[HF_EXTRAS_BOOK_CARDS];
-    u8 *mine = plain + f->at;
-    const u8 *theirs = image + f->image_at;
-    u32 i, j, count = f->count < HF_EXTRAS_BOOK_CARDS ? f->count : HF_EXTRAS_BOOK_CARDS, waiting = 0;
-    for (i = 0; i < count; i++) {
-        const u8 *from = theirs + (f->size + 4) * i;
-        known[i] = 0;
-        if (!any(from, f->size))
-            continue;
-        crcs[i] = book_crc(c, plain, f, i);
-        known[i] = 1;
-        if (rd32(from + f->size) != crcs[i])
-            waiting++;
-        else if (!any(mine + f->stride * i, f->size))
-            copy(mine + f->stride * i, from, f->size);
+    u32 before[HF_EXTRAS_BOOK_CARDS], now[HF_EXTRAS_BOOK_CARDS];
+    u8 held[HF_EXTRAS_BOOK_CARDS];
+    u32 count = f->count, stride = f->size + 4;
+    if (!any(image + f->image_at, stride * count) && image[4]!=4) return;
+    for (u32 i=0; i<count; ++i) {
+        u8 *to = plain + f->at + f->stride*i;
+        u8 row[17];
+        zero(row,sizeof row);
+        /* A previous join still occupies its place in the group. Compare
+         * its plain picture, then put its own IDs back immediately. */
+        int worn = image[4]==4 && book_gear(to-f->check_at,row,image[7],0);
+        now[i] = book_crc(c,plain,f,i);
+        if (worn) book_gear(to-f->check_at,row,image[7],1);
+        held[i] = worn || any(to,f->size);
+        before[i] = rd32(image+f->image_at+stride*i+f->size);
     }
-    if (waiting == 0)
-        return;
-    for (j = 0; j < count; j++)
-        if (!known[j])
-            crcs[j] = book_crc(c, plain, f, j);
-    for (i = 0; i < count; i++) {
-        const u8 *from = theirs + (f->size + 4) * i;
-        if (!any(from, f->size) || rd32(from + f->size) == crcs[i])
-            continue;
-        for (j = 0; j < count; j++)
-            if (crcs[j] == rd32(from + f->size) && !any(mine + f->stride * j, f->size)) {
-                copy(mine + f->stride * j, from, f->size);
-                break;
+    for (u32 i=0; i<count; ++i) {
+        const u8 *from = image + f->image_at + stride*i;
+        if (!any(from,f->size) && !(image[4]==4 && any(image+BOOK_ROW(i),17))) continue;
+        u32 key=before[i], saved=0, found=0, dest=count;
+        int imported=image[4]==4;
+        for (u32 j=0; j<count; ++j) {
+            if (before[j]==key) {
+                ++saved;
+                if (imported && !any(image+BOOK_ROW(j),17)) imported=0;
             }
+            if (now[j]==key) ++found;
+        }
+        if (found<saved && !imported) continue;
+        /* Older banks omitted native CRCs. Extra matches need an exact position. */
+        if (found>saved || (imported && now[i]==key)) dest=i;
+        else {
+            /* Pair the remaining sources and destinations in book order. */
+            u32 rank=0;
+            for (u32 j=0; j<i; ++j)
+                if (before[j]==key && (!imported || now[j]!=key)) ++rank;
+            for (u32 j=0; j<count; ++j)
+                if (now[j]==key && (!imported || before[j]!=key) && !rank--) {
+                    dest=j;
+                    break;
+                }
+        }
+        if (dest==count || now[dest]!=key || held[dest]) continue;
+        u8 *to = plain + f->at + f->stride*dest;
+        copy(to,from,f->size);
+        if (image[4]==4) book_gear(to-f->check_at,(u8 *)image+BOOK_ROW(i),image[7],1);
     }
 }
 
-/* `marked`: the card file carries the "not joined" mark: the zone holding it takes the image's bytes when non-zero */
-static void field_join(u8 *plain, const u8 *image, const struct field *f, struct crc *c, int marked)
+static void field_join(u8 *plain, const u8 *image, const struct field *f, struct crc *c, int marked, int exact)
 {
     u8 *mine = plain + f->at;
     const u8 *theirs = image + f->image_at;
     u32 i, ours, its;
+    if (f->at == OLD_STASH && rd16(theirs) == 0x5046 && (!exact || !legacy_stash(theirs)))
+        return;
     if (f->kind == HF_EXTRAS_ZONE) {
         if (marked && f->at <= HF_EXTRAS_CARD_MARK_AT && HF_EXTRAS_CARD_MARK_AT - f->at < f->size &&
             any(theirs, f->size)) {
@@ -938,7 +1116,7 @@ static u32 reflag(u8 *image, const struct shape *s, u32 count, struct crc *c)
             left++;
         }
     }
-    zero(entry_at(image, s, count), s->image_size - s->entries_at - HF_EXTRAS_ENTRY_SIZE * count);
+    zero(entry_at(image, s, count), (image[4]==4 ? BOOK_AT : s->image_size) - s->entries_at - HF_EXTRAS_ENTRY_SIZE * count);
     wr16(image + HF_EXTRAS_COUNTS_AT, count);
     wr16(image + HF_EXTRAS_COUNTS_AT + 2, left);
     wr32(image + HF_EXTRAS_CRC_AT, image_crc(c, image, s->image_size));
@@ -957,6 +1135,26 @@ static void empty(u8 *image, const struct shape *s, struct crc *c)
 
 static void mark_placed(u8 *e) { wr16(e, rd16(e) | PLACED); }
 
+void hf_extras_card_flags(u8 *image, u8 *flags, int restore)
+{
+    struct shape s;
+    struct crc c;
+    shape_of(HF_EXTRAS_CARD, &s);
+    u32 count = rd16(image + HF_EXTRAS_COUNTS_AT);
+    if (!restore) zero(flags, HF_EXTRAS_CARD_CAPACITY / 8);
+    for (u32 k=0; k<count; ++k) {
+        u8 *e = entry_at(image, &s, k);
+        u8 bit = (u8)(1u << (k & 7));
+        if (restore) {
+            if (!(flags[k >> 3] & bit)) mark_placed(e);
+        } else if (rd16(e) & HF_EXTRAS_LEFT_OVER) flags[k >> 3] |= bit;
+    }
+    if (restore) {
+        crc_table(&c);
+        reflag(image, &s, count, &c);
+    }
+}
+
 /* The first `count` entries of the image into the file: pass 0, an item set pair its set already holds is skipped;
  * pass 1, every other entry whose own slot is empty (a box slot only if the game shows it); pass 2, the others in
  * order (place_elsewhere). Each entry put or skipped gets PLACED */
@@ -969,7 +1167,12 @@ static void place(u8 *plain, u32 kind, u8 *image, const struct shape *s, u32 cou
     for (k = 0; k < count; k++) {
         u8 *e = entry_at(image, s, k);
         item_field(kind, place_of(e), &f);
-        if (f.rule == HF_EXTRAS_SET && set_holds(plain, &f, place_of(e), rd16(e + 2)))
+        if (kind==HF_EXTRAS_CARD && image[4]>=3 && moved_item(rd16(e+2))) {
+            at=slot_at(&f,place_of(e));
+            if (rd16(plain+at)==ticket_home(rd16(e+2)) && rd16(plain+at+2)==rd16(e+4))
+                wr16(plain+at,rd16(e+2));
+            mark_placed(e);
+        } else if (f.rule == HF_EXTRAS_SET && set_holds(plain, &f, place_of(e), rd16(e + 2)))
             mark_placed(e);
     }
     for (k = 0; k < count; k++) {
@@ -993,13 +1196,17 @@ static void place(u8 *plain, u32 kind, u8 *image, const struct shape *s, u32 cou
     }
 }
 
-static int join(u32 kind, u8 *plain, u32 size, const u8 *identity, u32 slot, u8 *image, u32 image_size)
+#include "clean_save.h"
+
+static int join(u32 kind, u8 *plain, u32 size, const u8 *identity, u32 slot, u8 *image, u32 image_size,
+                const u32 *source)
 {
     struct shape s;
     struct field f;
     struct crc c;
     u32 count, k, j, row, mark, tag = 0, generation;
-    int marked;
+    int marked, exact;
+    u32 evidence;
     shape_of(kind, &s);
     if (plain == 0 || identity == 0 || image == 0 || slot > 0xFFu)
         return HF_EXTRAS_E_ARG;
@@ -1008,11 +1215,29 @@ static int join(u32 kind, u8 *plain, u32 size, const u8 *identity, u32 slot, u8 
     if (overlap(plain, size, image, image_size) || overlap(identity, HF_EXTRAS_IDENTITY_SIZE, image, image_size))
         return HF_EXTRAS_E_ARG;
     crc_table(&c);
+    if (kind==HF_EXTRAS_USER && image_size==0x6000) s.image_size=0x6000;
     if (image_kind(image, image_size, &c) != (int)kind)
         return HF_EXTRAS_E_IMAGE;
     if (!hf_extras_owned_by(image, identity, slot))
         return HF_EXTRAS_E_HUNTER;
     count = rd16(image + HF_EXTRAS_COUNTS_AT);
+    if (kind == HF_EXTRAS_USER && ((image[7]&128) || hf_clean_mode(plain+HF_SELECTOR,identity,slot)==2)) {
+        u8 balance[28];
+        int result = clean_join(plain,image,identity,slot,&c,balance,0);
+        if (result > 0) hf_clean_suffix(image,balance);
+        else if (result == 0) {
+            hf_clean_balance(balance,image,identity,slot);
+            wr32(balance+6,rd32(image+0x444));
+            for (k=0;k<3;k++) wr16(balance+10+2*k,65535);
+            hf_clean_suffix(image,balance);
+        }
+        return result;
+    }
+    if (kind==HF_EXTRAS_USER && hf_clean_mode(plain+HF_SELECTOR,identity,slot)==4) {
+        evidence=rd32(plain+HF_SELECTOR+8);
+        if (source) source=&evidence;
+        zero(plain+HF_SELECTOR,28);
+    }
     mark = kind == HF_EXTRAS_USER ? hf_extras_whole_mark(plain) : 0;
     if (mark != 0) {
         tag = crc_of(&c, plain + HF_EXTRAS_DATA_AT, HF_EXTRAS_TAIL_AT - HF_EXTRAS_DATA_AT);
@@ -1041,10 +1266,17 @@ static int join(u32 kind, u8 *plain, u32 size, const u8 *identity, u32 slot, u8 
         place(plain, kind, image, &s, j);
         return (int)reflag(image, &s, j, &c);
     }
+    /* The other extras can fall back to an older generation. A gear placeholder only means
+     * what its own image says. Compare before joining even the first field. */
+    exact = source && rd32(image + HF_EXTRAS_TAG_AT) == *source;
+    if (source && !exact && !hf_extras_claims(plain, image))
+        return HF_EXTRAS_WAITS;
+    if (kind==HF_EXTRAS_CARD && image[4]>=2)
+        for (k=0;k<5;k++) plain[card_flag_at(k)] |= image[0x1818+k] & card_flag_mask(k);
     marked = kind == HF_EXTRAS_CARD && hf_extras_card_marked(plain);
     for (row = 0; field_get(row, &f); row++)
         if (f.file == kind)
-            field_join(plain, image, &f, &c, marked);
+            field_join(plain, image, &f, &c, marked, exact);
     if (marked)
         zero(plain + HF_EXTRAS_CARD_MARK_AT, 4);
     if (kind == HF_EXTRAS_USER)
@@ -1053,11 +1285,17 @@ static int join(u32 kind, u8 *plain, u32 size, const u8 *identity, u32 slot, u8 
     return (int)reflag(image, &s, count, &c);
 }
 
-int hf_extras_join_user_at(u8 *user, u32 size, u32 slot, u8 *image, u32 image_size, u32 identity_at)
+int hf_extras_join_source(u8 *user, u32 size, u32 slot, u8 *image, u32 image_size, u32 identity_at, const u32 *source)
 {
     if (user == 0)
         return HF_EXTRAS_E_ARG;
-    return join(HF_EXTRAS_USER, user, size, user + identity_at, slot, image, image_size);
+    return join(HF_EXTRAS_USER, user, size, user + identity_at, slot, image, image_size, source);
+}
+
+int hf_extras_join_user_at(u8 *user, u32 size, u32 slot, u8 *image, u32 image_size, u32 identity_at)
+{
+    u32 tag = user && size == HF_EXTRAS_USER_SIZE ? hf_extras_user_tag(user) : 0;
+    return hf_extras_join_source(user, size, slot, image, image_size, identity_at, &tag);
 }
 
 int hf_extras_join_user(u8 *user, u32 size, u32 slot, u8 *image, u32 image_size)
@@ -1067,5 +1305,5 @@ int hf_extras_join_user(u8 *user, u32 size, u32 slot, u8 *image, u32 image_size)
 
 int hf_extras_join_card(u8 *card, u32 size, const u8 *identity, u32 slot, u8 *image, u32 image_size)
 {
-    return join(HF_EXTRAS_CARD, card, size, identity, slot, image, image_size);
+    return join(HF_EXTRAS_CARD, card, size, identity, slot, image, image_size, 0);
 }

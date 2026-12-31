@@ -40,6 +40,8 @@ u32 strq_request(u32 handle, u32 request);      /* FUN_00cebbdc: the queue's rec
 u32 stream_voice_newest(u32 driver, u32 handle, u32 request, int set);      /* FUN_00bd1580: 0 none */
 u32 stream_voice_position(u32 driver, u32 handle, u32 request, int set);    /* FUN_00bd2ad0: samples */
 int town_theme(u8 *manager, int which);         /* FUN_00304990 */
+u32 stream_near_point(u32 driver, u32 handle, u32 request, int mark);       /* FUN_00bd2cb4: samples, -1 none */
+extern u8 *sound_control;                       /* the variable holding the sound manager */
 
 /* the sound manager (jukebox_sound.h holds the rest) */
 #define STR_MAP_HANDLE 0x1688           /* u32: the area's ambience queue */
@@ -360,6 +362,26 @@ int jukebox_resume_index(u8 *manager, int request)
         S->resume_slots |= 1u << slot;
     }
     return slot;
+}
+
+/* The marks of a village's theme (0xFCCD70) are places of its own file: in a song of ours the same numbers are anywhere
+   (B1020). As its place is saved (FUN_0030d960, 0x30DA98), past the first mark the game goes on from the mark: a song of
+   ours has none, so its own place is kept. */
+u32 jukebox_end_mark(u32 driver, u32 handle, u32 request, int mark)
+{
+    return ours((int)request) ? 0xFFFFFFFF : stream_near_point(driver, handle, request, mark);
+}
+
+/* At a move to another village (FUN_00311860, 0x311920) the saved place goes on to the theme's next mark: a song of ours
+   goes on from the place itself. */
+u32 jukebox_next_mark(u32 driver, u32 handle, u32 request, int mark)
+{
+    int slot;
+
+    if (!ours((int)request))
+        return stream_near_point(driver, handle, request, mark);
+    slot = jukebox_resume_index(sound_control, (int)request);
+    return slot < 0 ? 0xFFFFFFFF : W(sound_control, RESUME_SLOTS + 4 + 8 * slot);
 }
 
 /* ---- the menu's and the saving's calls ---- */

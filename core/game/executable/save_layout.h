@@ -31,6 +31,7 @@ extern const struct save_layout save_layout;
 #define SAVE_DATA         SAVE_OBJ(0x5C)
 #define SAVE_COPY_SIZE    ((unsigned)(0x15204 + save_layout.slot))
 
+#define SAVE_SETS         (SAVE_DATA + 0x12602 + save_layout.sets)   /* the sets block (the card file's): 0x2C00 bytes */
 #define SAVE_BOOK         SAVE_AFTER(0x15260)       /* the Guild Card book: card n at + n * 0x1200 */
 #define SAVE_OWN_CARDS    SAVE_AFTER(0x85A60)       /* the own Guild Cards, one for each hunter slot, 0x1200 apart */
 #define SAVE_GUILD_QUEST_POOL SAVE_AFTER(0xCA2E8)   /* the Quest Pool: 50 Guild Quests of 0x130 */

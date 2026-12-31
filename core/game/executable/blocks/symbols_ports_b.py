@@ -47,6 +47,7 @@ GAME_SYMBOLS |= {
 GAME_SYMBOLS |= {
     "combine_roll": 0x64199C,           # FUN_0064199c(&qty, a, b, 0 the pouch, 0xFFFF, 0xFFFF): the chance, the rolls,
                                         # one of each ingredient spent; the result's id, or -1 (failed)
+    "combine_lesson_note": 0xBA0F94,    # FUN_00ba0f94(result): the third practice quest told what was combined
     "combine_learn": 0x6422B4,          # FUN_006422b4(recipe): the recipe's learned bit (save data + 0x11E)
     "combine_find": 0x641D20,           # FUN_00641d20(a, b): the recipe of two items both flagged 0x20, or 0
     "combine_chance": 0x641F48,         # FUN_00641f48(recipe, 0 the pouch): the success chance the menu shows (skills,
@@ -92,6 +93,8 @@ GAME_SYMBOLS |= {
     # Urgent Co-op Clear (gameplay/urgent_coop/urgent_coop.py): FUN_00accd24's two ways from its branch past the clear
     "urgent_clear_continue": 0xACCF70,  # after the branch: the event quests' test, then the quest's clear
     "urgent_clear_skip": 0xACD118,      # the branch's target: past the clear
+    "urgent_notices_continue": 0xAB2740,    # FUN_00ab262c after its branch on the same test: the notices and the grade
+    "urgent_notices_skip": 0xAB4B18,    # the branch's target: the function's end
 }
 
 # The system keyboard (interface/system_keyboard/system_keyboard.c): the SDK's calls of a library applet, as the game
@@ -115,6 +118,7 @@ GAME_SYMBOLS |= {
     "start_help_body": 0x60FC30,        # FUN_0060fc2c: after its first instruction
     "start_subscreen": 0x607910,        # FUN_00607910(menu): the frame of the game's sub-screens
     "start_list_ui": 0x108F608,         # the object binding the START menu's list widgets (ui020)
+    "start_page_frame": 0x61611C,       # FUN_0061611c(menu): shows a page's frame, strips and texts for its rows (+0xC)
     "start_page_numbers": 0x608028,     # FUN_00608028(): the menu's "page/pages" in its title bar, from +0x10, +0x11
     "start_list_group": 0xD94358,       # FUN_00d94358(binder, group, shown): marks a widget group (+0x50, a bit each)
     "start_sublist_begin": 0x611B10,    # FUN_00611b10(): what the game's small lists do before opening
@@ -174,6 +178,7 @@ GAME_SYMBOLS |= {
     "tiny_chain_construct": 0x3219D4,   # 0x3FFFB0: the constructor
     "tiny_chain_destruct": 0x321DA0,    # 0x400378: slot 0 of its vtable, the destructor
     "tiny_chain_update": 0xC28A80,      # 0xA20228: slot 24 of its vtable (MH4U calls it at 0x955EB0)
+    "cns_chain_file_dti": 0x10E7830,    # 0xDAFEB8: rChain's DTI, the CTC files' class (MH4U loads one at 0x931274)
     "enemy_mgr_spawn_units": 0x68251C,  # 0x1C7568: (sEnemy, set id, id, variant, [sp] area, b, now, total, flags, c,
     # position, rotation): wakes up to min(now, total - alive) of the quest's waiting small monsters
     "model_set_motion_speed": 0xB06624,     # 0x1E38D0: (model, float speed) stored at +0x29C (XX +0x2A4)
@@ -272,6 +277,14 @@ GAME_SYMBOLS |= {
 # START skips a slain monster's death camera (gameplay/death_camera_skip/death_camera_skip.c)
 GAME_SYMBOLS |= {
     "camera_play": 0xC03D70,            # FUN_00c03d70(manager, slot, n): one frame of an event camera, 0 when over
+}
+
+# Screen Shake (gameplay/screen_shake/screen_shake.c, mod_options_stub.s gate_shake_*)
+GAME_SYMBOLS |= {
+    "shake_request_body": 0xBFE9E0,     # FUN_00bfe9dc (every shake's request) after its first instruction, push {r4-r8}
+    "camera_timer_step": 0xC00E0C,      # FUN_00c00e0c(camera, clock): a clock of the camera's (frame, next, length,
+    #                                     rate, flags) one frame on
+    "track_sample_number": 0xAE9BD8,    # FUN_00ae9bd8(state; s0 frame): a track of single numbers at the frame, in s0
 }
 
 # Astalos' MH4U engine calls whose function is the same code (phase G2n; the comment
@@ -464,6 +477,8 @@ GAME_SYMBOLS |= {
     # buying
     "forge_price": 0x2F77F0,            # FUN_002f77f0(equipment, type, id): the forge's price (weapons: x 1.5)
     "gear_new_clear": 0xC23604,       # FUN_00c23604(save, type, id, 2): the "new" bit off
+    "stacks_free": 0xC23B24,            # FUN_00c23b24(save, stacks, slots): how many of the item box's slots are empty
+    "equip_is_ranged": 0x2F2150,        # FUN_002f2150(equipment, type): 1 for a Gunner's weapon
     "box_add": 0xC243A8,                # FUN_00c243a8(save, data, type, id): the new piece's box slot, 0xFFFF full
     "forge_tally": 0xC1E618,            # FUN_00c1e618(save, ref): the statistics of a piece made
     "view_kind": 0xA140A8,              # FUN_00a140a8(obj, view, kind): the status view's kind (2 compare)

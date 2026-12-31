@@ -1,9 +1,9 @@
 """The single description of the save files: the 14 files of
 MH4U's save, the three containers that hold them (MH4U's save archive, MH4U's extdata, Heavenfall's own extdata), the
 names of the sidecar files the single-screen edition keeps in MH4U's extdata, the Layered Sets' files (both editions,
-in the extdata the game plays on), the cheats' flag and the launcher's options beside them, and the legacy names read
-only to migrate. The program (both editions) and the 3DS launcher
-(`c_defines`, `c_header`) read nothing else.
+in the extdata the game plays on), the Quest Pool's and the Shiny Dex's files (the main edition's), the cheats' flag and
+the launcher's options beside them, and the legacy names read only to migrate. The program (both editions) and the 3DS
+launcher (`c_defines`, `c_header`) read nothing else.
 
 Format constants only: the sizes and kinds are the game's (`FUN_002ace98`, the names at 0xF31FC8); the tuning of
 backups is core/game/data/curated/save_backups.json. This module imports nothing heavy: the editions all ship it.
@@ -61,7 +61,7 @@ CONTAINERS = (MH4U_SAVE, MH4U_EXTDATA, HEAVENFALL_EXTDATA)
 # the PC program never opens.
 USER, CARD, NONE = "user", "card", "none"
 
-MAIN, SIDECAR, LEGACY, SETS = "main", "sidecar", "legacy", "sets"
+MAIN, SIDECAR, LEGACY, SETS, POOL, DEX = "main", "sidecar", "legacy", "sets", "pool", "dex"
 
 
 @dataclass(frozen=True)
@@ -108,13 +108,15 @@ GENERATIONS = ("a", "b")        # two alternating generations of the extras: the
 # The sidecars' sizes, chosen once and for good: an extdata file keeps the size it was created with, so a later build
 # grows an image only inside these (a new field in the spare room, told apart by the image's version field). The
 # images' layout is core/save/extras.py's (its test checks it fits):
-# * user image 0x6000: header 0x40, fixed fields to 0x414 (spare to 0x800), 51 Felyne looks of 12 bytes from 0x800
+# * user image 0x9000 in v3 (shared.py), originally 0x6000:
+#   header 0x40, fixed fields to 0x414 (spare to 0x800), 51 Felyne looks of 12 bytes from 0x800
 #   (spare to 0x1000), 2864 item entries of 6 bytes from 0x1000 (every item box and pouch slot twice over: taken, and
 #   as many left over) to 0x5320, spare to 0x6000;
 # * card image 0x5000: header 0x40, the card file's tail whole (0x388) and the 100 book cards' looks (0x34 each: the
 #   block, then the card's check sum) to 0x1818 (spare to 0x1C00), 1536 item set entries of 6 bytes from 0x1C00 (24 sets
 #   of 32 pairs twice over) to 0x4000, spare to 0x5000 (a whole kilobyte more than the fields to come need).
-USER_EXTRAS_SIZE = 0x6000
+LEGACY_USER_SIZE = 0x6000
+USER_EXTRAS_SIZE = 0x9000
 CARD_EXTRAS_SIZE = 0x5000
 ORIGINAL_USER_SIZE = 0x13E00                     # the original `userN`, whole
 KEPT_EXTRAS_SIZE = USER_EXTRAS_SIZE + CARD_EXTRAS_SIZE   # another hunter's user image, then its card image
@@ -142,9 +144,25 @@ def kept_extras(slot: int) -> str:
     return f"hfkeep{slot}"
 
 
+# Standalone recovery files. 00 protects the first archive during replacement.
+# 01..63 are permanent copies, created only as the slot changes hands.
+RECOVERY_FMT = "hfkeep%d%02d"
+RECOVERY_NAMES = frozenset(RECOVERY_FMT % (slot, n) for slot in SLOTS for n in range(64))
+
+
 def heav_extras(slot: int) -> str:
-    """What an older Heavenfall left in the slot's files, set apart (core/save/heav.py)."""
+    """What an older Heavenfall left in the slot's files, set apart (core/save/heav.py). In MH4U's extdata, what Take to
+    MH4U set apart; in the edition's own, the slot's Guild Quests that found no room at a Bring (`own_heav_names`)."""
     return f"hfheav{slot}"
+
+
+SHARED_HEAV = "hfheav0"         # the same file for the data all hunters share: the StreetPass inbox's Guild Quests
+
+
+def heav_names() -> tuple[str, ...]:
+    """The shared file and every slot's (core/save/heav.py): what the edition's own extdata keeps waiting (the Guild
+    Quests a Bring found no room for)."""
+    return (SHARED_HEAV, *(heav_extras(slot) for slot in SLOTS))
 
 
 # The Layered Sets and Combined Sets (the format: core/save/layered_sets_file.py, core/save/c/layered_sets_file.h): a
@@ -166,6 +184,64 @@ def set_names() -> tuple[str, ...]:
 
 def set_files() -> tuple[SaveFile, ...]:
     return tuple(SaveFile(None, name, LAYERED_SETS_SIZE, int(name[-2]), NONE, SETS) for name in set_names())
+
+
+# The Quest Pool of 400 (the format:
+# core/save/guild_pool_file.py, core/save/c/guild_pool_file.h): a pair of alternating files per hunter slot in the
+# extdata the main edition's game plays on, the game writing the one not loaded at a card save whose Pool changed. Bring
+# and Take carry them between that extdata and MH4U's, where MH4U never reads them. Their size is chosen once and for
+# good, as the sidecars'. Only an edition with the Pool of 400 handles them (`has_guild_pool`).
+GUILD_POOL_SIZE = 0x1E000
+
+
+def guild_pool(slot: int, generation: int) -> str:
+    """The slot's Quest Pool file, generation 0 (`a`) or 1 (`b`)."""
+    return f"hfgqp{slot}{GENERATIONS[generation]}"
+
+
+def pool_names() -> tuple[str, ...]:
+    """Every slot's two Quest Pool files."""
+    return tuple(guild_pool(slot, generation) for slot in SLOTS for generation in (0, 1))
+
+
+def pool_files() -> tuple[SaveFile, ...]:
+    return tuple(SaveFile(None, name, GUILD_POOL_SIZE, int(name[-2]), NONE, POOL) for name in pool_names())
+
+
+def has_guild_pool() -> bool:
+    """Whether the checkout's edition has the Quest Pool of 400 (edition.json `guild_pool`: the main edition's), and
+    so backs up and carries its files."""
+    from core.app.edition import edition
+    return edition().guild_pool
+
+
+# The Shiny Dex (the format: core/save/shiny_dex_file.py,
+# core/save/c/shiny_dex_file.h): a pair of files per hunter slot in the extdata the main edition's game plays on, the
+# game writing one at a card save when a shiny monster was hunted since the last. Bring and Take carry them between that
+# extdata and MH4U's, where MH4U never reads them. Their size is chosen once and for good, as the sidecars'. Only an
+# edition with shiny monsters handles them (`has_shiny_dex`).
+SHINY_DEX_SIZE = 0x800
+
+
+def shiny_dex(slot: int, generation: int) -> str:
+    """The slot's Shiny Dex file, generation 0 (`a`) or 1 (`b`)."""
+    return f"hfdex{slot}{GENERATIONS[generation]}"
+
+
+def dex_names() -> tuple[str, ...]:
+    """Every slot's two Shiny Dex files."""
+    return tuple(shiny_dex(slot, generation) for slot in SLOTS for generation in (0, 1))
+
+
+def dex_files() -> tuple[SaveFile, ...]:
+    return tuple(SaveFile(None, name, SHINY_DEX_SIZE, int(name[-2]), NONE, DEX) for name in dex_names())
+
+
+def has_shiny_dex() -> bool:
+    """Whether the checkout's edition has shiny monsters (edition.json `shiny_monsters`: the main edition's), and so
+    backs up and carries the Dex's files."""
+    from core.app.edition import edition
+    return edition().shiny_monsters
 
 
 # The cheats' flag: a file of the extdata the game mounts (the edition's
@@ -267,9 +343,10 @@ def legacy_names() -> tuple[str, ...]:
 
 
 def sidecar_size(name: str) -> int:
-    """The fixed size of a sidecar file (or a Layered Sets file), by its name."""
+    """The fixed size of a sidecar file (or a Layered Sets, Quest Pool or Shiny Dex file), by its name."""
     for prefix, size in (("hfxu", USER_EXTRAS_SIZE), ("hfxc", CARD_EXTRAS_SIZE), ("hfold", ORIGINAL_USER_SIZE),
-                         ("hfkeep", KEPT_EXTRAS_SIZE), ("hfheav", HEAV_SIZE), ("hfset", LAYERED_SETS_SIZE)):
+                         ("hfkeep", KEPT_EXTRAS_SIZE), ("hfheav", HEAV_SIZE), ("hfset", LAYERED_SETS_SIZE),
+                         ("hfgqp", GUILD_POOL_SIZE), ("hfdex", SHINY_DEX_SIZE)):
         if name.startswith(prefix):
             return size
     raise ValueError(f"not a sidecar: {name!r}")
@@ -287,10 +364,45 @@ def legacy_files() -> tuple[SaveFile, ...]:
 def hunter_names(container: str) -> tuple[str, ...]:
     """Every name of a hunter's data worth a backup in `container`: the 14 in each; MH4U's extdata also holds the
     sidecars and the legacy files; both extdata hold the Layered Sets' files (the edition's game writes them where it
-    plays, and Bring and Take copy them between the two)."""
+    plays, and Bring and Take copy them between the two) and, in an edition with the Pool of 400, the Quest Pool's
+    files and, in one with shiny monsters, the Shiny Dex's (the same way); the edition with the Pool of 400 also keeps
+    `hfheav0` in both and its own `hfheavN` (`heav_names`)."""
     extra = sidecar_names() + legacy_names() if container == MH4U_EXTDATA else ()
-    sets = set_names() if container in (MH4U_EXTDATA, HEAVENFALL_EXTDATA) else ()
-    return NAMES + extra + sets
+    if has_guild_pool():        # with Guild Quests MH4U cannot play: the inbox's set apart, the ones that wait
+        extra += {MH4U_EXTDATA: (SHARED_HEAV,), HEAVENFALL_EXTDATA: heav_names()}.get(container, ())
+    both = container in (MH4U_EXTDATA, HEAVENFALL_EXTDATA)
+    sets = set_names() if both else ()
+    pool = pool_names() if both and has_guild_pool() else ()
+    dex = dex_names() if both and has_shiny_dex() else ()
+    return NAMES + extra + sets + pool + dex
+
+
+def companions(container: str, name: str) -> tuple[str, ...]:
+    """The files of `container` that belong with the file `name` (itself left out): a hunter's `userN` or `cardN` goes
+    with his slot's pairs (the Layered Sets', the Quest Pool's, the Shiny Dex's) and, in the edition's own extdata, the
+    quests that wait for him; the StreetPass inbox (`cardbox`) with the quests set apart from it. A backup of one says
+    which of them were there, and a restore leaves exactly those."""
+    if container not in (MH4U_EXTDATA, HEAVENFALL_EXTDATA) or name not in FILE_BY_NAME:
+        return ()
+    slot = FILE_BY_NAME[name].slot
+    if slot is None:
+        return (SHARED_HEAV,) if name == "cardbox" and has_guild_pool() else ()
+    pairs = [layered_sets] + [guild_pool] * has_guild_pool() + [shiny_dex] * has_shiny_dex()
+    waiting = (heav_extras(slot),) if container == HEAVENFALL_EXTDATA and has_guild_pool() else ()
+    return tuple(make(slot, generation) for make in pairs for generation in (0, 1)) + waiting
+
+
+def backup_companions(container: str, name: str) -> tuple[tuple[str, str], ...]:
+    """A shared hunter and its Beta images live in separate archives, even without a Guild Card."""
+    if container == MH4U_SAVE and name in (f"user{s}" for s in SLOTS):
+        slot = int(name[-1])
+        names = (user_extras(slot, 0), user_extras(slot, 1), card_extras(slot, 0), card_extras(slot, 1),
+                 heav_extras(slot), kept_extras(slot), original_user(slot))
+        return tuple((MH4U_EXTDATA, n) for n in names)
+    if container == MH4U_EXTDATA and name in (f"card{s}" for s in SLOTS):
+        return tuple((container, n) for n in (*companions(container, name), card_extras(int(name[-1]), 0),
+                                                card_extras(int(name[-1]), 1)))
+    return tuple((container, other) for other in companions(container, name))
 
 
 # ---- ids and paths per region ----------------------------------------------------------------------------------------
@@ -350,7 +462,8 @@ def c_defines() -> dict[str, str]:
     defines["HF_SIDECAR_CARD_EXTRAS_FMT"] = '"hfxc%d%c"'
     defines["HF_SIDECAR_ORIGINAL_USER_FMT"] = '"hfold%d"'
     defines["HF_SIDECAR_KEPT_EXTRAS_FMT"] = '"hfkeep%d"'
-    defines["HF_SIDECAR_HEAV_FMT"] = '"hfheav%d"'
+    defines["HF_RECOVERY_FMT"] = f'"{RECOVERY_FMT}"'
+    defines["HF_SIDECAR_HEAV_FMT"] = '"hfheav%d"'                # slot; 0: the shared data's
     defines["HF_LEGACY_USER_FMT"] = '"hfuser%d"'
     defines["HF_LEGACY_CARD_FMT"] = '"hfcard%d"'
     defines["HF_LEGACY_RECORD_FMT"] = '"hfxfer%d"'
@@ -361,6 +474,10 @@ def c_defines() -> dict[str, str]:
     defines["HF_SIDECAR_HEAV_SIZE"] = hex(HEAV_SIZE)
     defines["HF_LAYERED_SETS_FMT"] = '"hfset%d%c"'             # slot, generation letter
     defines["HF_LAYERED_SETS_SIZE"] = hex(LAYERED_SETS_SIZE)
+    defines["HF_GUILD_POOL_FMT"] = '"hfgqp%d%c"'               # slot, generation letter
+    defines["HF_GUILD_POOL_SIZE"] = hex(GUILD_POOL_SIZE)
+    defines["HF_SHINY_DEX_FMT"] = '"hfdex%d%c"'                # slot, generation letter
+    defines["HF_SHINY_DEX_SIZE"] = hex(SHINY_DEX_SIZE)
     return defines
 
 

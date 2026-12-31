@@ -32,6 +32,7 @@ from core.game.files.gui.tex import (BITS_PER_PIXEL, ETC1A4, HEADER_SIZE, LA4, M
                                      TEX_TYPE_HASH, TILE, Tex, parse_tex)
 from core.install import hd_font
 from core.install.cityhash import city_hash64
+from core.install.hd_bases import add_bases
 from core.interface.button_icons import art as button_icons
 
 GENERATED_FOLDER = "heavenfall_hd"   # inside the pack's folder: only what `adapt_pack` wrote
@@ -498,10 +499,11 @@ def adapt_pack(mods_dir: Path, romfs_dir: Path, open_game: Callable[[], GameFile
     """Give the pack of the emulator holding `mods_dir` a copy of each picture the mod in `romfs_dir` changed, the
     ready-made picture of each texture of its own (`ready`; default curated/hd_textures.json) and, for a pack made on
     the update, its picture of the font page re-cut into the mod's font (`font`; default
-    generated/font_update_cells.json), and remove the copies of an earlier install it no longer needs. Returns the
-    copies. The game is only opened when there is a pack. A pack is an extra: nothing here fails the install, and what
-    cannot be read is logged and left out. `pack_folder`: the pack's folder itself, for a place no emulator reads
-    (the PC port's copy of the pack, core/install/pc_port.py); `mods_dir` is then not looked at."""
+    generated/font_update_cells.json) and the whole's picture of each texture of the game it has only a smaller level's
+    of (hd_bases.py), and remove the copies of an earlier install it no longer needs. Returns the copies. The game is
+    only opened when there is a pack. A pack is an extra: nothing here fails the install, and what cannot be read is
+    logged and left out. `pack_folder`: the pack's folder itself, for a place no emulator reads (the PC port's copy of
+    the pack, core/install/pc_port.py); `mods_dir` is then not looked at."""
     folder = textures_folder(mods_dir) if pack_folder is None else pack_folder
     if folder is None or not folder.is_dir():
         return []
@@ -517,7 +519,10 @@ def adapt_pack(mods_dir: Path, romfs_dir: Path, open_game: Callable[[], GameFile
                 ready_of.setdefault(picture.texture, []).append(picture)
             new_naming, upside_down = _read_options(folder)
             written += _adapt_font(romfs_dir, pictures, new_naming, upside_down, generated, font)
-            textures = mod_textures(romfs_dir, open_game(), progress,
+            game = open_game()
+            if not new_naming:
+                written += add_bases(pictures, game.read, generated, upside_down)
+            textures = mod_textures(romfs_dir, game, progress,
                                     beside={button_icons.SHEET, *(p.beside for p in chosen if p.beside)})
             scale, hashes = None, {}
             work = [(name, base, mod) for name, base, mod in textures.changed]

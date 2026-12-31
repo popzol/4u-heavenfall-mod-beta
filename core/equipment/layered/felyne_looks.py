@@ -140,8 +140,9 @@ def load_catalog(exists=None, prices: Mapping[tuple[str, int], int] | None = Non
 
 
 def _game_file_exists(exists, part: str, number: int) -> bool:
+    from core.equipment.layered.exclusive_looks import has_file
     name = f"data/{GAME_FILES[part]}{number:03d}.arc"
-    return exists(name) or exists(f"loc/{name}")
+    return exists(name) or exists(f"loc/{name}") or has_file(part, number)
 
 
 def load_game_rows(exists=None) -> tuple[FelyneRow, ...]:
@@ -152,7 +153,8 @@ def load_game_rows(exists=None) -> tuple[FelyneRow, ...]:
         pieces = {part: piece for part, piece in record["pieces"].items()
                   if exists is None or _game_file_exists(exists, part, record["number"])}
         if pieces:
-            rows.append(FelyneRow(record["number"], sum(1 << LOOK_PARTS.index(part) for part in pieces),
+            parts = (*pieces, *record.get("models_only", ()))
+            rows.append(FelyneRow(record["number"], sum(1 << LOOK_PARTS.index(part) for part in parts),
                                   rank_of(record["rarity"]), record["rarity"], {}, GAME_MH4U, pieces,
                                   tuple(record["forge"]),
                                   {part: piece for part, piece in record.get("cases", {}).items() if part in pieces}))
@@ -205,12 +207,13 @@ def felyne_data(looks: FelyneLooks, messages: Mapping[str, int]) -> bytes:
     for row in looks.game:
         for part, piece in row.cases.items():
             cases.append(CASE.pack(row.number, LOOK_PARTS.index(part), piece))
-        for part in row.pieces:
-            at = LOOK_PARTS.index(part) * KNOWN_BYTES + row.number // 8
-            known[at] |= 1 << (row.number % 8)
+        for index in range(len(LOOK_PARTS)):
+            if row.parts & (1 << index):
+                at = index * KNOWN_BYTES + row.number // 8
+                known[at] |= 1 << (row.number % 8)
     if len(cases) > CASES:
         raise ValueError(f"{len(cases)} pieces the game goes by the id of, the block holds {CASES}")
-    total = len(looks) + sum(len(row.pieces) for row in looks.game)
+    total = len(looks) + sum(row.parts.bit_count() for row in looks.game)
     data = HEADER.pack(DATA_MAGIC, total, FELYNE_IDS, *(messages[key] for key in MESSAGES), bytes(known),
                        b"".join(cases), bytes(suits))
     return data + bytes(BLOCK_SIZE - len(data))

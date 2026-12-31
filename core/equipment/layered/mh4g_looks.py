@@ -7,15 +7,15 @@ MH4G 1.2 (Rev 1)) holds them against MH4U's catalog (generated/layered_looks.jso
 * `armor`, `weapons`, `felyne`: the looks only MH4G has, in layered_looks.json's format (their pieces, MH4G's ids, rank
   and forge rule); an armor look whose models' owned bit a look of MH4U's catalog holds has a key and a `bit` of its own
   (MH4G's Sgt. Frog Mask is helm 250, the curated Captain's number);
-* `prices`: what each one costs (layered_prices.json's records, by the same rules as MH4U's looks);
+* `prices`: what each one costs in MH4G's item ids, including the tickets of its exclusive events;
 * `monster_of`: the monster each list puts one under when its price record names none (look_order.py's curated
   `monster_of`, found from its English name when the file was built);
 * `gone`: the keys of MH4U's looks MH4G lacks (and Felyne rows, by number);
 * `other`: the keys of MH4U's looks MH4G draws with models of its own at the same numbers (the same pieces), which
   the curated and generated "alike" decisions compared with MH4U's models.
 
-The file names no piece: the screens name every look from the player's MH4G text, as they do MH4U's. A run of MH4U
-reads none of it."""
+The file names no piece. The screens name looks from the run's texts. In a combined run exclusive_looks reads
+this file on either base and remaps the imported rows."""
 
 import json
 from collections.abc import Mapping

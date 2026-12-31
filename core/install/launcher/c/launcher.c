@@ -903,6 +903,10 @@ static const char *const TEXT[HT_COUNT][2] = {
     [HT_BRING_LEFT_OVER] = {"Some Heavenfall items found no room in the box: they stay in your Heavenfall Beta save.",
                             "Algunos objetos de Heavenfall no cabían en la caja: siguen en tu partida de Heavenfall "
                             "Beta."},
+    [HT_BRING_WAITING] = {"This hunter still has pieces waiting for room in Heavenfall Beta. Free space in its boxes there "
+                          "and save first. Nothing was changed.",
+                          "A este cazador le quedan piezas esperando sitio en Heavenfall Beta. Libera espacio en sus "
+                          "baúles allí y guarda antes. No se ha cambiado nada."},
     [HT_BRING_USE_PC] = {"This hunter has Heavenfall Beta data this launcher cannot join: bring it with the PC "
                          "program. Nothing was changed.",
                          "Este cazador tiene datos de Heavenfall Beta que este launcher no puede unir: tráelo con el "

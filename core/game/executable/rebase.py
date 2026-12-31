@@ -551,7 +551,8 @@ def rebase(patched: bytes | bytearray, original: bytes, vmap: VersionMap, notes:
     # The words of our own data that this version holds otherwise, over the carried ones
     for at, words in sorted(notes.version_data.items()):
         if vmap.key in words:
-            put(to_version(at, "a data word of the patch at"), words[vmap.key])
+            here = at if image_of(at) is not None else to_version(at, "a data word of the patch at")
+            put_any(at, here, words[vmap.key])
     return Rebased(bytes(out), tuple(sorted(set(branch_slots))), tuple(sorted(set(pointer_slots))), len(changed),
                    tuple(version_words), {name: bytes(image) for name, image in images.items()})
 

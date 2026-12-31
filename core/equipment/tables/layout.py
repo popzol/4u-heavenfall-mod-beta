@@ -102,4 +102,15 @@ RECIPE_RECORD_SIZE = 24
 SHARPNESS = (0xE581E4, 119)         # 7 x u16 per profile
 SHARPNESS_RECORD_SIZE = 14
 
+DB_ELEMENTS = 0xF588F4           # Dual Blades' second element: 32 entries (element type, value, status type, value)
+DB_ENTRIES = 32
+HORN_NOTES = 0xF31DA4            # Hunting horns' notes: 50 triplets
+HORN_TRIPLETS = 50
+
+MALE, FEMALE, BLADEMASTER, GUNNER, SMALL_STEPS = 0x01, 0x02, 0x04, 0x08, 0x10
+UNISEX = MALE | FEMALE
+# Record fields beyond records.Armor's (kept apart: the equipment randomizer reads Armor.FIELDS)
+FLAGS, FLAGS2, COLOUR, SORT_KEY = 0x04, 0x06, 0x13, 0x1C
+COLOURS = 70                     # dye colours in the game's table
+
 CODE_SIZE = 16_261_120

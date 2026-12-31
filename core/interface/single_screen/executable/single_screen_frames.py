@@ -56,7 +56,8 @@ CHAT_PANES = ("ui038_ui038", "ui038_m_panel_1", "ui038_boundary02", "ui038_m_pan
               *(f"ui038_boundary_b_0{i}" for i in range(6, 9)),
               *(f"ui038_boundary1_b_0{i}" for i in range(1, 7)))
 OVERLAYS_AT = PROMPT_RULE_AT + 4 + 4 * (1 + len(CHAT_PANES))      # the number of the first overlay
-TABLE_SIZE = OVERLAYS_AT + 4
+FIRST_AT = OVERLAYS_AT + 4
+TABLE_SIZE = FIRST_AT + 512
 IDENTITY = (0.0, 0.0, 1.0, 0.0)
 OVERLAY = 0x200                  # in a name's set field: the set is framed by the overlays, not by the scenes
 PROMPT_OFF = 0x100               # in a name's set field: the set is left alone while a yes / no prompt is open
@@ -70,19 +71,21 @@ def null_place(scale: float, at: tuple[float, float]) -> tuple[float, float, flo
     return SCREEN_HALF[0] * (1 - scale) - at[0] + 0.0, SCREEN_HALF[1] * (1 - scale) - at[1] + 0.0, scale
 
 
-def frame_table(frames: Frames) -> bytes:
+def frame_table(frames: Frames, engine_table: bytes | None = None) -> bytes:
     """The block's table for `frames`: the scene count; per scene its all / any / none masks (bit n: the n-th name
     `Frames.rules` gives; each RULE_WORDS words, the low one first); per set and scene the null's (cx, cy, scale, way)
     (`null_place`; way: the frame's, the block takes way times aspect_side_way from cx), the identity where the scene
-    does not frame the set; per name, in ascending hash order (the block's binary search B230), its hash,
+    does not frame the set; per name, in ascending hash order, its hash,
     1 + the number of its rule bit (0: no scene reads it), its set + 1 (0: a rule only; bit 8 more for a set of
     `prompt_off`, bit 9 for an overlay's) and its null's hash; a 0 hash after the last name; then the wide points'
     count and per wide point, by set and scene and then ascending width, its set << 16 | scene, its aspect_side_way
     (200 (width - 1)) and its null's (cx, cy, scale), which the block goes through in straight lines from the frame's as
     aspect_side_way grows;
     then 1 + the rule bit of `PROMPT_RULE` (0: no scene reads it; the block sets that bit while a yes / no prompt is
-    open), which has no name entry (no group). The overlays are the last scenes, the table's last word the number of the
-    first; their sets' names carry OVERLAY."""
+    open), which has no name entry (no group). The overlays are the last scenes and their sets carry OVERLAY.
+    After the first overlay number, one byte per nine-bit hash prefix gives the first matching name's
+    index plus one. Zero leaves the GUI engine to check its own names. With a matching
+    `engine_table`, 255 rules out that prefix in both tables."""
     rules = frames.rules()
     scenes = (*frames.scenes, *frames.overlays)
     apart = {name for scene in frames.overlays for name, _frame in scene.frames}
@@ -127,7 +130,23 @@ def frame_table(frames: Frames) -> bytes:
         raise CodeSpaceError("frames: two group names with one hash")
     by_hash = sorted(names.items(), key=lambda item: name_hash(item[0]))
     for n, (name, (rule, set_number, wrapper)) in enumerate(by_hash):
-        struct.pack_into("<4I", out, NAMES_AT + NAME_SIZE * n, name_hash(name), rule, set_number, wrapper)
+        value = name_hash(name)
+        struct.pack_into("<4I", out, NAMES_AT + NAME_SIZE * n, value, rule, set_number, wrapper)
+        at = FIRST_AT + (value >> 23)
+        if not out[at]:
+            out[at] = n + 1
+    if engine_table is not None:
+        from core.interface.game_gui import engine
+
+        # Each byte of the engine's bitmap covers all eight 12-bit prefixes under one
+        # nine-bit prefix here, including its watch and Guild Card groups. Keep zero
+        # for an unknown format so the two lookups still run independently.
+        end = engine.HEADER.size + 512
+        header = engine.HEADER.unpack_from(engine_table) if len(engine_table) >= end else None
+        if header and header[0] == engine.MAGIC and header[8] == end:
+            for i, mask in enumerate(engine_table[engine.HEADER.size:end]):
+                if not mask and not out[FIRST_AT + i]:
+                    out[FIRST_AT + i] = 255
     return bytes(out)
 
 
@@ -145,7 +164,7 @@ def label_table(label: MinimapLabel | None) -> bytes:
 
 
 def patch_frames(code: bytes, hook: int, layout: Layout | None = None, frames: Frames | None = None,
-                 minimap: Minimap | None = None) -> bytes:
+                 minimap: Minimap | None = None, engine_table: bytes | None = None) -> bytes:
     """`code` (extended, the minimap's block already hooked at `hook`, the pad update's call) with the frames' block,
     its table (the curated frames by default) and the table of the minimap's place name (`minimap`'s label: the curated
     minimap by default; its place from the arranged map's corner,
@@ -157,9 +176,9 @@ def patch_frames(code: bytes, hook: int, layout: Layout | None = None, frames: F
     minimap = minimap or minimap_settings()
     out = bytearray(code)
     try:
-        layout.place(out, TABLE, frame_table(frames))
+        layout.place(out, TABLE, frame_table(frames, engine_table))
         layout.place(out, LABEL_TABLE, label_table(arranged_label(minimap)))
-        layout.reserve(out, "chat_state", "aspect_side_rise")
+        layout.reserve(out, "chat_state", "aspect_side_rise", "game_gui_frame_slots")
         layout.place(out, BLOCK)
         note_gui_fields(out, layout, BLOCK)
         layout.hook(out, hook, layout.symbol(BLOCK, ENTRY), calls=layout.symbol(MINIMAP_BLOCK, MINIMAP_ENTRY))

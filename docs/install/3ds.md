@@ -2,7 +2,7 @@
 
 [Back to the README](../../README.md)
 
-The **Heavenfall Launcher** app installs Heavenfall Beta on a 3DS or New 3DS, keeps it up to date and starts it. Heavenfall Beta is installed as a game of its own, with its own icon and its own save, next to your Monster Hunter 4 Ultimate, which is never changed. Single Screen Mode is for emulators only; on a console you get the rest of the mod, and Mod Settings (START, third page) changes what a console supports.
+The **Heavenfall Launcher** app installs Heavenfall Beta on a 3DS or New 3DS, keeps it up to date and starts it. Heavenfall Beta is installed as a game of its own, with its own icon and its own save, next to your Monster Hunter 4 Ultimate, which is never changed. Single Screen Mode is not available on a console: you get the rest of the mod, and Mod Settings (START, third page) changes what a console supports.
 
 ## What you need
 
@@ -33,6 +33,7 @@ Open the launcher: when a new version is out, its big button says **Update to** 
 - **More** has **Cheats**, off at first. Turning it on gives the game a Cheats group in Mod Settings the next time the game starts; turning it off takes it away the same way. Never play with others without telling them you use cheats.
 - **Field of View**, **Online Room Fix** and **True Weapon Attack** are in Mod Settings on a 3DS too, off or at the game's own value at first.
 - The launcher also updates itself, then carries on by itself.
+- Reinstall can repair the same version. If only an older version is available, the launcher keeps yours.
 - SELECT switches it between English and Spanish. If the screens stay blank, hold SELECT while the launcher starts for a simpler display; hold R to bring the full one back.
 
 ## Playing online

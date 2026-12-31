@@ -42,6 +42,8 @@ kept; write it back with to_bytes().
 import struct
 from dataclasses import dataclass
 
+from core.native import kernels
+
 TEX_TYPE_HASH = 0x241F5DEB
 MAGIC = b"TEX\x00"
 VERSION = 0xA5
@@ -111,6 +113,31 @@ def _decode_etc1(word: int) -> list[tuple[int, int, int]]:
         modifier = tables[part][index & 1] * (-1 if index >= 2 else 1)
         out.append(tuple(max(0, min(255, c + modifier)) for c in colours[part]))
     return out
+
+
+def etc_rgba(blocks: bytes, width: int, height: int, with_alpha: bool) -> bytes:
+    """The RGBA pixels, rows from the top, of the ETC1 (or ETC1A4) blocks of a `width` x `height` picture, both
+    multiples of 8, without numpy (the installer carries none): the native kernel's where it runs."""
+    out = kernels.etc1_rgba(blocks, width, height, with_alpha)
+    return out if out is not None else _etc_rgba(blocks, width, height, with_alpha)
+
+
+def _etc_rgba(blocks: bytes, width: int, height: int, with_alpha: bool) -> bytes:
+    step = 16 if with_alpha else 8
+    if width % TILE or height % TILE or not width or not height or len(blocks) != width // 4 * (height // 4) * step:
+        raise TexFormatError(f"{len(blocks)} bytes are not the ETC1 blocks of {width} x {height}")
+    out = bytearray(width * height * 4)
+    across = width // TILE
+    for number in range(len(blocks) // step):
+        alpha = struct.unpack_from("<Q", blocks, number * step)[0] if with_alpha else 0xFFFFFFFFFFFFFFFF
+        colours = _decode_etc1(struct.unpack_from("<Q", blocks, number * step + step - 8)[0])
+        tile = number >> 2
+        left, top = tile % across * TILE + (number & 1) * 4, tile // across * TILE + (number >> 1 & 1) * 4
+        for i, colour in enumerate(colours):
+            x, y = divmod(i, 4)
+            at = ((top + y) * width + left + x) * 4
+            out[at:at + 4] = bytes((*colour, (alpha >> (4 * i) & 15) * 17))
+    return bytes(out)
 
 
 @dataclass

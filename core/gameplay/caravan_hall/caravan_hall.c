@@ -136,7 +136,6 @@
 #define SLOT_ALONE 24             /* message 24: slot 0 alone, in every language (common file 0's message 0 is the
                                      money's, the slot then "z" B464) */
 #define LOBBY_QUEST 0x97C4        /* the lobby: the quest the player took (u16) */
-#define LOBBY_SHEETS 0x126CE      /* the lobby: the Quest Board's sheets (s16) */
 #define SLOT_QUEST 2              /* a board slot's quest, u16 (read at 0xA3701C's and 0xA48FA8's own test) */
 #define SLOT_MEMBERS 0x2020       /* a board slot's record (FUN_002460fc): its members, */
 #define SLOT_MEMBER 0x2028        /* each one's session slot (12 bytes apart) */
@@ -1382,7 +1381,6 @@ static u32 hunter_quest(const u8 *hunter, u32 player)
 {
     u8 *lobby = lobby_scene;
     u32 session = session_control, sheet, k;
-    int sheets;
 
     if (lobby == 0)
         return 0;
@@ -1390,8 +1388,7 @@ static u32 hunter_quest(const u8 *hunter, u32 player)
         return *(const u16 *)(lobby + LOBBY_QUEST);
     if (session == 0)
         return 0;
-    sheets = *(const short *)(lobby + LOBBY_SHEETS);
-    for (sheet = 0; (int)sheet < sheets && sheet < SHEETS; sheet++) {
+    for (sheet = 0; sheet < SHEETS; sheet++) {          /* an empty one has no record */
         const u8 *slot = board_slot(session, sheet);
         u32 members;
 

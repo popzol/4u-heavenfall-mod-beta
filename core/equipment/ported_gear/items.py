@@ -64,6 +64,9 @@ class ItemBook:
         self.ids: dict[tuple[str, str], int] = {}
         self.english: dict[tuple[str, str], str] = {}
         self.new: dict[int, NewItem] = {}   # slot -> record, names, descriptions
+        # the ids of the items the mod names by hand (scraps, extras): their names are written whole, never cut. Every
+        # language's text boxes have one size, so the widest name of any language is their limit
+        self.by_hand: set[int] = set()
         taken: dict[int, str] = {}
         for record in records:
             slot = record.slot
@@ -107,10 +110,11 @@ class ItemBook:
                 raise CuratedError(f"xx_materials: {name}'s slot {slot} is taken or out of 0-{MAX_NEW_ITEMS - 1}")
             taken[slot] = name
             record = ItemRecord(rarity=scrap.rarity, sell=scrap.sell, buy=scrap.buy, carry=scrap.carry,
-                                shape=scrap.shape, colour=scrap.colour)
+                                shape=scrap.shape, colour=scrap.colour, flags=scrap.flags, beside=scrap.beside)
             self.english[MATERIALS, name] = name
-            self.new[slot] = (record, tidy_names(scrap.names, "item"), dict(scrap.descriptions), name)
+            self.new[slot] = (record, dict(scrap.names), dict(scrap.descriptions), name)
             self.ids[MATERIALS, name] = FIRST_NEW_ID + slot
+            self.by_hand.add(FIRST_NEW_ID + slot)
 
     @staticmethod
     def _xx_japanese(game: GenGame | None) -> list[str] | None:
@@ -332,7 +336,7 @@ def item_texts(book: ItemBook) -> CommonTexts:
     """The names and descriptions of every new item of `book`."""
     texts = CommonTexts()
     for item_id, names, descriptions in book.texts():
-        texts.name("item", item_id, names)
+        texts.name("item", item_id, names, fit=item_id not in book.by_hand)
         texts.description("item", item_id, fitted(descriptions, 4))
     return texts
 

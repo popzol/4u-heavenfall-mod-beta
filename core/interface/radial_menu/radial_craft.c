@@ -50,6 +50,7 @@ GAME u32 item_slot(u32 hunter, u32 item);                               /* FUN_0
 GAME s32 use_ready(u32 hunter);                                         /* FUN_00b08f94 */
 GAME void sound_play(u32 manager, u32 sound);                           /* FUN_0031294c */
 GAME s32 combine_roll(u8 *quantity, u32 a, u32 b, u32 mode, u32 slot_a, u32 slot_b);  /* FUN_0064199c */
+GAME void combine_lesson_note(u32 result);                              /* FUN_00ba0f94 */
 GAME void combine_learn(u32 recipe);                                    /* FUN_006422b4 */
 GAME u32 combine_find(u32 a, u32 b);                                    /* FUN_00641d20 */
 GAME s32 combine_chance(u32 recipe, u32 mode);                          /* FUN_00641f48 */
@@ -180,6 +181,7 @@ u32 radial_craft(u32 hunter, u32 item)
     u32 result = made ? (u32)got : GARBAGE;
     if (made) {
         combine_learn(pick.recipe);
+        combine_lesson_note(result);        /* the Caravan's third lesson goes on; nothing in any other quest */
     } else {
         quantity = 1;
     }

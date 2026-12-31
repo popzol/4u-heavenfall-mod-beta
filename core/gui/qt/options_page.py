@@ -6,6 +6,7 @@ They apply to the next Install / Update and to randomizer runs; "Apply now" runs
 from __future__ import annotations
 
 from enum import Enum
+from pathlib import Path
 
 from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout
 
@@ -13,13 +14,16 @@ from core.app.edition import edition
 from core.gui.i18n import T
 from core.gui.qt import jobs
 from core.gui.qt.install_page import (
-    T_FILES_FIRST, T_NO_TARGET, Discovery, InstallJob, Jobs, ProgressPanel, button, confirm_request, label,
-    resolve_request,
+    T_FILES_FIRST, T_NO_TARGET, Discovery, InstallJob, Jobs, ProgressPanel, button, confirm_request, describe_failure,
+    label, resolve_request,
 )
+from core.gui.qt.install_texts import T_FAILED, T_OTHER_FIRST
 from core.gui.qt.option_widgets import SettingsForm
 from core.gui.qt.page import Page
 from core.gui.qt.state import AppState
+from core.gui.qt.translate import translator
 from core.gui.qt.widgets import tooltip
+from core.gui.strings import said
 
 TITLE = T("Opciones", "Options")
 T_NOTE = T("Estas opciones se aplican en la próxima instalación o actualización y en cada partida randomizada.",
@@ -28,7 +32,6 @@ T_APPLY = T("Aplicar ahora", "Apply now")
 T_APPLY_NOTE = T(f"Actualiza ahora el {edition().name} ya instalado con estas opciones.",
                  f"Updates the {edition().name} already installed with these options now.")
 T_APPLIED = T("Listo. Reinicia la emulación para ver los cambios.", "Done. Restart the emulation to see the changes.")
-T_FAILED = T("No se pudo aplicar.", "Could not apply.")
 T_NOTE_PORT = T("Estas son las opciones que tiene el port de PC: se escriben al instalar. Las demás son del emulador.",
                 "These are the options the PC port has: they are written when you install. The others belong to the "
                 "emulator.")
@@ -88,7 +91,8 @@ class OptionsPage(Page):
         self.apply_button = button(T_APPLY, "primary")
         self.apply_button.clicked.connect(self.apply_now)
         row.addWidget(self.apply_button)
-        self.apply_note = label(T_APPLY_NOTE, "muted")
+        self._note = T_APPLY_NOTE
+        self.apply_note = label(lambda lang: self._note(lang), "muted")
         row.addWidget(self.apply_note, 1)
         layout.addLayout(row)
         self.job = InstallJob(state, runner or Jobs(), self)
@@ -130,8 +134,10 @@ class OptionsPage(Page):
     def _state_changed(self, key: str) -> None:
         if key == self.state_key:
             self.form.set_values(self.stored())
-        if key in ("busy", "target", "sd_root", "console"):
+        if key in ("busy", "target", "sd_root", "console", "rom_path"):
             self._update_button()
+        elif key in ("other_rom_path", "personal"):
+            self._update_note()
 
     # -- Apply now
     @property
@@ -144,12 +150,27 @@ class OptionsPage(Page):
             return False
         return jobs.installed_marker(request) is not None
 
+    def _missing_other(self) -> T | None:
+        if (self.platform != "pc_port" and self.state.other_rom_path and self.state.rom_path
+                and not Path(self.state.other_rom_path).is_file()):
+            return T_OTHER_FIRST["mh4u" if self.state.is_mh4g else "mh4g"]
+        return None
+
+    def _update_note(self) -> None:
+        missing = self._missing_other()
+        self._note = missing or T_APPLY_NOTE
+        self.apply_note.setText(translator.text(self._note))
+        self.apply_note.setVisible(missing is not None or not self.apply_button.isHidden())
+
     def _update_button(self) -> None:
         self.apply_button.setVisible(self.can_apply)
-        self.apply_note.setVisible(self.can_apply)         # (it speaks of the button)
+        self._update_note()
         self.apply_button.setEnabled(not self.state.busy)
 
     def apply_now(self) -> None:
+        if missing := self._missing_other():
+            self.progress.show_message(missing, error=True)
+            return
         if not self.state.rom_path or (self.state.needs_xx and not self.state.xx_rom_path):
             self.progress.show_message(T_FILES_FIRST, error=True)
             return
@@ -166,13 +187,15 @@ class OptionsPage(Page):
             self.progress.stop()
         self._update_button()
 
-    def _finished(self, ok: bool, _payload) -> None:
+    def _finished(self, ok: bool, payload) -> None:
         self._update_button()
         if ok:
             self.progress.on_stage("done")
-            self.progress.show_message(T_APPLIED)
+            notices = getattr(payload, "notices", ())
+            self.progress.show_message(lambda lang: "\n".join([T_APPLIED(lang), *said(notices, lang)]))
         else:
             self.progress.stop()
-            self.progress.show_message(T_FAILED, error=True)
+            self.progress.show_message(
+                lambda lang: T_FAILED.format(lang, reason=describe_failure(payload, lang)), error=True)
 
 

@@ -1,7 +1,7 @@
 """The jukebox's engine in the executable: the town's block `jukebox` (jukebox.c
 and its units, jukebox.h), the resident block `jukebox_save` (the card's store and load and what they reach), the data
 block (each track id's request, the replaced places' requests, the limits, the defaults, the menu's messages and
-lists) and seven changes to the game's code (the menu's own: menu_patch.py):
+lists) and nine changes to the game's code (the menu's own: menu_patch.py):
 
 * FUN_00304990 (the town's theme selector): its exit, `mov r0, r4` at PICK_EXIT, calls jukebox_pick_stub, which
   returns the request the selector gives (the playlist's song in place of a replaced place's request);
@@ -12,7 +12,9 @@ lists) and seven changes to the game's code (the menu's own: menu_patch.py):
   game's requests). The block `jukebox` is the town's pack's: while it is out the call's stub falls back to the
   resident jukebox_resume_game, that answer alone;
 * FUN_00b7c4dc (a move between two places of the town scene): its four calls about the music (AREA_CALLS) call
-  jukebox_area.c's functions, which leave the song playing when the place arrived at plays it too (B766).
+  jukebox_area.c's functions, which leave the song playing when the place arrived at plays it too (B766);
+* two calls of FUN_00bd2cb4 (MARK_CALLS), a village theme's marks for the place a song goes on from: a song of ours
+  keeps its own place (B1020).
 
 Update's executable only; the version maps carry it to the base games. The inputs (the catalogue and the request of
 each track the build has, `queue.jukebox_files`) come as arguments, so nothing of the game is read here.
@@ -69,6 +71,10 @@ AREA_CALLS = {
     0xB7CE4C: (0x311598, "jukebox_area_arrive"),    # step 0x11: the town's step asks for its theme again
     0xB7CEAC: (0x2B3F04, "jukebox_area_event"),     # step 0x12: an event waits at the arrival
 }
+# FUN_00bd2cb4, a mark of the village's theme (0xFCCD70) as a place in the request's stream: as a song's place is saved
+# (FUN_0030d960) and as it is read after a move to another village (FUN_00311860)
+NEAR_POINT = 0xBD2CB4
+MARK_CALLS = {0x30DA98: "jukebox_end_mark", 0x311920: "jukebox_next_mark"}
 
 
 class JukeboxError(ValueError):
@@ -85,7 +91,8 @@ def supports_jukebox(code: bytes) -> bool:
         return False
     return (_word(code, PICK_EXIT) == MOV_R0_R4 and bl_target(code, COMMAND_PICK) == TOWN_THEME
             and all(_word(code, RESUME_LOOKUP + 4 * i) == word for i, word in enumerate(RESUME_WORDS))
-            and all(bl_target(code, site) == calls for site, (calls, _) in AREA_CALLS.items()))
+            and all(bl_target(code, site) == calls for site, (calls, _) in AREA_CALLS.items())
+            and all(bl_target(code, site) == NEAR_POINT for site in MARK_CALLS))
 
 
 def _request(value, what: str) -> int:
@@ -270,6 +277,8 @@ def patch_jukebox(code: bytes, catalogue: Catalogue, requests: Mapping[int, int]
     struct.pack_into("<I", out, RESUME_LOOKUP + 8 - BASE_ADDRESS, POP_R1_PC)
     for site, (calls, name) in AREA_CALLS.items():
         layout.hook(out, site, layout.symbol(CODE, name), calls=calls)
+    for site, name in MARK_CALLS.items():
+        layout.hook(out, site, layout.symbol(CODE, name), calls=NEAR_POINT)
     return bytes(out)
 
 

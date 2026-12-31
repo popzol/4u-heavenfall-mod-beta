@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import (
     QComboBox, QFrame, QLabel, QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy,
     QVBoxLayout, QWidget,
@@ -40,6 +40,20 @@ def label(text: T | Callable[[str], str], role: str | None = None) -> QLabel:
         widget.setProperty("role", role)
     translator.bind(widget, widget.setText, text)
     return widget
+
+
+class RowTitle(QLabel):
+    """A file row's title beside its state: one line where the row has room for it, wrapped where it has not."""
+
+    def __init__(self, text: T | Callable[[str], str]):
+        super().__init__()
+        self.setWordWrap(True)
+        translator.bind(self, self.setText, text)
+
+    def sizeHint(self) -> QSize:
+        self.ensurePolished()
+        metrics = self.fontMetrics()
+        return QSize(metrics.horizontalAdvance(self.text()) + 2, metrics.height())
 
 
 def fitting(combo: QComboBox) -> QComboBox:

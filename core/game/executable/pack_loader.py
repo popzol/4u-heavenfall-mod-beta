@@ -70,9 +70,27 @@ def place(code: bytearray, layout: Layout, plans: dict[str, packs.PackPlan], id_
 
 
 def run_plans(layout: Layout, notes: session.Session | None) -> dict[str, packs.PackPlan]:
-    """The packs the run's patchers placed blocks in (`notes.packs`), each with its size in this layout and no pack
-    that must come first or with it."""
-    return {pack: packs.PackPlan(layout.pack_size(pack)) for pack in (notes.packs if notes is not None else ())}
+    """The packs the run's patchers placed blocks in (`notes.packs`), each with its size in this run (`run_size`) and
+    no pack that must come first or with it."""
+    return {pack: packs.PackPlan(run_size(layout, notes, pack)) for pack in (notes.packs if notes is not None else ())}
+
+
+def run_size(layout: Layout, notes: session.Session, pack: str) -> int:
+    """Bytes of pack `pack` in the run: the town's side's up to the last block the run placed, in whole pages, so a
+    feature the run lacks costs no memory at the pack's end, and an edition whose layout lacks it makes the same file.
+    A quest's pack, and one whose blocks the session does not name, as the layout has it."""
+    from core.game.executable.code_space import PACK_REGIONS, PAGE, pack_of
+    ends = [layout.block(name).end - PACK_REGIONS[pack].start for name, at in notes.placed.items()
+            if pack_of(at) == pack]
+    if not ends or packs.table_side(pack) == packs.SIDES["quest"]:
+        return layout.pack_size(pack)
+    return -(-max(ends) // PAGE) * PAGE
+
+
+def _fit_images(notes: session.Session, plans: dict[str, packs.PackPlan]) -> None:
+    """The run's images of `plans` as long as the table says: the loader reads that many bytes of each file."""
+    for pack, plan in plans.items():
+        notes.packs[pack][plan.size:] = b""
 
 
 def placed(notes: session.Session | None) -> bool:
@@ -89,7 +107,9 @@ def place_run(code: bytearray, layout: Layout, notes: session.Session | None) ->
         return False
     if placed(notes):
         return complete(code, layout, notes)
-    place(code, layout, run_plans(layout, notes))
+    plans = run_plans(layout, notes)
+    place(code, layout, plans)
+    _fit_images(notes, plans)
     return True
 
 
@@ -110,6 +130,7 @@ def complete(code: bytearray, layout: Layout, notes: session.Session) -> bool:
         return False
     id_packs = {first_id + k: names[slot] for k, slot in enumerate(id_slots) if slot in names}
     code[start:start + size] = packs.pack_table(layout, plans | missing, id_packs, first_id, NEW_IDS)
+    _fit_images(notes, missing)
     return True
 
 

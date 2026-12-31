@@ -51,8 +51,8 @@ then checks the finished folder. `--work DIR` builds elsewhere; `--no-zip` skips
 Push a tag that starts with `v`:
 
 ```
-git tag v0.5.0
-git push origin v0.5.0
+git tag v0.5.1
+git push origin v0.5.1
 ```
 
 The workflow in `.github/workflows/release.yml` lints the code, builds `HeavenfallBeta-Installer-windows.zip` on Windows and the 3DS

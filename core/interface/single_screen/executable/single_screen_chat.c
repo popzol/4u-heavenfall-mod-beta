@@ -23,7 +23,7 @@ typedef unsigned int u32;
 #define LEFT 0x80
 #define ACCEPT 0x2000
 #define CANCEL 0x4000
-#define TOUCH 0x1000000
+#define TOUCH (1u << 24)
 #define RAW_X 0xb6
 #define RAW_Y 0xb8
 /* The HID's last 32 samples, 6 bytes each (x, y, touched), and the newest one's index. After this

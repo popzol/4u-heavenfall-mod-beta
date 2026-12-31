@@ -659,6 +659,7 @@ class Settings:
     models_use_each_once: bool = False
     # the models pack (made from MH XX's files) joins the model shuffle and layered equipment's looks
     mhgen_models: bool = False
+    exclusives: bool = False
     allow_op_equipment: bool = False      # no stat limits: the game accepts quests with any worn gear
 
     # Felyne (Palico) equipment
@@ -867,6 +868,13 @@ class Settings:
         defaults = Settings()
         return replace(self, **{name: getattr(defaults, name) for name in EMULATOR_ONLY})
 
+    def for_base(self, *, mh4g: bool) -> "Settings":
+        """Apply the same restrictions before checking inputs and building, keeping the original request."""
+        # B518. MH4G lacks the hunting log hooks for ported monsters. Keep XX's equipment pack.
+        if mh4g and self.additional_monsters:
+            return replace(self, additional_monsters=False)
+        return self
+
     @property
     def aspect_on(self) -> bool:
         """The mod can change the picture's shape: the hooks and the list in the game, even at the game's own shape."""
@@ -1045,7 +1053,7 @@ class Settings:
     def needs_xx(self) -> bool:
         """The run needs MH XX's decrypted .3ds (`xx_rom`) beside the other games': a monster is ported (his gear's
         models are made from XX's files, whichever game his monster comes from) or the models pack is on
-        (`uses_mhgen_models`). It is the only other game a run reads."""
+        (`uses_mhgen_models`)."""
         return self.builds_ported or self.uses_mhgen_models
 
     def quest_seed(self, quest_id: int) -> str:

@@ -1,0 +1,9 @@
+{
+  "_doc": "Palico pieces below the game's count whose model a plain copy lacks, or has where it does not look. Append only: a message between consoles names a piece by its place in the list.",
+  "mh4u": {
+    "weapon": [68, 69, 71, 160, 161, 164, 171],
+    "body": [63, 64, 65, 156, 157, 158, 164],
+    "head": [63, 64, 151, 157, 161, 163]
+  },
+  "mh4g": {"weapon": [], "body": [], "head": []}
+}

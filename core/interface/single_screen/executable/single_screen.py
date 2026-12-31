@@ -52,6 +52,7 @@ from pathlib import Path
 
 from core.game.data.paths import CURATED_DIR
 from core.game.files.gui.lyt import name_hash
+from core.game.executable import session
 from core.game.executable.blocks import SINGLE_SCREEN_ROOM, SINGLE_SCREEN_TABLE_SIZE
 from core.interface.single_screen.executable import single_screen_creation as creation
 from core.interface.single_screen.executable import single_screen_quests as quests
@@ -242,8 +243,8 @@ def quiet_word(kind: int, file: int, message: int) -> int:
     return kind << 24 | file << 16 | message
 
 
-# The description panel (ui006_help00 / help01) on the top screen: the block scans the GUI's group list once for the
-# names of a table, each with the bits of what it
+# The description panel (ui006_help00 / help01) on the top screen: the block checks the GUI's shown groups for the names
+# of a table, each with the bits of what it
 # takes part in, and decides from the bits.
 HELP_PLACES = 24                     # the most places the curated "help_top" may list (the block's help_places room)
 PLACE_BITS = range(2, 30)            # the scan bits the places' when and unless lists share (place_masks)
@@ -264,20 +265,27 @@ GAME_MODES = 32                      # the game modes (the game control's byte +
 
 
 def place_masks(places) -> list[tuple[int, int]]:
-    """Each place's (when mask, unless mask), in order: a scan bit of its own for a non-empty `when` (a group in it),
-    another for a non-empty `unless` (a group in it, or a flag), 0 for an empty list (the block takes a when of 0 as
-    always and an unless of 0 as never). A when that waits for a flag has a bit too. The bits are PLACE_BITS, one each;
-    CodeSpaceError when they run out."""
+    """Each place's (when mask, unless mask), in order: a scan bit for a non-empty `when` (a group in it), one for a
+    non-empty `unless` (a group in it, or a flag), 0 for an empty list (the block takes a when of 0 as always and an
+    unless of 0 as never). A when that waits for a flag has a bit too. Lists of the same names and flags share their
+    bit: it means "one of these is up" wherever it is read. The bits are PLACE_BITS; CodeSpaceError when they run
+    out."""
     free = iter(PLACE_BITS)
+    taken: dict[frozenset[str], int] = {}
+
+    def bit(names) -> int:
+        key = frozenset(names)
+        if key and key not in taken:
+            taken[key] = 1 << next(free)
+        return taken.get(key, 0)
+
     out = []
     for place in places:
         try:
-            when = 1 << next(free) if place.when or place.when_flags else 0
-            unless = 1 << next(free) if place.unless or place.flags else 0
+            out.append((bit((*place.when, *place.when_flags)), bit((*place.unless, *place.flags))))
         except StopIteration:
             raise CodeSpaceError(f"help_top: the places' when and unless lists need more than the "
                                  f"{len(PLACE_BITS)} scan bits the block has (at {place.name})") from None
-        out.append((when, unless))
     return out
 
 
@@ -374,12 +382,14 @@ def help_top(path: Path = SETTINGS_FILE) -> HelpTop:
 
 @dataclass(frozen=True)
 class HelpTables:
-    """What the block's tables hold: the scan table (name hash, bits; a 0 hash ends it), the places' records, how many
+    """What the block's tables hold: the scan table (name hash, bits; a 0 hash ends it), its first entry plus one for
+    each high byte of the hash (zero for an empty bucket), the places' records, how many
     there are, which ui006 table entries are the panel (bit n: entry n), the bits the variable flag sets and the extra
     table (place index, ui006 table index, x, y per record) with its count; the quest words: bit n of `quest_kinds` for
     game mode n a quest, bit i of `quest_places` for place i one a quest may take; the bits an open Mod Settings
     sets, and those the sets lists' flag sets."""
     scan: bytes
+    first: bytes
     places: bytes
     count: int
     help_mask: int
@@ -446,8 +456,13 @@ def help_tables(code: bytes, top: HelpTop, menu: creation.CreationPrompt) -> Hel
         raise CodeSpaceError(f"{len(bits)} group names to scan for, the block's table holds {HELP_SCAN}")
     if len(extras) > HELP_EXTRAS:
         raise CodeSpaceError(f"help_top: {len(extras)} shifts of other ui006 groups, the block holds {HELP_EXTRAS}")
-    scan = b"".join(struct.pack("<II", group, mask) for group, mask in bits.items())
-    return HelpTables(scan.ljust(8 * (HELP_SCAN + 1), b"\0"), b"".join(records).ljust(PLACE_SIZE * HELP_PLACES, b"\0"),
+    first = bytearray(256)
+    scan = bytearray(8 * (HELP_SCAN + 1))
+    for i, (group, mask) in enumerate(sorted(bits.items())):
+        if not first[group >> 24]:
+            first[group >> 24] = i + 1
+        struct.pack_into("<II", scan, 8 * i, group, mask)
+    return HelpTables(bytes(scan), bytes(first), b"".join(records).ljust(PLACE_SIZE * HELP_PLACES, b"\0"),
                       len(records), help_mask, flag_mask, b"".join(extras).ljust(EXTRA_SIZE * HELP_EXTRAS, b"\0"),
                       len(extras), sum(1 << mode for mode in set(top.quest_scenes)),
                       sum(1 << index for index, place in enumerate(top.places) if place.quest), open_mask, sets_mask)
@@ -584,6 +599,7 @@ def patch_prompt_screen(code: bytes, stay_bottom=(), layout: Layout | None = Non
     put("help_places", tables.places)
     put("extra_count", struct.pack("<I", tables.extra_count))
     put("extra_table", tables.extras)
+    put("scan_first", tables.first)
     put("scan_table", tables.scan)
     put("quest_kinds", struct.pack("<I", tables.quest_kinds))
     put("quest_places", struct.pack("<I", tables.quest_places))
@@ -595,6 +611,7 @@ def patch_prompt_screen(code: bytes, stay_bottom=(), layout: Layout | None = Non
     note_gui_fields(out, layout, "single_screen_prompt")
     layout.place(out, QUIET_BLOCK)
     layout.place(out, SCAN_BLOCK)
+    session.note_version_data(layout.symbol(SCAN_BLOCK, "gui_quest_state_at"), {"jpn_base": 0xAD22})
     layout.hook(out, PAD_UPDATE_HOOK, layout.symbol("single_screen_prompt", "prompt_screen"), calls=PAD_UPDATE_CALLEE)
     if words:
         layout.hook(out, HELP_LINE_HOOK, layout.symbol(QUIET_BLOCK, QUIET_ENTRY), original=HELP_LINE_ORIGINAL,
@@ -728,7 +745,7 @@ def patch_single_screen(code: bytes, offsets: dict[int, int], layout: Layout | N
     out = world_map.patch_world_map(out, PAD_UPDATE_HOOK, layout)
     out = patch_map_hint(out, PAD_UPDATE_HOOK, layout)
     out = patch_minimap(out, PAD_UPDATE_HOOK, layout)
-    out = patch_frames(out, PAD_UPDATE_HOOK, layout, frame_settings(hud_size=hud_size))
+    out = patch_frames(out, PAD_UPDATE_HOOK, layout, frame_settings(hud_size=hud_size), engine_table=engine_table)
     out = patch_card_info(out, PAD_UPDATE_HOOK, layout)
     if engine_table is not None:
         out = patch_game_gui(out, engine_table, layout, PAD_UPDATE_HOOK)

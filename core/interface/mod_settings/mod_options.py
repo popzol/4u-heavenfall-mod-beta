@@ -138,6 +138,9 @@ OPTION_IDS = {
     "cheat_anti_flinch": 65,
     "ultimate_ring_style": 66,
     "button_icons": 67,         # card byte 15, low half
+    # Screen Shake (gameplay/screen_shake/): at No, no shake of the camera; card byte 15, high half
+    "screen_shake": 68,
+    "cheat_exclusive_gear": 69,  # card byte 16, low half
 }
 # The rows of a feature the installer chooses, which mean nothing without it: the row, the feature's Settings field
 # (or property)
@@ -146,6 +149,7 @@ FEATURE_ROWS = {"layered_looks": "layered_equipment",  # Layered Gear's switch (
                 "town_map": "single_screen",
                 # the extra aspect ratio needs the aspect ratio's hooks (Settings.aspect_on: the installer's switch)
                 "cheat_aspect_18_9": "aspect_on",
+                "cheat_exclusive_gear": "exclusives",
                 # Autotarget, not where Heavenfall for Android's own lock-on follows (Settings.autotarget_row)
                 "autotarget": "autotarget_row",
                 # Scene Skip's hooks are the installer's switch (Settings.scene_skip): a build without it has none
@@ -163,7 +167,7 @@ LAUNCHER_ROWS = {"layered_looks": LAUNCHER_OFF_LAYERED,
 # The Radial Menu's row (a screen's row of mod_settings.json, by its name): the wheel is built with the quality-of-life
 # module, so the launcher's LAUNCHER_OFF_QOL takes it off with the module's options (patch_mod_options' `module`)
 WHEEL_ROW = "radial_menu"
-MAX_OPTIONS = 68                # mod_options.c MOD_OPTIONS: includes retired options 63 and 64
+MAX_OPTIONS = 70                # mod_options.c MOD_OPTIONS: includes retired options 63 and 64
 MASK_BYTES = 4 * ((MAX_OPTIONS + 31) // 32)
 GATE_SIZE = 2 * MASK_BYTES + 4  # struct cheats_gate: cheats and module masks, retry, launcher
 ZONE_OPTIONS = 52               # the options that keep half a byte of the zone: bytes 10-35
@@ -639,6 +643,9 @@ def supports_option(code: bytes, key: str) -> bool:
     if key == "button_icons":
         from core.interface.button_icons.button_icons import supports_button_icons
         return supports_button_icons(code)
+    if key == "screen_shake":
+        from core.gameplay.screen_shake.screen_shake import supports_screen_shake
+        return supports_screen_shake(code)
     if key == "ultimate_ring_style":
         from core.interface.quest_layouts.quest_layouts import supports_quest_layouts
         return supports_quest_layouts(code)
@@ -700,10 +707,13 @@ def available_options(code: bytes, settings: Any, console: bool = False, cheats_
     built_in_options). The Cheats group's only with the
     settings' `cheats_enabled`, or with `cheats_gate` (a 3DS title: the group always there, behind the launcher's flag,
     patch_mod_options)."""
+    from core.app.edition import edition
     from core.app.presets import built_in_fields, in_game_fields
     from core.app.settings import EMULATOR_ONLY
     left_out = set(built_in_fields() if built_in is None else built_in)
     with_cheats = cheats_gate or getattr(settings, "cheats_enabled", False)
+    if edition().own_save:
+        left_out.add("cheat_exclusive_gear")
     cheats = cheat_options() if with_cheats else []     # the Cheats group: only with them
     wanted = [key for key in (*in_game_fields(), *installer_rows(), *page_only_options(), *cheats)
               if not (console and key in EMULATOR_ONLY) and key not in left_out
@@ -839,6 +849,9 @@ def patch_mod_options(code: bytes, settings: Any, available: list[str], layout: 
     if "button_icons" in available:     # (the run adds the styles' texture: button_icons/art.py texture_files)
         from core.interface.button_icons.button_icons import patch_button_icons
         out = bytearray(patch_button_icons(bytes(out), layout))
+    if "screen_shake" in available:
+        from core.gameplay.screen_shake.screen_shake import patch_screen_shake
+        out = bytearray(patch_screen_shake(bytes(out), layout))
     if "solo_hp" in available:      # a row of the page, no cheat: not behind Enable cheats or the launcher's flag
         from core.gameplay.difficulty.solo_hp import patch_solo_hp
         out = bytearray(patch_solo_hp(bytes(out), {"solo_hp": OPTION_IDS["solo_hp"]}, layout))

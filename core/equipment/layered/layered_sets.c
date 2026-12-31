@@ -433,20 +433,24 @@ static void wear(struct layered_state *st, const struct hfls_layered *l)
 {
     for (u32 part = 0; part < ARMOR_PARTS; part++) {
         for (u32 female = 0; female < 2; female++) {
-            u32 model = l->armor[part][female];
-            st->armor[part][female] = model && known_armor(part, female, model) ? (u16)model : 0;
+            st->armor[part][female] = armor_here(part, female, l->armor[part][female]);
+            if (st->armor[part][female])
+                st->enabled = 1;
         }
         st->dye[part] = l->dye[part];
     }
     if (l->weapon_class >= WEAPON_TYPE && l->weapon_class < WEAPON_TYPE + CLASSES) {
         u32 index = l->weapon_class - WEAPON_TYPE, model = l->weapon_look;
         st->weapon[index] = model && known_weapon(index, model) ? (u16)model : 0;
+        if (st->weapon[index])
+            st->enabled = 1;
     }
 }
 
 /* Equip a Set's yes (FUN_00a8c884; reached only once the list's status let it): a Layered Set's looks; a Combined Set's
-   equipment set (the game's own equip, on the game's own record), then its layered set's looks. FUN_00a8c884 gives 0
-   for a record whose weapon is NO_PIECE (not registered) and does nothing; its caller (0xA7D690) reads no answer. */
+   equipment set (the game's own equip, on the game's own record), then its layered set's looks. FUN_00a8c884 does
+   nothing for a record whose weapon is NO_PIECE (not registered); otherwise it puts the pieces on, and its 0 only says
+   that a decoration was not found (B1006); its caller (0xA7D690) reads no answer. */
 ARM u32 sets_equip(u32 scene, u8 *menu, u8 *record)
 {
     struct hfls_image *im = image();
@@ -457,9 +461,10 @@ ARM u32 sets_equip(u32 scene, u8 *menu, u8 *record)
     const struct hfls_layered *l = &im->layered[index];
     if (U->list == L_COMBINED) {
         const struct hfls_combined *c = &im->combined[index];
-        result = sets_equip_game(scene, menu, sets_record_game(save(), data(), c->equipment));
+        u8 *equipment = sets_record_game(save(), data(), c->equipment);
+        result = sets_equip_game(scene, menu, equipment);
         shadow_build(im, index);
-        if (!result)             /* the equipment set not registered: nothing put on, nor the looks */
+        if (rd16(equipment) == NO_PIECE)     /* the equipment set not registered: nothing put on, nor the looks */
             return result;
         l = &im->layered[c->layered];
     }
@@ -747,6 +752,8 @@ static void set_piece_entry(u8 *out, const u8 *record, u32 piece)
         out[0] = piece_type[piece];
 }
 
+extern const u8 *(*const volatile layered_preview_filter)(const u8 *, u32);
+
 /* The model dressed again, once its last load has ended: a Combined Set's equipment set's pieces, else the real gear
    (the preview's own status) */
 static void preview_dress(u32 obj)
@@ -763,6 +770,7 @@ static void preview_dress(u32 obj)
         return;
     }
     const u8 *record = sets_record_game(save(), data(), c->equipment);
+    if (layered_preview_filter) record = layered_preview_filter(record, 2);
     u8 piece[RECORD];
     for (u32 i = 0; i < ARMOR_PARTS; i++) {
         set_piece_entry(piece, record, status_piece[i]);
@@ -1035,8 +1043,14 @@ ARM void sets_draw(u32 scene, u8 *menu)
         s[S_ACTION] = ACTION_EQUIP;
     sets_draw_game(scene, menu);
     s[S_ACTION] = (u8)action;
-    if (U->column != COL_ACTIONS || !image())
+    if (U->column != COL_ACTIONS || !image()) {
+        /* the game's own column (Layered Gear off): its Unregister asks about the combined sets all the same */
+        if (image() && helped && action == ACTION_UNREGISTER && s[S_SUB] == SUB_SECOND) {
+            second_help(menu);
+            trade_buttons(scene, 4, 5);
+        }
         return;
+    }
     names_back();
     preview_frame(scene, panels);
     if (panels && U->pick == P_EQUIPMENT)

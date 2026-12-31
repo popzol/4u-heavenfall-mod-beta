@@ -49,6 +49,7 @@ from core.app.edition import Edition, edition, migrate_legacy_user_folder
 try:
     import msvcrt
 except ImportError:                 # the program is for Windows; the module's tests also run elsewhere
+    import fcntl
     msvcrt = None
 try:                                # the frozen updater carries both (requirements-build.txt); a source run may not
     import certifi
@@ -622,32 +623,35 @@ def replace_files(folder: Path, staging: Path, names: list[str], app: str, check
 
 
 @contextlib.contextmanager
-def update_lock(folder: Path) -> Iterator[None]:
-    """Only one update at a time in `folder`; Windows drops the lock when the process ends, however it ends."""
-    if msvcrt is None:
-        yield
-        return
-    path = folder / LOCK
+def update_lock(folder: Path, name: str = LOCK) -> Iterator[None]:
+    """Only one writer per name. The OS releases the lock even after a hard exit."""
+    path = folder / name
     try:
         handle = open(path, "a+b")
     except OSError as error:
         raise UpdateError("disk", reason=error) from None
     try:
         try:
-            handle.seek(0)
-            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            if msvcrt is not None:
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                if not os.path.samestat(os.fstat(handle.fileno()), path.stat()):
+                    raise BlockingIOError
         except OSError:
             raise UpdateError("already_running") from None
         try:
             yield
         finally:
-            with contextlib.suppress(OSError):
-                handle.seek(0)
-                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            if msvcrt is None:  # unlink while still locked so a finishing writer cannot remove a new lock
+                with contextlib.suppress(OSError):
+                    path.unlink()
     finally:
         handle.close()
-        with contextlib.suppress(OSError):
-            path.unlink()
+        if msvcrt is not None:  # Windows refuses removal while another handle has it open
+            with contextlib.suppress(OSError):
+                path.unlink()
 
 
 def _require_closed(folder: Path, product: Edition) -> None:

@@ -11,8 +11,9 @@ holds, of this version and of the edition, of the region and MH XX its name says
 set is format 3 (`console_release`, the folder console/); a set for Heavenfall for Android is format 4
 (`android_release`, the folder android/), made from the update its edition file names, and so is each variant's set
 (`android_release.variants`) in format 5: only what differs from the default set of its region and MH XX, whose file
-name and SHA-256 its header holds, which must be the file of the folder. A set of the other kind is refused, so the
-two never mix. Each problem is printed; the exit code is 1 when there is any.
+name and SHA-256 its header holds, which must be the file of the folder. Format 6 adds MH4G to the default and
+to every variant, each over its format 4 base. The MH4G sets may be omitted together. Each problem is printed
+and the exit code is 1 when there is any.
 """
 
 from __future__ import annotations
@@ -37,9 +38,12 @@ MAGIC = b"HFPS"
 FORMAT_SHARED = 3                    # core/install/title/patchset.py: the console's release sets
 FORMAT_UPDATE = 4                    # and the recompiled game's
 FORMAT_DELTA = 5                     # and a variant's of the recompiled game
+FORMAT_OTHER = 6                     # a delta that needs MH4G
 HEADER = 0x100                       # format 3's header
 HEADER_UPDATE = 0x140                # format 4's: the update's title id at 0x100
 HEADER_DELTA = 0x1A0                 # format 5's: the base set's SHA-256 at 0x140 and its file name at 0x160
+HEADER_OTHER = 0x1E0                 # format 6: MH4G title and RomFS hash at 0x1A0
+MH4G_TITLE = 0x000400000011D700
 UPDATE_AT = 0x100
 BASE_SHA_AT, BASE_NAME_AT, BASE_NAME_SIZE = 0x140, 0x160, 0x40
 SLOT_LENGTH_AT = 0x34                # the title-build slot's length: a set for Android has none
@@ -63,18 +67,21 @@ def variant_name(name: str, variant: str) -> str:
     return name.removesuffix(".hfpatch") + "-" + variant + ".hfpatch"
 
 
-def expected_sets(edition: dict, kind: str = "console") -> dict[str, tuple[int, bool, str | None]]:
-    """{set name: (region, MH XX, variant)} of every patch set the edition file names for `kind`: the variant is None
-    for a default set, and a variant's name for a set of `android_release.variants` (one per region and MH XX each)."""
+def expected_sets(edition: dict, kind: str = "console", other: bool = True) -> dict[str, tuple[int, bool, str | None]]:
+    """Map filenames to (region, MH XX, suffix). Every suffix, including 4G and 4G-HUD80, names one delta."""
     out = {}
     section = edition[KINDS[kind][1]]
     for key, name in section.items():
         match = PATCH_KEY.fullmatch(key)
         if match:
             out[name] = (REGIONS[match.group(1)], bool(match.group(2)), None)
-    for variant in section.get("variants", ()) if kind == "android" else ():
-        for name, (region, xx, _) in [item for item in out.items() if item[1][2] is None]:
-            out[variant_name(name, variant)] = (region, xx, variant)
+    if kind == "android":
+        bases = out.copy()
+        variants = section.get("variants", ())
+        suffixes = [*variants, "4G", *("4G-" + v for v in variants)] if other else variants
+        for suffix in suffixes:
+            for name, (region, xx, _) in bases.items():
+                out[variant_name(name, suffix)] = (region, xx, suffix)
     return out
 
 
@@ -94,13 +101,14 @@ def check_set(name: str, blob: bytes, want: tuple, app_name: str, version: str, 
     variant = rest[0] if rest else None
     form, _section, header = KINDS[kind]
     if variant is not None:
-        form, header = FORMAT_DELTA, HEADER_DELTA
+        form, header = ((FORMAT_OTHER, HEADER_OTHER) if variant.split("-")[0] == "4G"
+                        else (FORMAT_DELTA, HEADER_DELTA))
     if len(blob) < min(HEADER, header) or blob[:4] != MAGIC:
         return [f"{name} is not a patch set"]
     made_form, made_region = struct.unpack_from("<II", blob, 4)
     if made_form != form:
         other = {FORMAT_SHARED: ", a console set", FORMAT_UPDATE: ", a set for Android",
-                 FORMAT_DELTA: ", a variant's set for Android"}.get(made_form, "")
+                 FORMAT_DELTA: ", a variant's set for Android", FORMAT_OTHER: ", an MH4G set"}.get(made_form, "")
         target = "Android" if kind == "android" else "the console"
         what = f"a variant's set for {target}" if variant is not None else f"a release's set for {target}"
         return [f"{name} is format {made_form}{other}, not {what} (format {form})"]
@@ -133,6 +141,10 @@ def check_set(name: str, blob: bytes, want: tuple, app_name: str, version: str, 
             problems.append(f"{name} is made from the update {made_update:016x}, not the edition's {update_title}")
         if struct.unpack_from("<I", blob, SLOT_LENGTH_AT)[0]:
             problems.append(f"{name} carries a title-build slot, which a set for Android has none of")
+    if form == FORMAT_OTHER:
+        if (struct.unpack_from("<Q", blob, HEADER_DELTA)[0] != MH4G_TITLE or any(blob[0x1C8:HEADER_OTHER])
+                or struct.unpack_from("<I", blob, 0x18)[0] != HEADER_OTHER):
+            problems.append(f"{name} has a bad MH4G header")
     if variant is not None:
         made_sha = blob[BASE_SHA_AT:BASE_SHA_AT + 32]
         made_name = blob[BASE_NAME_AT:BASE_NAME_AT + BASE_NAME_SIZE].split(b"\0", 1)[0].decode("ascii", "replace")
@@ -152,7 +164,9 @@ def check_folder(folder: Path, edition: dict, version: str, stamp: bytes, shared
     section = edition.get("android_release", {})
     # the update each region's Android sets are made from (the American one's key is the one the first apps read)
     update_titles = {REGIONS["usa"]: section.get("update_title"), REGIONS["eur"]: section.get("eur_update_title")}
-    for name, want in sorted(expected_sets(edition, kind).items()):
+    # A release without the optional donor omits the whole family. A partial family is a build error.
+    other = kind == "android" and any(folder.glob("*-4G*.hfpatch"))
+    for name, want in sorted(expected_sets(edition, kind, other).items()):
         path = folder / name
         if not path.is_file():
             problems.append(f"{name} is missing: every set of the edition file is needed")
@@ -174,7 +188,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=ROOT, help="the checkout (default: this one)")
     parser.add_argument("--kind", choices=sorted(KINDS), default="console",
-                        help="which sets to check: console (format 3) or android (formats 4 and 5); default console")
+                        help="which sets to check: console (format 3) or android (formats 4 to 6); default console")
     parser.add_argument("--sets", type=Path, help="the patch sets' folder (default: console/ or android/ of the "
                                                   "checkout)")
     parser.add_argument("--version", help="the release's version (default: core/__init__.py's)")

@@ -1,7 +1,7 @@
 """Heavenfall Beta's save on MH4U's own files, with sidecars.
 
-Heavenfall Beta plays on MH4U's `userN` and `cardN`; on disk they stay clean retail files, and what only Heavenfall
-knows is set apart into sidecar files in MH4U's extdata (core/save/files.py) by the extras core
+Beta saves the shared hunter and card. A hunter names its verified bank or carries the current
+inventory and any outstanding claim in the whole file. The extras core handles the split and join
 (core/save/c/extras.c). Four sites, each one instruction replaced by `bl` to a stub of the
 block `beta_sidecar_stubs` (save/beta_sidecar.s), which calls the C of `beta_sidecar_code` (save/beta_sidecar.c):
 
@@ -58,13 +58,13 @@ HOOKS = ((SPLIT_USER, "beta_sidecar_split_user", struct.pack("<I", 0xE1A02008)),
 # The state (beta_sidecar.c struct state): its header, the three slots, the card's left-overs, the request, the name,
 # then the log's ring of LOG_RING notes
 STATE_MAGIC = 0x53424648        # "HFBS"
-STATE_VERSION = 2
-LOG_RING = 64
+STATE_VERSION = 3
+LOG_RING = 32
 LOG_AT = 0x1FC
 SLOTS_AT = 0x10
 SLOT_SIZE = 0x40
 CARD_LEFT_AT = 0xD0
-assert LOG_AT + 16 * LOG_RING == BETA_SIDECAR_STATE_SIZE
+assert LOG_AT + 16 * LOG_RING + 3 * (72 + 596) + 4 + 0x600 // 8 == BETA_SIDECAR_STATE_SIZE
 SENTINEL = 16                   # beta_sidecar.c read_file: the bytes past an image a read may fill
 NO_SLOT = 0xFF                  # beta_sidecar.c: a note of no slot
 assert BETA_SIDECAR_CARD_SIZE == 2 * files.CARD_EXTRAS_SIZE + SENTINEL
@@ -84,7 +84,7 @@ BOTH_MARKS_NAMES = {1: "lacks", 2: "not joined"}
 SLOT_FLAGS = {0x01: "user known", 0x02: "card known", 0x04: "user tag", 0x08: "card tag", 0x10: "original",
               0x20: "user on disk", 0x40: "card on disk", 0x80: "kept ok", 0x100: "plan",
               0x200: "late", 0x400: "pending", 0x800: "late landed", 0x1000: "title content",
-              0x2000: "title marked", 0x4000: "swept"}
+              0x2000: "title marked", 0x4000: "swept", 0x8000: "card flags deferred"}
 
 
 def bit_names(bits: int, site: int) -> list[str]:
@@ -125,11 +125,11 @@ class Slot:
     card_newest: int
     user_left: int
     user_flagged: int
-    user_late: int              # "late": the generation of the image the title could not join
+    user_late: int              # reserved in state version 3
     user_disk: int              # CRC32 of userN on disk (enciphered) when the last split read it, 0 not known
     pending_tag: int            # "pending": the tag of the file the last split wrote, and its plain tail's CRC
     pending_tail: int
-    pending_flagged: int        # "pending": user_flagged before that split
+    copy_from: int              # source slot (1-3) while copying an outstanding balance
     disk_tail: int              # the plain tail's CRC of the userN on disk, 0 not known
     pending_gen: int            # "pending": the generation of the image the last split wrote
     disk_gen: int               # the generation of the image the userN on disk goes with, 0 not known

@@ -17,8 +17,10 @@ FEATURE = "new_weapons"
 ROOM = 97                    # new weapons per class (at most weapon_marks.marked_ids: 80 + MARK_REGION_ROWS)
 SHARPNESS_ROOM = 137         # new sharpness profiles: the game has OLD_PROFILES and a profile index is a byte,
 #                              so 119 + 137 = 256 fills it (index 255 is an ordinary profile: no reader treats it
-#                              apart); the trunk's ports ask all 137 (B569)
+#                              apart); bars that look
+#                              the same share one (B569, B1001)
 OLD_PROFILES = 119
+MAX_SHARPNESS = 450          # hits x 5: the longest bar, Sharpness +1 included
 SHARPNESS_RECORD_SIZE = 14
 ROW_SIZE = 16                # new_weapon_rows: one row per equipment type 7..20 (asm/new_weapons.s)
 FIRST_TYPE = 7

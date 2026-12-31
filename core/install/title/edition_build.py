@@ -9,6 +9,7 @@ edition is the code's own.
 
 import importlib.util
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -84,22 +85,34 @@ def android_fields() -> dict:
     return values
 
 
+def _overlay_version(overlay: Path) -> str | None:
+    """The version in `overlay`'s core/__init__.py, None when the overlay keeps this checkout's."""
+    source = overlay / "core" / "__init__.py"
+    if not source.is_file():
+        return None
+    found = re.search(r'^__version__\s*=\s*"([^"]+)"', source.read_text(encoding="utf-8"), re.M)
+    if not found:
+        raise ValueError(f"no __version__ in {source}")
+    return found.group(1)
+
+
 def _run_for(name: str, overrides: dict | None = None):
     """(run, install_settings, undo): the edition's run and the settings its presets give, with `overrides` (installer
-    options' values) over the defaults. For an overlay, core.app.presets reads the overlay's presets and
-    core.app.edition reads the overlay's edition file from here until `undo()`: the settings are made from them and
-    the run reads them too (its modules, the intro skip's stop, the START menu's page and its edition-only features),
-    as the exported edition's run reads its own."""
+    options' values) over the defaults. For an overlay, core.app.presets reads the overlay's presets,
+    core.app.edition reads the overlay's edition file and core.__version__ takes the overlay's version from here until
+    `undo()`: the settings are made from them and the run reads them too (its modules, the intro skip's stop, the START
+    menu's page, its version line and its edition-only features), as the exported edition's run reads its own."""
+    import core
     from core.app import edition as edition_module, presets
     overlay = overlay_folder(name)
     if overlay is None:
         from core.app.pipeline import run
         return run, presets.install_settings({**presets.personal_defaults(), **(overrides or {})}), lambda: None
-    saved = presets.PRESETS_PATH, presets.DEFAULTS_PATH, edition_module.EDITION_FILE
+    saved = presets.PRESETS_PATH, presets.DEFAULTS_PATH, edition_module.EDITION_FILE, core.__version__
     module_name = f"core._edition_run_{name}"
 
     def undo() -> None:
-        presets.PRESETS_PATH, presets.DEFAULTS_PATH, edition_module.EDITION_FILE = saved
+        presets.PRESETS_PATH, presets.DEFAULTS_PATH, edition_module.EDITION_FILE, core.__version__ = saved
         presets.load_presets.cache_clear()
         edition_module.edition.cache_clear()
         sys.modules.pop(module_name, None)
@@ -110,6 +123,9 @@ def _run_for(name: str, overrides: dict | None = None):
     edition_module.EDITION_FILE = curated / "edition.json"
     edition_module.edition.cache_clear()
     try:
+        version = _overlay_version(overlay)
+        if version is not None:
+            core.__version__ = version
         settings = presets.install_settings({**presets.personal_defaults(), **(overrides or {})})
         spec = importlib.util.spec_from_file_location(module_name, overlay / "core" / "app" / "pipeline.py")
         module = importlib.util.module_from_spec(spec)
@@ -158,7 +174,7 @@ def android_run(name: str, variant: str | None = None):
 
 
 def make_android_mod(rom: Path, mod: Path, name: str, update: Path, xx_rom: Path | None = None,
-                     variant: str | None = None) -> Edition:
+                     variant: str | None = None, other_rom: Path | None = None) -> Edition:
     """Run edition `name`'s own run for the recompiled game over the decrypted base game `rom` (American or European)
     into the folder `mod`: the edition's emulator form (single screen as its defaults have it), built from the
     update's executable `update` (a decrypted .cia or its NCCH, the game's own: USA v1.3.0 or EUR v1.1.0) with
@@ -170,11 +186,13 @@ def make_android_mod(rom: Path, mod: Path, name: str, update: Path, xx_rom: Path
     mod) and sets `android_fields()` in every variant (none today). `xx_rom`: MH XX's decrypted .3ds, for the
     mod with its Layered Gear (the run then writes the provenance file, `mhxx_sources.txt`). `variant`: one of
     `android_variants` (its options over the default's). Returns the edition. The run's `android`: the game reads the
-    app's options file, which turns the Jukebox or Layered Gear off without another build."""
+    app's options file, which turns the Jukebox or Layered Gear off without another build. With other_rom the mod also
+    uses MH4G's exclusives."""
     current = edition_for(name)
     run, settings, undo = android_run(name, variant)
     try:
-        run(Path(rom), Path(mod), settings, code_path=Path(update), xx_rom=xx_rom, port=True,
+        run(Path(rom), Path(mod), replace(settings, exclusives=other_rom is not None), code_path=Path(update),
+            xx_rom=xx_rom, other_rom=other_rom, port=True,
             rows_left_out=android_left_out(), android=True, keep=android_keep())
     finally:
         undo()
@@ -182,7 +200,8 @@ def make_android_mod(rom: Path, mod: Path, name: str, update: Path, xx_rom: Path
 
 
 def build_edition_cia(rom: Path, out: Path, name: str, progress: Callable[[int, int], None] | None = None,
-                      stage: Callable[[str], None] | None = None, work: Path | None = None) -> str:
+                      stage: Callable[[str], None] | None = None, work: Path | None = None,
+                      *, other_rom: Path | None = None) -> str:
     """Write edition `name`'s title for the decrypted base game `rom` to `out`; return the title id. The edition's
     mod is made in a folder beside `out` (`work`) that is removed after; no MH XX, no single-screen mode; its Cheats
     group behind the gate, as make_edition_mod's."""
@@ -194,7 +213,8 @@ def build_edition_cia(rom: Path, out: Path, name: str, progress: Callable[[int, 
     try:
         if stage:
             stage("mod")
-        run(Path(rom), mod, settings, title_build=True)
+        run(Path(rom), mod, replace(settings, exclusives=other_rom is not None),
+            title_build=True, other_rom=other_rom)
         return build_cia(rom, mod, out, progress, stage, current)
     finally:
         undo()

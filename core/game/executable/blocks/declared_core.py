@@ -1,5 +1,6 @@
 """Core executable block declarations (resident, interface, gameplay, equipment, cheats, save, music)."""
 
+from core.equipment.mhgen.equipment_pack import CLOTH_IDS
 from core.game.executable.blocks.spec import (
     BlockSpec, PORT, QUEST, RESIDENT, TOWN,
 )
@@ -38,6 +39,8 @@ from core.game.executable.blocks.pack_slots import (
     MACHINERY_ENTRIES,
     MEMORY_BOOT,
     MEMORY_BOOT_ROWS_SIZE,
+    MOVIE_GUARD,
+    MOVIE_GUARD_DATA_SIZE,
     NEW_ID_WHY,
     SAVE_LAYOUT,
     SAVE_LAYOUT_SIZE,
@@ -68,6 +71,7 @@ def core_blocks(ctx: dict) -> tuple[BlockSpec, ...]:
     CARAVAN_LIST_LENGTH = ctx.get('CARAVAN_LIST_LENGTH')
     HALL_LIST_LENGTH = ctx.get('HALL_LIST_LENGTH')
     NEW_QUEST_ROOM = ctx.get('NEW_QUEST_ROOM')
+    EVENT_QUEST_ROOM = ctx.get('EVENT_QUEST_ROOM')
     SAVE_LIST_LENGTH = ctx.get('SAVE_LIST_LENGTH')
     return (
     # Makes the extension executable at the game's entry; placed with the first block in "ext"
@@ -85,6 +89,13 @@ def core_blocks(ctx: dict) -> tuple[BlockSpec, ...]:
     # update, the version's own words written by the rebase; every block that reads the save object reads it
     BlockSpec("save_layout", SAVE_LAYOUT, size=SAVE_LAYOUT_SIZE, region="ext",
               scene=RESIDENT, resident="every block that reads the save object, in any scene or pack"),
+    # Movie packet buffer guard (game/executable/movie_guard.py; docs/bugs/B1001-B1050.md B1023): pre-reserves the
+    # demuxer's video, sound and linear wrap buffers in Resource and turns error 9 into clean movie end (0x11)
+    BlockSpec("movie_guard", MOVIE_GUARD, "game/executable/movie_guard.c", region="ext",
+              units=("game/executable/movie_guard.s",), scene=RESIDENT,
+              resident="movie playback in towns and quests (B1023)"),
+    BlockSpec("movie_guard_data", MOVIE_GUARD, size=MOVIE_GUARD_DATA_SIZE, values=True, region="ext",
+              scene=RESIDENT, resident="movie playback in towns and quests (B1023)"),
     BlockSpec("minimap_wrapper", "hud_scale", "interface/hud/minimap_wrapper.s", scene=QUEST),
     # The minimap icons the placement functions do not project (the zoomed area view's zoom and offsets, the
     # Everwood's fixed points, scaled) and its two floats (scale, 64 (1 - scale)), which
@@ -225,11 +236,11 @@ def core_blocks(ctx: dict) -> tuple[BlockSpec, ...]:
               scene=RESIDENT, resident="hunter models load in both scenes"),
     BlockSpec("gimmick_donor_table", "mhgen_models", size=14 * 256, region="ext",
               scene=RESIDENT, resident="hunter models load in both scenes"),
-    BlockSpec("cloth_tables", "mhgen_models", size=2 * 800, region="ext",
+    BlockSpec("cloth_tables", "mhgen_models", size=2 * CLOTH_IDS, region="ext",
               scene=RESIDENT, resident="hunter models load in both scenes"),        # equipment_pack.CLOTH_IDS
-    BlockSpec("armor_sound_tables", "mhgen_models", size=8 * 800, region="ext",
+    BlockSpec("armor_sound_tables", "mhgen_models", size=8 * CLOTH_IDS, region="ext",
               scene=RESIDENT, resident="hunter models load in both scenes"),  # tables.ARMOR_SOUND_IDS
-    BlockSpec("hair_tables", "mhgen_models", size=2 * 800 * 4, region="ext",
+    BlockSpec("hair_tables", "mhgen_models", size=2 * CLOTH_IDS * 4, region="ext",
               scene=RESIDENT, resident="hunter models load in both scenes"),     # tables.HAIR_IDS
     BlockSpec("gun_effects", "mhgen_models", size=3 * 256, region="ext",
               scene=RESIDENT, resident="hunter models load in both scenes"),         # tables.EFFECT_TABLES
@@ -313,11 +324,12 @@ def core_blocks(ctx: dict) -> tuple[BlockSpec, ...]:
     BlockSpec("caravan_hall_data", "caravan_hall", size=8, region="ext", values=True, scene=RESIDENT,
               resident="a version's data word (MH4G's quest holder field), which the rebase writes in the executable"),
     BlockSpec("caravan_hall_list", "caravan_hall",
-              size=2 * (HALL_LIST_LENGTH + NEW_QUEST_ROOM + CARAVAN_LIST_LENGTH + 1 + 3), values=True, scene=TOWN),
+              size=2 * (HALL_LIST_LENGTH + NEW_QUEST_ROOM + EVENT_QUEST_ROOM + CARAVAN_LIST_LENGTH + 1 + 3),
+              values=True, scene=TOWN),
     # the Hall's list and the posted expeditions' three quests (gameplay/expedition_post/), for a console whose
     # Caravan in the Hall is off or absent
     BlockSpec("caravan_hall_expeditions", "caravan_hall",
-              size=2 * (HALL_LIST_LENGTH + NEW_QUEST_ROOM + 3 + 1), values=True, scene=TOWN),
+              size=2 * (HALL_LIST_LENGTH + NEW_QUEST_ROOM + EVENT_QUEST_ROOM + 3 + 1), values=True, scene=TOWN),
     # a village's load list: the count of the Caravan's own quests, the Caravan's table as the game has it, then the
     # Hall's quests it lacks, 0-ended (the quest girl's counter holds the game's quests, the posts find the Hall's)
     BlockSpec("caravan_hall_village_list", "caravan_hall",
@@ -341,6 +353,7 @@ def core_blocks(ctx: dict) -> tuple[BlockSpec, ...]:
     # message 0x4D, the Quest Board's sends filtered member by member, the board's tick and the ticket's sends; and
     # what else the build has with the quests' filters
     BlockSpec("caravan_net", CARAVAN_NET, "gameplay/caravan_hall/caravan_net.c", region="ext",
+              units=("save/c/guild_quest_record.c",),     # a posted Guild Quest is filtered by its record
               scene=RESIDENT, resident="the Quest Board's sends and the session's receiver, in the hall and a quest"),
     BlockSpec("caravan_net_data", CARAVAN_NET, size=CARAVAN_NET_DATA_SIZE, region="ext", values=True, scene=RESIDENT,
               resident="read by the caravan_net block"),
@@ -599,4 +612,6 @@ def core_blocks(ctx: dict) -> tuple[BlockSpec, ...]:
     BlockSpec("motion_places_bases", SHARED, size=places_table_size(BUILT), region="ext",
               scene=RESIDENT,
               resident="new-id tables read by the game (quest board, guild card, quest load), the loader"),
+    BlockSpec("exclusive_felyne_paths", "felyne_models", size=4 * SOUND_SLOT, region="ext",
+              scene=RESIDENT, resident="Palico weapon banks 110 through 113 load in both scenes on MH4G"),
     )

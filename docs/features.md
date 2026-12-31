@@ -2,7 +2,13 @@
 
 [Back to the README](../README.md)
 
-**Playing on a single screen** (emulators only)
+**Japanese text and keyboard in MH4U**
+
+- You can read Japanese players' names, chat and Guild Cards.
+- Tap the book and choose 日本語 for kana and romaji. Press 変換 to see kanji for a word.
+  On an Old 3DS, [kanji need free memory](faq.md#why-can-i-type-kana-but-no-kanji).
+
+**Playing on a single screen** (not on a 3DS)
 
 - Menus normally displayed on the bottom screen are moved to the top screen, including the title screen and main menu, quest list, Canteen, yes/no prompts and menu descriptions.
 - Shops, equipment sets, the Melding Pot, Palico menus, help screens, tutorials and the Arena are also displayed on the top screen, along with the Gathering Hall's menus, Guild Cards, friends, chat and gestures.
@@ -87,6 +93,11 @@
 - In the game (START, third page, Mod Settings, Camera, Better Camera) you can turn it on or off and set **Max Speed** from x0.25 to x4 for the camera and the aims.
 - It is on by default, with Max Speed x1. D-pad Camera Speed no longer changes it.
 
+**No screen shake**
+
+- Nothing shakes the picture any more: heavy hits, monsters' steps and landings, cannons and cutscenes alike. Everything else stays as it is.
+- Turn it off for each character in the game: START, third page, Mod Settings, Camera, Screen Shake: No. The shakes are on at first.
+
 **Item wheel**
 
 - In a quest, hold L and push the C-Stick towards one of eight directions to use the item set there. The camera stays still while L is held.
@@ -139,6 +150,8 @@
 - Choose **Quest Stars** in **START → Mod Settings → Interface → Menus**. Both stars start on.
 
 On an emulator, **Options → Other / QoL** lets you leave the stars and their row out when installing.
+
+Change Appearance ends with **Edit Character** and **Edit Palico**: the character creation again, on your hunter or your Main Palico, for free.
 
 In single-screen mode, hold L in Change Appearance to see your hunter without menus.
 

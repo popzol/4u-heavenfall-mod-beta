@@ -1,5 +1,4 @@
-/* Single-screen mode: a filter of GUI group name hashes, shared by the frames block
- * (single_screen_frames.c) and the scan block (single_screen_scan.c).
+/* Single-screen mode: a filter of GUI group name hashes for the scan block (single_screen_scan.c, B230).
  *
  * 1024 bits, a hash's bit chosen by its top ten. A group whose bit is clear has none of the names, which tells most of a
  * list's groups apart with one load: the passes over the GUI manager's group list meet every group each frame, some

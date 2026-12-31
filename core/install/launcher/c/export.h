@@ -46,7 +46,8 @@ enum {
     HF_EXPORT_E_MEMORY = -12,
     HF_EXPORT_E_NO_MH4U = -13,     /* MH4U's save archive or extdata is not there */
     HF_EXPORT_E_NOTHING = -14,     /* the shared files: the own extdata has none; the undo: no export recorded */
-    HF_EXPORT_E_NO_JOIN = -15      /* a build without the save core (core/save/c) */
+    HF_EXPORT_E_NO_JOIN = -15,     /* a build without the save core (core/save/c) */
+    HF_EXPORT_E_WAITING = -16      /* MH4U's slot holds this hunter with pieces waiting for room: nothing written */
 };
 
 #define HF_EXPORT_REPLACE 1u       /* the player said yes to replacing MH4U's hunter */
@@ -70,8 +71,8 @@ typedef struct {
 /* The sidecar names of `slot`, in HfExportSide order. */
 void hf_export_side_name(int slot, int k, char out[HF_BRING_NAME]);
 /* 1 when an export may write (or delete) file `name` of MH4U's container: in its save archive (HF_BRING_MH4U_SAVE) a
- * `userN` or `system`, in its extdata (HF_BRING_MH4U_EXTDATA) a `cardN`, `cardbox`, `quest1-5`, `otomo1` or a slot's
- * sidecar of HfExportSide; nothing else, anywhere. The console's glue asks it before every such write. */
+ * `userN` or `system`, in its extdata (HF_BRING_MH4U_EXTDATA) a `cardN`, `cardbox`, `quest1-5`, `otomo1`, `hfheav0`, a
+ * slot's pairs or a slot's sidecar of HfExportSide; nothing else, anywhere. The console's glue asks it before every such write. */
 int hf_export_writable(int container, const char *name);
 
 /* The hunter's encrypted `userN` and `cardN` (card may be NULL) of the own save as they go into MH4U's slot `slot`,
@@ -95,7 +96,8 @@ typedef struct {
  * HF_BRING_BACKUP (io->stamp its name), the record HF_EXPORT_RECORD in HF_BRING_STATE. */
 int hf_export_slot(const HfSaveIo *io, const HfBlowfish *bf, int slot, unsigned flags, HfExportResult *out);
 /* `system` (into MH4U's save archive) and `cardbox`, `quest1-5`, `otomo1` (into MH4U's extdata), each the own extdata
- * has (export.py export_common). */
+ * has (export.py export_common). The StreetPass inbox (`cardbox`) goes without the Guild Quests MH4U cannot play: they
+ * go into `hfheav0` in MH4U's extdata, for the Bring back. */
 int hf_export_common(const HfSaveIo *io, HfExportResult *out);
 /* 1 and the backup set's name when an export is recorded, else 0. */
 int hf_export_record_stamp(const HfSaveIo *io, char stamp[HF_BRING_STAMP]);

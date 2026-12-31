@@ -1,5 +1,6 @@
 """Ported monster, map, extra feature and diagnostic block declarations, plus `_declared()`."""
 
+from core.game.executable.blocks.felyne_wire import WIRE_DEFINES
 from core.game.executable.blocks.spec import BlockSpec, PORT, QUEST, RESIDENT, TOWN
 from core.game.executable.blocks.constants import (
     ACTION_CANCEL,
@@ -52,6 +53,8 @@ from core.game.executable.blocks.constants import (
     ITEMS,
     ITEM_MARKS,
     ITEM_MARKS_DATA_SIZE,
+    JAPANESE_TEXT,
+    LETTERS_DATA_SIZE,
     JUKEBOX,
     JUKEBOX_BATTLE,
     JUKEBOX_BATTLE_SIZE,
@@ -85,6 +88,8 @@ from core.game.executable.blocks.constants import (
     RAGE_EXIT,
     RAGE_EXIT_SLOTS,
     RARE_EXCHANGE,
+    SCREEN_SHAKE,
+    SCREEN_SHAKE_DATA_SIZE,
     SEND_ALL_BOX,
     SEND_ALL_BOX_DATA_SIZE,
     SKILL_MEMO,
@@ -121,6 +126,9 @@ from core.game.executable.blocks.pack_slots import (
     HOOK_STUBS,
     LAUNCHER_FILES,
     LAYERED_SETS,
+    CHARGE_BLADE_DATA_SIZE,
+    CHARGE_BLADE_FX_SIZE,
+    CHARGE_BLADE_STATE_SIZE,
     DUAL_BLADES_DATA_SIZE,
     DUAL_BLADES_FX_SIZE,
     DUAL_BLADES_STATE_SIZE,
@@ -164,7 +172,11 @@ from core.game.executable.blocks.pack_slots import (
     ULTIMATE_HEART,
     pack_table_size,
 )
+from core.game.executable.blocks.edit_character import EDIT_CHARACTER, EDIT_CHARACTER_BLOCKS
 from core.game.executable.blocks.declared_core import core_blocks
+from core.game.executable.blocks.event_quests import EVENT_QUEST_BLOCKS, EVENT_QUESTS
+from core.game.executable.blocks.exclusives import EXCLUSIVE_BLOCKS, EXCLUSIVES
+from core.game.executable.blocks.felyne_wire import FELYNE_WIRE, FELYNE_WIRE_BLOCKS
 
 
 def _port_and_extra_blocks(ctx: dict) -> tuple[BlockSpec, ...]:
@@ -279,13 +291,29 @@ def _port_and_extra_blocks(ctx: dict) -> tuple[BlockSpec, ...]:
               scene=RESIDENT, resident="stats and hooks reached from town and quest"),
     BlockSpec("weapon_marks_stubs", new_weapon_room.FEATURE, size=new_weapon_room.MARK_STUBS_BYTES, region="ext",
               scene=RESIDENT, resident="stats and hooks reached from town and quest"),
+    # The last runs of hunter recipes, and the complete Palico lists (retail pieces plus 41 slots and the end).
+    *(BlockSpec(f"exclusive_{key}_recipes", EXCLUSIVES, size=count * gear.RECIPE_RECORD,
+                values=True, scene=TOWN, read_in=(TOWN,))
+      for key, count in (("armor", 73), ("weapon", 31), ("palico_weapon", 179 + 42),
+                         ("palico_head", 168 + 42), ("palico_body", 174 + 42))),
     # The ported monsters' hunter equipment (equipment/new_gear/new_armor.py, new_recipes.py): the armor lookup's and
     # the create recipes' hooks; the new armor records (gear.ARMOR_ROOM per part, parts in layout.ARMOR_PARTS order) and
     # each type's first new id and table base; the new create recipes (gear.*_RECIPE_ROOM) and the runs where they sit
     # in the game's lists
     BlockSpec("new_armor", GEAR, "equipment/new_gear/new_armor.s", region="ext",
               scene=RESIDENT, resident="armor records read in both scenes"),
-    BlockSpec("new_recipes", GEAR, "equipment/new_gear/new_recipes.s", align=8, scene=TOWN),
+    BlockSpec("new_recipes", GEAR, "cheats/exclusive_gear.c", align=8, scene=TOWN,
+              units=("equipment/new_gear/new_recipes.s",)),
+    BlockSpec("exclusive_recipe_limits", EXCLUSIVES, size=6, scene=TOWN, values=True),
+    BlockSpec("exclusive_tree_ids", EXCLUSIVES, size=96, region="ext", values=True,
+              scene=RESIDENT, resident="the imported weapon ids for the game's upgrade reader"),
+    BlockSpec("exclusive_view_ids", EXCLUSIVES, size=374, region="ext", values=True,
+              scene=RESIDENT, resident="the title and the town both read the equipment ids"),
+    BlockSpec("exclusive_view", EXCLUSIVES, "cheats/exclusive_view.c", region="ext", thumb=True, align=8,
+              units=("cheats/exclusive_view.s",), scene=RESIDENT,
+              resident="the title and the local equipment menus use the same availability check"),
+    BlockSpec("exclusive_upgrade", EXCLUSIVES, "cheats/exclusive_upgrade.s", region="ext",
+              scene=RESIDENT, resident="the game's upgrade reader also runs outside the Smithy"),
     BlockSpec("gear_armor_new", GEAR, size=gear.ARMOR_NEW_BYTES, region="ext",
               scene=RESIDENT, resident="armor records read in both scenes"),
     BlockSpec("gear_armor_records", GEAR, size=gear.ARMOR_RECORDS_BYTES, region="ext",
@@ -312,9 +340,10 @@ def _port_and_extra_blocks(ctx: dict) -> tuple[BlockSpec, ...]:
     BlockSpec("felyne_marks_stubs", FELYNE, "equipment/new_gear/felyne_marks.s", region="ext",
               scene=RESIDENT, resident="stats, marks and save: both scenes"),
     # A Felyne wearing a new piece is written to the save file wearing a Derring piece, and the real one is put back at
-    # load (gameplay/felyne_save/felyne_save.py): both
-    # hooks and their table
-    BlockSpec("felyne_save", FELYNE, "gameplay/felyne_save/felyne_save.s", region="ext",
+    # load (gameplay/felyne_save/felyne_save.py): the
+    # hooks, the C and their table
+    BlockSpec("felyne_save", FELYNE, "gameplay/felyne_save/felyne_save.c", region="ext", thumb=True, align=8,
+              units=("gameplay/felyne_save/felyne_save.s",), defines=WIRE_DEFINES,
               scene=RESIDENT, resident="stats, marks and save: both scenes"),
     # The area move watchdog of monster_routes and the ported monsters (monsters/routes/patch.py): the hook, and the
     # limit in frames it counts a move up to
@@ -399,8 +428,18 @@ def _port_and_extra_blocks(ctx: dict) -> tuple[BlockSpec, ...]:
               scene=RESIDENT, resident="every scene"),
     BlockSpec("aspect_app_code", ASPECT_APP, "cheats/aspect_ratio.c", region="ext", defines=("ASPECT_APP=1",),
               scene=RESIDENT, resident="every scene"),
+    # Edit Character and Edit Palico (blocks/edit_character.py)
+    *EDIT_CHARACTER_BLOCKS,
+    # Event quests from the game's files on the event board (blocks/event_quests.py)
+    *EVENT_QUEST_BLOCKS,
+    # MH4G's and MH4U's exclusives (blocks/exclusives.py)
+    *EXCLUSIVE_BLOCKS,
+    # The Palicos' gear on its way to other consoles (blocks/felyne_wire.py)
+    *FELYNE_WIRE_BLOCKS,
     BlockSpec("damage_numbers_stub", DAMAGE_NUMBERS, "interface/damage_numbers/damage_numbers_stub.s", region="ext",
               scene=RESIDENT, resident="entry stub"),
+    BlockSpec("damage_numbers_walk", DAMAGE_NUMBERS, "interface/damage_numbers/damage_walk.c", region="ext",
+              scene=RESIDENT, resident="every scene"),
     BlockSpec("damage_numbers_code", DAMAGE_NUMBERS, "interface/damage_numbers/damage_numbers.c", region="ext",
               scene=QUEST),
     BlockSpec("damage_numbers_data", DAMAGE_NUMBERS, size=DAMAGE_NUMBERS_DATA_SIZE, region="ext", scene=QUEST),
@@ -473,6 +512,21 @@ def _port_and_extra_blocks(ctx: dict) -> tuple[BlockSpec, ...]:
                        f"STYLES={BUTTON_ICONS_STYLES}")),
     BlockSpec("button_icons_data", BUTTON_ICONS, size=BUTTON_ICONS_DATA_SIZE, region="ext",
               scene=RESIDENT, resident="read with button_icons_code"),
+    # Screen Shake at No: the last calls of the two functions that play a camera clip, and the window its values are
+    # averaged by (screen_shake.py data_block)
+    BlockSpec("screen_shake", SCREEN_SHAKE, "gameplay/screen_shake/screen_shake.c", region="ext",
+              scene=RESIDENT, resident="the camera clips of the scenes in town and in a quest",
+              defines=(f"DATA_SIZE={SCREEN_SHAKE_DATA_SIZE}",)),
+    BlockSpec("screen_shake_data", SCREEN_SHAKE, size=SCREEN_SHAKE_DATA_SIZE, region="ext",
+              scene=RESIDENT, resident="read with screen_shake"),
+    # The Japanese keyboard beside MH4U's own: a tab or a script key pressed, the full keys made, the keyboard closed
+    BlockSpec("japanese_keyboard", JAPANESE_TEXT, "interface/japanese_text/keyboard.c", region="ext",
+              scene=RESIDENT, resident="names and chat, in town and in a quest"),
+    # MH4G's letters in and out of memory: the C, and its sizes and names (letters.py letters_data)
+    BlockSpec("letters", JAPANESE_TEXT, "interface/japanese_text/letters.c", region="ext",
+              scene=RESIDENT, resident="every text, every load and every film, in any scene"),
+    BlockSpec("letters_data", JAPANESE_TEXT, size=LETTERS_DATA_SIZE, values=True, region="ext",
+              scene=RESIDENT, resident="read by the block letters"),
     # The damage multipliers: the hooks' stubs, the C and each row's option (damage_multipliers.py multipliers_data)
     BlockSpec("damage_multipliers_stub", DAMAGE_MULTIPLIERS, "cheats/damage_multipliers/damage_multipliers_stub.s",
               region="ext", scene=RESIDENT, resident="the hunter's health and a hit on a monster (town and quest)"),
@@ -574,6 +628,15 @@ def _port_and_extra_blocks(ctx: dict) -> tuple[BlockSpec, ...]:
     BlockSpec("dual_blades_data", ULTIMATE, size=DUAL_BLADES_DATA_SIZE, region="ext", scene=QUEST),
     BlockSpec("dual_blades_fx", ULTIMATE, size=DUAL_BLADES_FX_SIZE, region="ext", scene=RESIDENT,
               resident="the effect manager reads the class's effect list wherever Dual Blades load, town and quest"),
+    BlockSpec("charge_blade_stub", ULTIMATE, "gameplay/ultimate/charge_blade/charge_blade_stub.s", region="ext",
+              scene=QUEST),
+    BlockSpec("charge_blade", ULTIMATE, "gameplay/ultimate/charge_blade/charge_blade.c", region="ext",
+              scene=RESIDENT, resident="the class update checks the slot and the shield is posed wherever a Charge "
+              "Blade shows, town and quest",
+              defines=(f"DATA_SIZE={CHARGE_BLADE_DATA_SIZE}", f"STATE_SIZE={CHARGE_BLADE_STATE_SIZE}")),
+    BlockSpec("charge_blade_data", ULTIMATE, size=CHARGE_BLADE_DATA_SIZE, region="ext", scene=QUEST),
+    BlockSpec("charge_blade_fx", ULTIMATE, size=CHARGE_BLADE_FX_SIZE, region="ext", scene=RESIDENT,
+              resident="the effect manager reads the class's effect list wherever a Charge Blade loads"),
     # The Insect Glaive's move: the stub of the class's dispatcher, the C (its actions; the release, from the class's
     # per-frame update, which runs wherever an Insect Glaive hunter does) and its data (insect_glaive.py data_block)
     BlockSpec("insect_glaive_stub", ULTIMATE, "gameplay/ultimate/insect_glaive/insect_glaive_stub.s", region="ext",
@@ -671,11 +734,14 @@ def _port_and_extra_blocks(ctx: dict) -> tuple[BlockSpec, ...]:
     BlockSpec("launcher_files_code", LAUNCHER_FILES, "save/launcher_files.c", region="ext", thumb=True, align=8,
               scene=RESIDENT, resident="the START menu's frame asks it in the title, town and quest"),
     # Heavenfall Beta's sidecars: the stubs of the four sites, and the C linked with the extras core (save/c/extras.c)
-    # and what an older Heavenfall left (save/c/heav.c; its expedition records cleaned by save/c/everwood_record.c)
+    # and what an older Heavenfall left (save/c/heav.c; its expedition records cleaned by save/c/everwood_record.c).
+    # HF_HEAV_NO_MAIN: the rows of the main edition alone (the Guild Quests its export sets apart and its own
+    # combinations) are numbers another build holds here, so this game never moves a Guild Quest
+    # (save/c/heav_tables.h HF_HEAV_MAIN)
     BlockSpec("beta_sidecar_stubs", BETA_SIDECAR, "save/beta_sidecar.s", region="ext",
               scene=RESIDENT, resident="Heavenfall Beta's save, in the title, town and quest"),
     BlockSpec("beta_sidecar_code", BETA_SIDECAR, "save/beta_sidecar.c", region="ext", thumb=True, align=8,
-              units=("save/c/extras.c", "save/c/heav.c", "save/c/everwood_record.c"),
+              units=("save/c/extras.c", "save/c/heav.c", "save/c/everwood_record.c"), defines=("HF_HEAV_NO_MAIN=1",),
               scene=RESIDENT, resident="Heavenfall Beta's save, in the title, town and quest"),
     # Layered Sets and Combined Sets' save: the card's store and load stubs (FUN_002ae94c, FUN_002ae018), the C (the
     # pair of files and the image; layered_sets_now, which the town's layered_town calls) and its data word (1: both
@@ -786,7 +852,8 @@ def _declared() -> tuple[tuple[str, ...], tuple[BlockSpec, ...]]:
     from core.equipment.new_gear.felyne_data import block_specs as felyne_blocks  # noqa: F401
     from core.equipment.new_gear.felyne_data import MARK_DEFINES as FELYNE_MARK_DEFINES  # noqa: F401
     from core.equipment.new_gear.felyne_data import MARK_TABLE_BYTES as FELYNE_MARK_TABLE_BYTES  # noqa: F401
-    from core.gameplay.quests.quest_lists import CARAVAN_LIST_LENGTH, HALL_LIST_LENGTH, NEW_QUEST_ROOM, SAVE_LIST_LENGTH  # noqa: F401
+    from core.gameplay.quests.quest_lists import CARAVAN_LIST_LENGTH, EVENT_QUEST_ROOM  # noqa: F401
+    from core.gameplay.quests.quest_lists import HALL_LIST_LENGTH, NEW_QUEST_ROOM, SAVE_LIST_LENGTH  # noqa: F401
     from core.gameplay.wyporium import trades as wyporium_trades  # noqa: F401
     from core.gameplay.tail_fall.tail_fall import ANIMATION_SIZE as TAIL_FALL_ANIMATION_SIZE  # noqa: F401
     from core.maps.new_map_data import block_specs as new_map_blocks  # noqa: F401
@@ -799,8 +866,8 @@ def _declared() -> tuple[tuple[str, ...], tuple[BlockSpec, ...]]:
                    BETA_SIDECAR, GUARD_POINT, AUTOTARGET, TRAP_REMOVE, SPIRIT_GAUGE, QUEST_ROTATION, SKILL_MEMO,
                    MH4G_LAYOUTS, SMITHY_SKIP, RAGE_EXIT, DIFFICULTY, SEND_ALL_BOX, INSTANT_GATHER, TRADE_ICONS,
                    ULTIMATE, ULTIMATE_HEART, LAYERED_SETS, ULTIMATE_DEBUG, EAT_FAST, SCENE_SKIP, SEAMLESS_COOP,
-                   CARAVAN_NET, STORY_CUTSCENES, STORY_NOTICES, ANTI_FLINCH, BUTTON_ICONS,
-                   CUSTOM_SONGS, BATTLE_MUSIC, ASPECT_APP,
+                   CARAVAN_NET, STORY_CUTSCENES, STORY_NOTICES, ANTI_FLINCH, BUTTON_ICONS, SCREEN_SHAKE, JAPANESE_TEXT,
+                   CUSTOM_SONGS, BATTLE_MUSIC, ASPECT_APP, EVENT_QUESTS, EXCLUSIVES, FELYNE_WIRE, EDIT_CHARACTER,
                    TRIO_DIAG, SYNC_DIAG, SOUND_LATCH, MEMORY_DIAG)
     from core.gameplay.difficulty.data import DATA_SIZE as DIFFICULTY_DATA_SIZE, FLOOR_MAX as DIFFICULTY_FLOOR_MAX  # noqa: F401
     ctx = locals().copy()

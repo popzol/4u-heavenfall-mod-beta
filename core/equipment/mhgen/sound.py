@@ -9,7 +9,8 @@ the same classes:
   descriptor whose flags byte differs (MH4U 0x80 or 0x88, MHGen 0x08) and an 8-byte trailer. An entry is the
   wave's path (empty, type 0: no wave), type and 76 bytes; MHGen keeps the entry id (3 bytes, what the requests
   point at) at +0x47 where MH4U has it at +0x0C, the fields between 4 bytes later.
-* requests: SRQR v5 -> SREQ v8, records of 0x64 -> 0x5C bytes with the same first 0x58.
+* requests: SRQR v5 -> SREQ v8, records of 0x64 -> 0x5C bytes with the same first 0x58, but the distance curves
+  that MH4U holds under other numbers (curated/xx_sound_curves.json: the Felyne weapons', docs/bugs/ B721).
 MH4U's paths name the waves' folder `wave` (MHGen: `wav`) and keep the bowguns under `bgn\\`.
 """
 
@@ -17,6 +18,7 @@ import re
 import struct
 
 from core.game.files.arc import Arc, ArcEntry
+from core.game.files.sound_curves import mh4u_curves
 
 WAVE = 0x67195A2E           # MADP
 SOUND_BANK = 0x14B5C8E6     # SNDB
@@ -143,8 +145,9 @@ def convert_requests(data: bytes, rename, copies: dict[int, int] | None = None) 
         raise ValueError("a sound request list of another layout")
     records = {}
     for i in range(count):
-        record = data[REQUEST_HEADER + i * GEN_REQUEST:][:REQUEST_SHARED]
-        records.setdefault(struct.unpack_from("<H", record)[0], record)
+        record = bytearray(data[REQUEST_HEADER + i * GEN_REQUEST:][:REQUEST_SHARED])
+        mh4u_curves(record)
+        records.setdefault(struct.unpack_from("<H", record)[0], bytes(record))
     for new, source in (copies or {}).items():
         if new not in records and source in records:
             records[new] = struct.pack("<H", new) + records[source][2:]

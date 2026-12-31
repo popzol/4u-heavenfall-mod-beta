@@ -24,7 +24,9 @@
  *   0x69BA28  FUN_0069b504's `bl FUN_00c1e46c` (High Rank's)                 -> expedition_record
  *   0x69BA54  FUN_0069b504's `bl FUN_00c1e46c` (G Rank's)                    -> expedition_record
  *   0xA36E04  FUN_00a36d34's `bl FUN_009ac3a4` (A on a Quest Board sheet)     -> expedition_join_gate
- *                (refuses a closed rank's expedition and one whose record holds a species the build lacks)
+ *                (refuses a closed rank's expedition, a closed Everwood for 1250/1251, and a species the build lacks)
+ *   0xA13D08  FUN_00a13cb0's `bl FUN_00a1c340` (online story Depart check)    -> expedition_story_quest
+ *   0xA3BF70  FUN_00a3bf24's `bl FUN_00a1c340` (map help line story check)    -> expedition_story_quest
  *   0xA61D38  FUN_00a61a0c's `bl FUN_00a6c234` (the expedition window)        -> expedition_info_frame
  *   0x6A9824  FUN_006a9788's `bl FUN_00c21fe0` (the small monsters: 501)    -> expedition_small_cleared
  *   0x6A99B4  FUN_006a9788's `bl FUN_00c21fe0` (701)                        -> expedition_small_cleared
@@ -110,12 +112,13 @@ extern void quest_start_clear(u8 *manager, u32 quest);               /* FUN_006a
 extern u8 *session_view(u8 *session);                                /* FUN_0023eb60: the group's board view (0: none) */
 extern int board_post(u8 *board, int most, void *a, void *b, void *message, u32 length, u32 c, u32 d, u32 e);
 extern int everwood_open(u8 *lobby, u32 rank, u32 any_place);        /* FUN_00a13cb0: the rank's place is open */
+extern u32 everwood_story_quest(u8 *lobby);                          /* FUN_00a1c340: pending story Everwood quest */
 extern u8 *net_system;                                               /* the variable holding the network system */
 extern u8 *station_list(u8 *system);                                 /* FUN_00d0a624: its stations */
 extern int facility_pressed(u8 *lobby, u32 bits);                    /* FUN_009ac3a4 */
 extern u8 *board_slot(u8 *session, int sheet);                       /* FUN_002460fc: a sheet's record, 0: none */
 extern u32 board_quest(u8 *session, int sheet);                      /* FUN_0024350c: its quest's id */
-extern void lobby_beep(void);                                        /* FUN_0028a724 */
+extern void lobby_beep(void);                                        /* FUN_0028a724: closes ui006's windows (no sound) */
 extern void lobby_sound(u8 *lobby, u32 cue);                         /* FUN_00aa6b3c */
 extern void mem_copy(void *to, const void *from, u32 length);      /*  */
 extern int info_frame(u8 *lobby);                                    /* FUN_00a6c234: the expedition window's frame */
@@ -272,6 +275,20 @@ static int is_expedition(u32 quest)
     return quest - EXPEDITION_FIRST < EXPEDITION_RANKS;
 }
 
+static int is_story_coop(u32 quest)
+{
+    return quest == STORY_VELOCIDROME || quest == STORY_KUTKU;
+}
+
+/* 0xA13D08, 0xA3BF70: FUN_00a13cb0 and FUN_00a3bf24 ask for a pending story Everwood quest so they can refuse Depart
+   online with Lobby #153. With the row on, lift that online refusal for all three story expeditions (1250, 1251, 1450)
+   so solo Depart works from a village without leaving the room; outside a village the place check still refuses with
+   Lobby #154. */
+u32 expedition_story_quest(u8 *lobby)
+{
+    return feature_on() ? NO_STORY : everwood_story_quest(lobby);
+}
+
 /* The poster's progress the small monsters' list reads: bit k set when progress_quest[k] is cleared in `save` */
 static u32 small_progress(u8 *save)
 {
@@ -327,27 +344,39 @@ void expedition_start(u8 *manager, u32 quest)
 {
     struct expedition_post_state *s = &expedition_post_state;
     const u8 *view = session_control != 0 ? session_view(session_control) : 0;
-    u32 member = 0, key = 0;
+    u32 id = quest & 0xFFFF, member = 0, key = 0;
 
     s->valid = 0;
+    s->story = 0;
     s->joined = 0;
-    if (view != 0 && lobby_scene != 0 && lobby_scene[SCENE_DEPART] == 0 && is_expedition(quest & 0xFFFF) &&
-        feature_on() && (key = own_key(&member)) != 0) {
-        for (u32 slot = 0; slot < VIEW_SLOTS; slot++) {
-            const u8 *post = view + slot * VIEW_SLOT;
+    if (view != 0 && lobby_scene != 0 && lobby_scene[SCENE_DEPART] == 0 && (key = own_key(&member)) != 0) {
+        if (is_story_coop(id)) {
+            for (u32 slot = 0; slot < VIEW_SLOTS; slot++) {
+                const u8 *post = view + slot * VIEW_SLOT;
 
-            if (*(const u32 *)(post + VIEW_KEY) != key || *(const u16 *)(post + VIEW_ID) != (quest & 0xFFFF) ||
-                (post[VIEW_MARK] & POST_MARK_MASK) != POST_MARK)
-                continue;
-            mem_copy(s->record, post + VIEW_DATA, RECORD_SIZE);
-            s->roll = (u16)(post[VIEW_DATA + RECORD_SIZE + TAIL_ROLL] |
-                            post[VIEW_DATA + RECORD_SIZE + TAIL_ROLL + 1] << 8);
-            s->progress = post[VIEW_DATA + RECORD_SIZE + TAIL_PROGRESS];
-            s->rank = (u8)((quest & 0xFFFF) - EXPEDITION_FIRST);
-            s->rare = post[VIEW_MARK] & RARE_BIT;
-            s->joined = (key & KEY_POSTER) != member + 1;
-            s->valid = 1;
-            break;
+                if (*(const u32 *)(post + VIEW_KEY) != key || *(const u16 *)(post + VIEW_ID) != id)
+                    continue;
+                s->joined = (key & KEY_POSTER) != member + 1;
+                s->story = 1;
+                break;
+            }
+        } else if (is_expedition(id) && feature_on()) {
+            for (u32 slot = 0; slot < VIEW_SLOTS; slot++) {
+                const u8 *post = view + slot * VIEW_SLOT;
+
+                if (*(const u32 *)(post + VIEW_KEY) != key || *(const u16 *)(post + VIEW_ID) != id ||
+                    (post[VIEW_MARK] & POST_MARK_MASK) != POST_MARK)
+                    continue;
+                mem_copy(s->record, post + VIEW_DATA, RECORD_SIZE);
+                s->roll = (u16)(post[VIEW_DATA + RECORD_SIZE + TAIL_ROLL] |
+                                post[VIEW_DATA + RECORD_SIZE + TAIL_ROLL + 1] << 8);
+                s->progress = post[VIEW_DATA + RECORD_SIZE + TAIL_PROGRESS];
+                s->rank = (u8)(id - EXPEDITION_FIRST);
+                s->rare = post[VIEW_MARK] & RARE_BIT;
+                s->joined = (key & KEY_POSTER) != member + 1;
+                s->valid = 1;
+                break;
+            }
         }
     }
     quest_start_clear(manager, quest);
@@ -412,20 +441,26 @@ int expedition_join_gate(u8 *lobby, u32 bits)
     int sheet;
     u32 quest, message;
 
-    if (!pressed || bits != PAD_A || session_control == 0 || !feature_on())
+    if (!pressed || bits != PAD_A || session_control == 0)
         return pressed;
     sheet = (s8)ui[BOARD_SHEET];
     if ((post = board_slot(session_control, sheet)) == 0)
         return pressed;
     quest = board_quest(session_control, sheet);
-    if (!is_expedition(quest))
-        return pressed;
-    if ((post[VIEW_MARK] & POST_MARK_MASK) != POST_MARK)
-        message = MESSAGE_OLDER;
-    else if (!everwood_open(lobby, quest - EXPEDITION_FIRST, PROGRESS_ONLY) || post_lacks(post))
+    if (is_story_coop(quest)) {
+        if (everwood_open(lobby, 0, PROGRESS_ONLY))
+            return pressed;
         message = MESSAGE_REQUIREMENTS;
-    else
-        return pressed;
+    } else {
+        if (!feature_on() || !is_expedition(quest))
+            return pressed;
+        if ((post[VIEW_MARK] & POST_MARK_MASK) != POST_MARK)
+            message = MESSAGE_OLDER;
+        else if (!everwood_open(lobby, quest - EXPEDITION_FIRST, PROGRESS_ONLY) || post_lacks(post))
+            message = MESSAGE_REQUIREMENTS;
+        else
+            return pressed;
+    }
     *(u32 *)(ui + BOARD_MESSAGE) = message;
     ui[BOARD_MESSAGE_KIND] = MESSAGE_WINDOW;
     ui[BOARD_MESSAGE_SHOWN] = 1;
@@ -517,21 +552,36 @@ static int in_region(const u8 *lobby, u32 x, u32 y, float offset)
 static void post_expedition(u8 *lobby)
 {
     const struct expedition_post_marks *m = &expedition_post_marks;
-    u8 *game = game_control, *manager = quest_manager_4u, *post = lobby + COUNTER_POST;
-    u32 rank = lobby[SCENE_RANK], quest = EXPEDITION_FIRST + rank, hub;
+    u8 *game = game_control, *manager = quest_manager_4u, *post = lobby + COUNTER_POST, *data;
+    u32 story = *(const u16 *)(lobby + SCENE_STORY), rank = lobby[SCENE_RANK], quest, hub;
     u16 chosen;
 
-    if (rank >= EXPEDITION_RANKS || session_control == 0 || game == 0 || manager == 0 || player_hunter == 0 ||
-            save_control == 0 || *(u16 *)(game + GAME_QUEST) != 0 || !money_enough(save_control, quest_fee(manager, quest))) {
-        lobby_beep();
+    if (story != NO_STORY) {
+        if (!is_story_coop(story)) {
+            lobby_sound(lobby, CUE_REFUSED);
+            return;
+        }
+        quest = story;
+        hub = m->hubs[0];
+    } else {
+        if (rank >= EXPEDITION_RANKS) {
+            lobby_sound(lobby, CUE_REFUSED);
+            return;
+        }
+        quest = EXPEDITION_FIRST + rank;
+        hub = m->hubs[rank];
+    }
+    if (session_control == 0 || game == 0 || manager == 0 || player_hunter == 0 || save_control == 0 ||
+            *(u16 *)(game + GAME_QUEST) != 0 || (data = quest_data(manager, quest)) == 0 ||
+            !money_enough(save_control, quest_fee(manager, quest))) {
+        lobby_sound(lobby, CUE_REFUSED);
         return;
     }
-    hub = m->hubs[rank];
     mt_memclr(post, COUNTER_POST_SIZE);
     *(u16 *)post = (u16)quest;
-    post[POST_PLAYERS] = (u8)quest_players(manager, quest_data(manager, quest), NOT_ARENA);
+    post[POST_PLAYERS] = (u8)quest_players(manager, data, NOT_ARENA);
     if (board_enter(session_control, (u16 *)post, POST_FIRST_ARG, hub) == 0) {
-        lobby_beep();
+        lobby_sound(lobby, CUE_REFUSED);
         return;
     }
     chosen = *(u16 *)(lobby + COUNTER_CHOSEN);
@@ -546,7 +596,7 @@ static void post_expedition(u8 *lobby)
    opens it, then its text is written again from an entry of ours (the Menu's message of one string, the question in
    the text renderer's slot) put in the active window's place for that one call. A window that cannot open (the game's
    own refusal: no room for another) beeps. */
-static void ask_to_post(void)
+static void ask_to_post(u8 *lobby)
 {
     static const u16 entry[6] = {WINDOW_ID, ENTRY_KIND_FLAGS, (u16)(MENU_FILE << 8), SLOT_ALONE, ENTRY_FLAGS,
                                  ENTRY_TAIL};
@@ -556,7 +606,7 @@ static void ask_to_post(void)
     while (length < ASK_CHARS && line[length])
         length++;
     if (length == 0 || !msgwin_open(WINDOW_ID)) {
-        lobby_beep();
+        lobby_sound(lobby, CUE_REFUSED);
         return;
     }
     text_slot(TEXT_SLOT, line, length);
@@ -674,25 +724,33 @@ static int place_panes(const u8 *lobby, const float *to)
     return was_squeezed;
 }
 
-/* A post is possible: the row at On, the layouts have the button, and a room is up (the game's networked test, the
-   villages' card's: an expedition is posted to the group's Quest Board). Else the window is the game's own. */
-static int can_post(const u8 *pad)
+/* A post is possible: the row at On, the layouts have the button, a room is up (the game's networked test, the
+   villages' card's: an expedition is posted to the group's Quest Board), and the pending story quest (if any) is one
+   of the co-op ones (1250 or 1251; 1450 stays solo-only with the game's full Depart button). Else the window is the
+   game's own. */
+static int can_post(const u8 *lobby, const u8 *pad)
 {
+    u32 story = *(const u16 *)(lobby + SCENE_STORY);
+
     return feature_on() && expedition_post_marks.layouts && gui_control != 0 && pad != 0 && game_control != 0 &&
-           game_online(game_control) != 0;
+           game_online(game_control) != 0 && (story == NO_STORY || is_story_coop(story));
 }
 
 /* The window's expedition can be posted from here: wherever the hunter stands, since the group plays it from the Quest
-   Board (the game's Depart is a village's alone). Not with a story quest in the window's place, which the game refuses
-   online, nor a rank the hunter has not opened */
+   Board (the game's Depart is a village's alone). Co-op story expeditions (1250, 1251) are postable; any other story
+   quest (1450) is solo-only; free expeditions require the rank to be open. */
 static int postable(u8 *lobby)
 {
-    return lobby[SCENE_ALLOWED] || (*(const u16 *)(lobby + SCENE_STORY) == NO_STORY &&
-                                    everwood_open(lobby, lobby[SCENE_RANK], PROGRESS_ONLY));
+    u32 story = *(const u16 *)(lobby + SCENE_STORY);
+
+    if (story != NO_STORY)
+        return is_story_coop(story);
+    return lobby[SCENE_ALLOWED] || everwood_open(lobby, lobby[SCENE_RANK], PROGRESS_ONLY);
 }
 
 /* The map's help line for the button the cursor is on: ours on the new one, the game's on Depart (the text it chose as
-   the window opened, 0xA61C34-0xA61CF8) */
+   the window opened, 0xA61C34-0xA61CF8; with the row on, the online story refusal is lifted so a refused Depart is the
+   place check alone, Lobby #154) */
 static void help_line(u8 *lobby, u32 cursor)
 {
     const u16 *line = expedition_post_marks.help[language()];
@@ -706,7 +764,7 @@ static void help_line(u8 *lobby, u32 cursor)
         return;
     }
     facility_help(LOBBY_GROUP, LOBBY_FILE, lobby[SCENE_ALLOWED] ? HELP_DEPART :
-                  *(const u16 *)(lobby + SCENE_STORY) != NO_STORY ? HELP_STORY : HELP_PLACE);
+                  !feature_on() && *(const u16 *)(lobby + SCENE_STORY) != NO_STORY ? HELP_STORY : HELP_PLACE);
 }
 
 /* 0xA61D38: the expedition window's frame. The game's own frame (Depart's touch and the pad's A, back), plus the
@@ -720,7 +778,7 @@ int expedition_info_frame(u8 *lobby)
     const struct expedition_post_marks *m = &expedition_post_marks;
     struct expedition_post_state *s = &expedition_post_state;
     const u8 *pad = pad_control;
-    int result, press = 0, restored = 0, drawn = m->layouts && gui_control != 0, on = can_post(pad);
+    int result, press = 0, restored = 0, drawn = m->layouts && gui_control != 0, on = can_post(lobby, pad);
     u32 before;
 
     if (drawn)
@@ -796,7 +854,7 @@ int expedition_info_frame(u8 *lobby)
     if (press) {
         if (press == 2)
             lobby_sound(lobby, CUE_DECIDE);              /* the game plays it for its own press of A */
-        ask_to_post();
+        ask_to_post(lobby);
     }
     if (result != 0)                                     /* Depart or back: the window closes, the next one opens on Depart */
         s->cursor = CURSOR_DEPART;

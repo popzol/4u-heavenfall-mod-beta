@@ -6,7 +6,15 @@
 #include <string.h>
 
 #include "hf_save_files.h"
+#include "../../../save/c/guild_pool_file.h"     /* the Quest Pool files' header (hfgq_owned) */
 #include "../../../save/c/layered_sets_core.h"   /* the Layered Sets files' header (hfls_owned) */
+#include "../../../save/c/shiny_dex_file.h"      /* the Shiny Dex files' header (hfdx_owned) */
+#if defined(__has_include)
+#if __has_include("heav.h")
+#define HF_BRING_HAS_CORE 1
+#include "heav.h"                                /* the Guild Quests set apart, and those that wait */
+#endif
+#endif
 
 /* A hunter's fields in a plain `userN` (core/save/hunter.py: the name, 12 UTF-16 letters, and the rank, at the save
  * data, which starts at 8). */
@@ -22,6 +30,7 @@
 #define LACKS_MAGIC 0x484Cu                 /* "lacks" */
 #define CARD_MARK_AT (HF_FILE_CARD1_SIZE - 4u)  /* the card's "not joined" word (extras.py CARD_MARK_AT, CARD_MARK) */
 #define CARD_MARK 0x4A4E4648u               /* "HFNJ" */
+#define CARD_POOL_AT 0x72118u               /* guild_pool_file.py CARD_POOL_AT: the plain card file's 50 Guild Quests */
 #define IDENTITY_AT 0x12794u                /* extras.py USER_IDENTITY_AT: the hunter's identity in the plain user file */
 
 
@@ -39,6 +48,13 @@ void hf_bring_heav_extras(int slot, char out[HF_BRING_NAME]) { snprintf(out, HF_
 void hf_bring_set_name(int slot, int generation, char out[HF_BRING_NAME]) {
     snprintf(out, HF_BRING_NAME, HF_LAYERED_SETS_FMT, slot, generation ? 'b' : 'a');
 }
+void hf_bring_pool_name(int slot, int generation, char out[HF_BRING_NAME]) {
+    snprintf(out, HF_BRING_NAME, HF_GUILD_POOL_FMT, slot, generation ? 'b' : 'a');
+}
+
+void hf_bring_dex_name(int slot, int generation, char out[HF_BRING_NAME]) {
+    snprintf(out, HF_BRING_NAME, HF_SHINY_DEX_FMT, slot, generation ? 'b' : 'a');
+}
 
 static void name_of(char out[HF_BRING_NAME], const char *base, int number) {
     snprintf(out, HF_BRING_NAME, "%s%d", base, number);
@@ -55,21 +71,26 @@ static uint64_t fnv64(const uint8_t *p, uint32_t n) {
 
 /* A whole file into a new buffer: 0 read, 1 missing (or empty: bring.py skips an empty file), else HF_BRING_E_READ or
  * HF_BRING_E_MEMORY. */
-int hf_save_load(const HfSaveIo *io, int container, const char *name, uint8_t **buf, uint32_t *size) {
+static int load_file(const HfSaveIo *io, int container, const char *name, uint8_t **buf, uint32_t *size,
+                     int keep_empty) {
     uint32_t n = 0;
     int rc = io->size(io->ctx, container, name, &n);
     *buf = NULL;
     *size = 0;
-    if (rc == 1 || (rc == 0 && n == 0)) return 1;
+    if (rc == 1 || (rc == 0 && n == 0 && !keep_empty)) return 1;
     if (rc || n > HF_BRING_MAX_FILE) return HF_BRING_E_READ;
-    if (!(*buf = (uint8_t *)malloc(n))) return HF_BRING_E_MEMORY;
-    if (io->read(io->ctx, container, name, *buf, n)) {
+    if (!(*buf = (uint8_t *)malloc(n ? n : 1))) return HF_BRING_E_MEMORY;
+    if (n && io->read(io->ctx, container, name, *buf, n)) {
         free(*buf);
         *buf = NULL;
         return HF_BRING_E_READ;
     }
     *size = n;
     return 0;
+}
+
+int hf_save_load(const HfSaveIo *io, int container, const char *name, uint8_t **buf, uint32_t *size) {
+    return load_file(io, container, name, buf, size, 0);
 }
 
 /* UTF-16LE up to its first zero into UTF-8 (a letter outside the BMP's plain range as '?'). */
@@ -153,6 +174,8 @@ int hf_bring_slot_info(const HfSaveIo *io, const HfBlowfish *bf, int source, int
 
 #define JOURNAL_MAGIC "HFJ1"
 #define JOURNAL_MAX 2048u
+/* a line holds a name of 15 at most, two flags, a size and a hash (journal_text): room for every change, with its head */
+typedef char journal_holds_every_change[HF_BRING_MAX_CHANGES * 48 + 64 <= JOURNAL_MAX ? 1 : -1];
 
 /* The journal's text: "HFJ1\n<stamp>\nSTARTED <k>\n" then "<name> <existed> <size> <hash>\n" for each change (a
  * deletion's line ends " D"), then "END\n"; k is how many files' writes have begun (the last of them may be half
@@ -401,23 +424,6 @@ int hf_bring_unmark(uint8_t *plain, uint32_t size) {
     return 1;
 }
 
-/* A raw copy of MH4U's `userN` or `cardN` without sidecars: byte for byte, unless it carries a mark (cleared, the
- * file encrypted again with its own seed; bring._unmarked). A file that does not decrypt goes as it is. */
-static int unmark_raw(const HfBlowfish *bf, uint8_t *file, uint32_t size) {
-    uint8_t *plain;
-    uint32_t seed = 0, from = size == HF_FILE_CARD1_SIZE ? HF_SAVECRYPT_CARD_BLOWFISH_FROM : 0;
-    int marked = 0;
-    if ((size != HF_FILE_USER1_SIZE && size != HF_FILE_CARD1_SIZE) || !(plain = (uint8_t *)malloc(size))) return 0;
-    memcpy(plain, file, size);
-    if (hf_save_decrypt(bf, plain, size, from, &seed) == 0 && hf_bring_unmark(plain, size) &&
-        hf_save_encrypt(bf, plain, size, from, seed & 0xFFFF) == 0) {
-        memcpy(file, plain, size);
-        marked = 1;
-    }
-    free(plain);
-    return marked;
-}
-
 int hf_bring_prepare(const HfSaveIo *io, const HfBlowfish *bf, int source, int slot, uint8_t **user_out,
                      uint32_t *user_size_out, uint8_t **card_out, uint32_t *card_size_out, HfBringResult *out) {
     char user_name[HF_BRING_NAME], card_name[HF_BRING_NAME];
@@ -440,7 +446,8 @@ int hf_bring_prepare(const HfSaveIo *io, const HfBlowfish *bf, int source, int s
         for (g = 0; g < 2 && !rc; g++) {
             char name[HF_BRING_NAME];
             (k ? hf_bring_card_extras : hf_bring_user_extras)(slot, g, name);
-            rc = hf_save_load(io, HF_BRING_MH4U_EXTDATA, name, &images[k][g], &sizes[k][g]);
+            /* A listed but empty user image is damaged. Only a genuinely absent sibling allows a sole import. */
+            rc = load_file(io, HF_BRING_MH4U_EXTDATA, name, &images[k][g], &sizes[k][g], k == 0);
             if (rc == 0) sidecars = 1;
             if (rc == 1) rc = 0;
             if (rc) failed_on(out, name);
@@ -454,29 +461,35 @@ int hf_bring_prepare(const HfSaveIo *io, const HfBlowfish *bf, int source, int s
         if (rc) failed_on(out, name);
     }
     if (rc && !out->failed[0]) failed_on(out, card_name);
-    if (!rc && sidecars) {   /* bring.py join_slot: decrypted, joined, encrypted again with the seeds they were read with */
+    if (!rc && (user_size != HF_FILE_USER1_SIZE || (card && card_size != HF_FILE_CARD1_SIZE)))
+        rc = HF_BRING_E_CORRUPT;
+    if (!rc && (hf_save_decrypt(bf, user, user_size, 0, &user_seed) ||
+                (card && hf_save_decrypt(bf, card, card_size, HF_SAVECRYPT_CARD_BLOWFISH_FROM, &card_seed))))
+        rc = HF_BRING_E_CORRUPT;
+    if (!rc && sidecars) {
         if (!hf_bring_join_available()) rc = HF_BRING_E_NO_JOIN;
-        else if (hf_save_decrypt(bf, user, user_size, 0, &user_seed) ||
-                 (card && hf_save_decrypt(bf, card, card_size, HF_SAVECRYPT_CARD_BLOWFISH_FROM, &card_seed)))
-            rc = HF_BRING_E_CORRUPT;
-        else if (!(rc = hf_bring_join(user, user_size, card, card_size, slot, images[0], sizes[0], images[1], sizes[1],
-                                      heav, heav_size, &out->left_over))) {
-            hf_bring_unmark(user, user_size);   /* the join may answer WHOLE and leave the mark */
-            hf_save_encrypt(bf, user, user_size, 0, user_seed & 0xFFFF);
-            if (card) {
-                hf_bring_unmark(card, card_size);   /* a card of no image joined keeps its "not joined" word */
-                hf_save_encrypt(bf, card, card_size, HF_SAVECRYPT_CARD_BLOWFISH_FROM, card_seed & 0xFFFF);
-            }
-            out->joined = 1;
+        else rc = hf_bring_join(user, user_size, card, card_size, slot, images[0], sizes[0], images[1], sizes[1],
+                                heav, heav_size, &out->left_over, &out->waiting);
+        if (!rc) out->joined = 1;
+    }
+    if (!rc) {
+        hf_bring_unmark(user, user_size);
+#ifdef HF_BRING_HAS_CORE
+        if (!sidecars && hf_clean_mode(user+HF_SELECTOR,user+HF_EXTRAS_USER_IDENTITY_AT,slot)) {
+            if (user[HF_SELECTOR+4]<3) rc=HF_BRING_E_JOIN;
+            else memset(user+HF_SELECTOR,0,28);
         }
+        if (!sidecars) hf_clean_coil(user);  /* Otherwise hf_bring_join already did this. */
+        hf_heav_raw_palicos(user, 0, -1);
+#endif
+        if (card) hf_bring_unmark(card, card_size);
+        if (hf_save_encrypt(bf, user, user_size, 0, user_seed & 0xFFFF) ||
+            (card && hf_save_encrypt(bf, card, card_size, HF_SAVECRYPT_CARD_BLOWFISH_FROM, card_seed & 0xFFFF)))
+            rc = HF_BRING_E_CORRUPT;
     }
     for (k = 0; k < 2; k++)
         for (g = 0; g < 2; g++) free(images[k][g]);
     free(heav);
-    if (!rc && !sidecars) {
-        unmark_raw(bf, user, user_size);
-        if (card) unmark_raw(bf, card, card_size);
-    }
     if (rc) {
         free(user);
         free(card);
@@ -489,7 +502,24 @@ int hf_bring_prepare(const HfSaveIo *io, const HfBlowfish *bf, int source, int s
     return 0;
 }
 
-/* ---- the Layered Sets' files (bring.h, HfBringSet) ---- */
+/* ---- the files that travel with their hunter (bring.h, HfBringSet): the Layered Sets' pair, the Quest Pool's,
+ * the Shiny Dex's ---- */
+
+/* Pair `pair`'s file of `slot`, generation 0 (a) or 1 (b): 0 the Layered Sets', 1 the Quest Pool's, 2 the Shiny
+ * Dex's. */
+static void pair_name(int pair, int slot, int generation, char out[HF_BRING_NAME]) {
+    if (pair == 0) hf_bring_set_name(slot, generation, out);
+    else if (pair == 1) hf_bring_pool_name(slot, generation, out);
+    else hf_bring_dex_name(slot, generation, out);
+}
+
+/* 1 when `file` (`size` bytes) has the header of pair `pair`'s format and names the hunter `identity` in `slot`. */
+static int pair_owned(int pair, const uint8_t *file, uint32_t size, const uint8_t identity[HF_BRING_IDENTITY],
+                      int slot) {
+    if (pair == 0) return size >= HFLS_HEADER_SIZE && hfls_owned(file, identity, (uint32_t)slot);
+    if (pair == 1) return size >= HFGQ_HEADER_SIZE && hfgq_owned(file, identity, (uint32_t)slot);
+    return size >= HFDX_HEADER_SIZE && hfdx_owned(file, identity, (uint32_t)slot);
+}
 
 int hf_bring_identity(const HfBlowfish *bf, const uint8_t *user, uint32_t size, uint8_t identity[HF_BRING_IDENTITY]) {
     uint8_t *plain;
@@ -502,22 +532,21 @@ int hf_bring_identity(const HfBlowfish *bf, const uint8_t *user, uint32_t size, 
     return bad ? -1 : 0;
 }
 
-int hf_bring_set_changes(const HfSaveIo *io, int from, int to, int slot, const uint8_t identity[HF_BRING_IDENTITY],
-                         HfBringSet out[2], int *n, char failed[HF_BRING_NAME]) {
+/* One pair's changes added to `out` (bring.h, hf_bring_set_changes): 0 or an error, `failed` the file. */
+static int pair_changes(const HfSaveIo *io, int from, int to, int slot, const uint8_t identity[HF_BRING_IDENTITY],
+                        int pair, HfBringSet *out, int *n, char failed[HF_BRING_NAME]) {
     uint8_t *found[2] = {NULL, NULL};
     uint32_t sizes[2] = {0, 0};
     int g, rc = 0, any = 0;
-    *n = 0;
-    memset(out, 0, 2 * sizeof *out);
     for (g = 0; g < 2 && !rc; g++) {   /* the hunter's files in `from`: their header names him and the slot */
         char name[HF_BRING_NAME];
-        hf_bring_set_name(slot, g, name);
+        pair_name(pair, slot, g, name);
         rc = hf_save_load(io, from, name, &found[g], &sizes[g]);
         if (rc == 1) {
             rc = 0;
         } else if (rc) {
             snprintf(failed, HF_BRING_NAME, "%s", name);
-        } else if (sizes[g] < HFLS_HEADER_SIZE || !hfls_owned(found[g], identity, (uint32_t)slot)) {
+        } else if (!pair_owned(pair, found[g], sizes[g], identity, slot)) {
             free(found[g]);
             found[g] = NULL;
         } else {
@@ -528,7 +557,7 @@ int hf_bring_set_changes(const HfSaveIo *io, int from, int to, int slot, const u
         HfBringSet *s = &out[*n];
         uint32_t size = 0;
         int there;
-        hf_bring_set_name(slot, g, s->name);
+        pair_name(pair, slot, g, s->name);
         if (found[g]) {
             s->bytes = found[g];
             s->size = sizes[g];
@@ -543,19 +572,296 @@ int hf_bring_set_changes(const HfSaveIo *io, int from, int to, int slot, const u
         }
     }
     for (g = 0; g < 2; g++) free(found[g]);
+    return rc;
+}
+
+int hf_bring_set_changes(const HfSaveIo *io, int from, int to, int slot, const uint8_t identity[HF_BRING_IDENTITY],
+                         HfBringSet out[HF_BRING_SETS], int *n, char failed[HF_BRING_NAME]) {
+    int pair, g, rc = 0;
+    *n = 0;
+    memset(out, 0, HF_BRING_SETS * sizeof *out);
+    for (pair = 0; pair < HF_BRING_PAIRS && !rc; pair++)
+        rc = pair_changes(io, from, to, slot, identity, pair, out, n, failed);
     if (rc) {
         for (g = 0; g < *n; g++) free(out[g].bytes);
-        memset(out, 0, 2 * sizeof *out);
+        memset(out, 0, HF_BRING_SETS * sizeof *out);
         *n = 0;
         return rc == HF_BRING_E_MEMORY ? rc : HF_BRING_E_READ;
     }
     return 0;
 }
 
+#ifdef HF_BRING_HAS_CORE
+
+/* ---- the Guild Quests that find no room (bring.py _settle) ---- */
+
+/* A sidecar of the format's size into a new buffer; NULL for none, or one of another size (read as none). 0, or
+ * HF_BRING_E_*. */
+static int load_heav(const HfSaveIo *io, int container, int slot, uint8_t **out, HfBringResult *r) {
+    char name[HF_BRING_NAME];
+    uint32_t size = 0;
+    int rc;
+    hf_bring_heav_extras(slot, name);
+    rc = hf_save_load(io, container, name, out, &size);
+    if (rc == 1) return 0;
+    if (rc) {
+        failed_on(r, name);
+        return rc;
+    }
+    if (size != HF_HEAV_SIZE) {
+        free(*out);
+        *out = NULL;
+    }
+    return 0;
+}
+
+static int changes_find(const HfBringSet *sets, int count, const char *name) {
+    int i;
+    for (i = 0; i < count; i++)
+        if (!strcmp(sets[i].name, name)) return i;
+    return -1;
+}
+
+/* The change of `name` set to `bytes` (the buffer is the change's now) or, with NULL, to its deletion. */
+static void changes_set(HfBringSet *sets, int *count, const char *name, uint8_t *bytes, uint32_t size) {
+    int at = changes_find(sets, *count, name);
+    if (at < 0) {
+        at = (*count)++;
+        memset(&sets[at], 0, sizeof sets[at]);
+        snprintf(sets[at].name, HF_BRING_NAME, "%s", name);
+    } else {
+        free(sets[at].bytes);
+    }
+    sets[at].bytes = bytes;
+    sets[at].size = bytes ? size : 0;
+    sets[at].remove = bytes == NULL;
+}
+
+/* The new waiting file of `slot` as a change: written, or deleted when nothing waits any more; none when it is what the
+ * own extdata has. `made`: its buffer, taken; `any` 1 when a block is in it. */
+static void wait_change(HfBringSet *sets, int *count, int slot, const uint8_t *old, uint8_t *made, int any) {
+    char name[HF_BRING_NAME];
+    hf_bring_heav_extras(slot, name);
+    if (any && !(old && !memcmp(old, made, HF_HEAV_SIZE))) {
+        changes_set(sets, count, name, made, HF_HEAV_SIZE);
+        return;
+    }
+    free(made);
+    if (!any && old) changes_set(sets, count, name, NULL, 0);
+}
+
+/* How many of the list's quests the join counted as left over: those the export's sidecar holds. */
+static uint32_t left_apart(uint8_t *list, uint32_t size) {
+    uint32_t at = 0, n = 0;
+    const uint8_t *entry;
+    while ((entry = hf_heav_pending_next(list, size, &at, NULL)) != NULL) n += (entry[1] & HF_HEAV_APART) != 0;
+    return n;
+}
+
+/* The card's pending quests into the hunter's Quest Pool file, as the own extdata will hold the pair after `sets`: the
+ * file added to `sets` when one came in, the quests with a place marked. 0, or HF_BRING_E_*. */
+static int into_pool(const HfSaveIo *io, int slot, const uint8_t *card, uint8_t *list, uint32_t size, HfBringSet *sets,
+                     int *count, HfBringResult *r) {
+    uint8_t *own[2] = {NULL, NULL}, *out = (uint8_t *)malloc(HFGQ_FILE_SIZE), *room = (uint8_t *)malloc(HFGQ_FILE_SIZE);
+    const uint8_t *file[2] = {NULL, NULL}, *identity = card + HF_EXTRAS_CARD_IDENTITY_AT, *records = card + CARD_POOL_AT;
+    uint32_t sizes[2] = {0, 0}, at = 0;
+    struct hfgq_opened o;
+    uint8_t *entry;
+    char name[HF_BRING_NAME];
+    int g, rc = out && room ? 0 : HF_BRING_E_MEMORY;
+    for (g = 0; g < 2 && !rc; g++) {
+        int k;
+        hf_bring_pool_name(slot, g, name);
+        if ((k = changes_find(sets, *count, name)) >= 0) {
+            file[g] = sets[k].bytes;
+            sizes[g] = sets[k].size;
+            continue;
+        }
+        rc = hf_save_load(io, HF_BRING_HEAVENFALL, name, &own[g], &sizes[g]);
+        if (rc == 1) rc = 0;
+        if (rc) failed_on(r, name);
+        file[g] = own[g];
+    }
+    if (!rc) {
+        hfgq_open(&o, out, room, records, identity, (uint32_t)slot, file[0], sizes[0], file[1], sizes[1]);
+        while ((entry = hf_heav_pending_next(list, size, &at, NULL)) != NULL)
+            if (hfgq_put(&o, out, entry + HF_HEAV_ENTRY_SIZE + 4)) entry[1] |= HF_HEAV_PLACED;
+        if (o.came) {
+            hfgq_seal(&o, out, records, identity, (uint32_t)slot);
+            hf_bring_pool_name(slot, (int)o.target, name);
+            changes_set(sets, count, name, out, HFGQ_FILE_SIZE);
+            out = NULL;
+        }
+    }
+    free(out);
+    free(room);
+    free(own[0]);
+    free(own[1]);
+    return rc;
+}
+
+/* The Guild Quests with no place after the join (bring.py _settle): those of the export's sidecar the lists had no room
+ * for, and those that wait in the own extdata since an earlier Bring. The card's go into the hunter's Quest Pool file,
+ * the others into the first free slot of their lists; the rest wait. `user` and `card` are changed in place, `sets` is
+ * what goes with them. A hunter with none of either: nothing is changed. 0, or HF_BRING_E_*. */
+static int settle(const HfSaveIo *io, const HfBlowfish *bf, int slot, uint8_t *user, uint32_t user_size, uint8_t *card,
+                  uint32_t card_size, HfBringSet *sets, int *count, HfBringResult *r) {
+    uint8_t *heav = NULL, *wait = NULL, *u = NULL, *c = NULL, *list = NULL, *made = NULL;
+    uint8_t identity[HF_BRING_IDENTITY];
+    char name[HF_BRING_NAME];
+    uint32_t source = 0, seed = 0, waits = 0, apart = 0;
+    int rc, g, k, n, any;
+    if (user_size != HF_FILE_USER1_SIZE || (card && card_size != HF_FILE_CARD1_SIZE)) return 0;
+    rc = load_heav(io, HF_BRING_MH4U_EXTDATA, slot, &heav, r);
+    if (!rc) rc = load_heav(io, HF_BRING_HEAVENFALL, slot, &wait, r);
+    if (rc || (!heav && !wait)) goto done;
+    u = (uint8_t *)malloc(user_size);
+    c = card ? (uint8_t *)malloc(card_size) : NULL;
+    list = (uint8_t *)malloc(2 * HF_HEAV_SIZE);
+    made = (uint8_t *)malloc(HF_HEAV_SIZE);
+    if (!u || (card && !c) || !list || !made) {
+        rc = HF_BRING_E_MEMORY;
+        goto done;
+    }
+    memcpy(u, user, user_size);
+    if (c) memcpy(c, card, card_size);
+    if (hf_save_decrypt(bf, u, user_size, 0, &seed)) goto done;   /* copied as it is: the game calls it corrupt */
+    memcpy(identity, u + IDENTITY_AT, sizeof identity);
+    if (c && (hf_save_decrypt(bf, c, card_size, HF_SAVECRYPT_CARD_BLOWFISH_FROM, NULL) ||
+              memcmp(c + HF_EXTRAS_CARD_IDENTITY_AT, identity, sizeof identity))) {
+        free(c);   /* no card of his: its quests wait */
+        c = NULL;
+    }
+    source = hf_heav_source(source, heav, heav ? HF_HEAV_SIZE : 0);
+    for (g = 0; g < 2; g++) {   /* the pair Take left in MH4U's extdata: what came of it is in `sets` */
+        hf_bring_pool_name(slot, g, name);
+        k = changes_find(sets, *count, name);
+        if (k >= 0 && sets[k].bytes) source = hf_heav_source(source, sets[k].bytes, sets[k].size);
+    }
+    source |= 1u;
+    any = hf_heav_wait_begin(wait, (uint32_t)slot, identity, made);
+    n = hf_heav_pending(u, HF_EXTRAS_USER, heav, wait, identity, source, list, 2 * HF_HEAV_SIZE);
+    if (n > 0) {
+        apart += left_apart(list, (uint32_t)n);
+        hf_heav_put_pending(u, list, (uint32_t)n);
+        if ((k = hf_heav_wait_add(made, HF_EXTRAS_USER, identity, list, (uint32_t)n, source, &waits)) < 0) goto full;
+        any |= k;
+        hf_save_encrypt(bf, u, user_size, 0, seed & 0xFFFF);
+        memcpy(user, u, user_size);
+    }
+    n = hf_heav_pending(c, HF_EXTRAS_CARD, heav, wait, identity, source, list, 2 * HF_HEAV_SIZE);
+    if (n > 0) {
+        if (c) {
+            apart += left_apart(list, (uint32_t)n);
+            if ((rc = into_pool(io, slot, c, list, (uint32_t)n, sets, count, r))) goto done;
+        }
+        if ((k = hf_heav_wait_add(made, HF_EXTRAS_CARD, identity, list, (uint32_t)n, source, &waits)) < 0) goto full;
+        any |= k;
+    }
+    r->left_over += waits - apart;
+    wait_change(sets, count, slot, wait, made, any);
+    made = NULL;
+    goto done;
+full:
+    hf_bring_heav_extras(slot, name);
+    failed_on(r, name);
+    rc = HF_BRING_E_JOIN;
+done:
+    free(heav);
+    free(wait);
+    free(u);
+    free(c);
+    free(list);
+    free(made);
+    return rc;
+}
+
+/* The StreetPass inbox as it comes into the own extdata (bring.py _settle_inbox): MH4U's `cardbox` with the Guild Quests an
+ * export set apart from it and those that wait; what waits after it added to `sets`. A file of another size, or one that
+ * does not decrypt, goes as it is. 0, or HF_BRING_E_*. */
+static int settle_inbox(const HfSaveIo *io, uint8_t *box, uint32_t size, HfBringSet *sets, int *count,
+                        HfBringResult *r) {
+    static const uint8_t nobody[HF_BRING_IDENTITY] = {0};
+    uint8_t *heav = NULL, *wait = NULL, *plain = NULL, *list = NULL, *made = NULL;
+    HfBlowfish *bf = NULL;
+    uint32_t source, seed = 0, waits = 0;
+    char name[HF_BRING_NAME];
+    int rc, n, any;
+    if (size != HF_FILE_CARDBOX_SIZE) return 0;
+    rc = load_heav(io, HF_BRING_MH4U_EXTDATA, 0, &heav, r);
+    if (!rc) rc = load_heav(io, HF_BRING_HEAVENFALL, 0, &wait, r);
+    if (rc || (!heav && !wait)) goto done;
+    plain = (uint8_t *)malloc(size);
+    list = (uint8_t *)malloc(2 * HF_HEAV_SIZE);
+    made = (uint8_t *)malloc(HF_HEAV_SIZE);
+    bf = (HfBlowfish *)malloc(sizeof *bf);
+    if (!plain || !list || !made || !bf) {
+        rc = HF_BRING_E_MEMORY;
+        goto done;
+    }
+    hf_blowfish_init(bf);
+    memcpy(plain, box, size);
+    if (hf_save_decrypt(bf, plain, size, 0, &seed)) goto done;
+    source = hf_heav_source(0, heav, heav ? HF_HEAV_SIZE : 0) | 1u;
+    if (heav && hf_heav_join(plain, size, heav, HF_HEAV_SIZE) < 0) {
+        rc = HF_BRING_E_JOIN;
+        goto done;
+    }
+    any = hf_heav_wait_begin(wait, 0, nobody, made);
+    n = hf_heav_pending(plain, HF_HEAV_SHARED, heav, wait, nobody, source, list, 2 * HF_HEAV_SIZE);
+    if (n > 0) {
+        int added;
+        hf_heav_put_pending(plain, list, (uint32_t)n);
+        if ((added = hf_heav_wait_add(made, HF_HEAV_SHARED, nobody, list, (uint32_t)n, source, &waits)) < 0) {
+            hf_bring_heav_extras(0, name);
+            failed_on(r, name);
+            rc = HF_BRING_E_JOIN;
+            goto done;
+        }
+        any |= added;
+    }
+    r->joined = 1;
+    r->left_over = waits;
+    hf_save_encrypt(bf, plain, size, 0, seed & 0xFFFF);
+    memcpy(box, plain, size);
+    wait_change(sets, count, 0, wait, made, any);
+    made = NULL;
+done:
+    free(heav);
+    free(wait);
+    free(plain);
+    free(list);
+    free(made);
+    free(bf);
+    return rc;
+}
+
+#else
+
+static int settle(const HfSaveIo *io, const HfBlowfish *bf, int slot, uint8_t *user, uint32_t user_size, uint8_t *card,
+                  uint32_t card_size, HfBringSet *sets, int *count, HfBringResult *r) {
+    (void)io, (void)bf, (void)slot, (void)user, (void)user_size, (void)card, (void)card_size, (void)sets, (void)count;
+    (void)r;
+    return 0;
+}
+
+static int settle_inbox(const HfSaveIo *io, uint8_t *box, uint32_t size, HfBringSet *sets, int *count,
+                        HfBringResult *r) {
+    (void)io, (void)box, (void)size, (void)sets, (void)count, (void)r;
+    return 0;
+}
+
+#endif
+
+static void free_sets(HfBringSet *sets, int count) {
+    int k;
+    for (k = 0; k < count; k++) free(sets[k].bytes);
+}
+
 int hf_bring_slot(const HfSaveIo *io, const HfBlowfish *bf, int source, int slot, unsigned flags, HfBringResult *out) {
-    Change changes[4];
+    Change changes[2 + HF_BRING_SETS];
     HfBringSide here;
-    HfBringSet sets[2];
+    HfBringSet sets[HF_BRING_SETS];
     uint8_t *user, *card, identity[HF_BRING_IDENTITY];
     uint32_t user_size, card_size;
     int rc, n = 0, k, count = 0;
@@ -566,11 +872,23 @@ int hf_bring_slot(const HfSaveIo *io, const HfBlowfish *bf, int source, int slot
     if ((rc = hf_bring_side(io, bf, HF_BRING_HEAVENFALL, slot, &here))) return fail(out, rc);
     if (!(flags & HF_BRING_REPLACE) && hf_bring_taken(&here)) return fail(out, HF_BRING_E_TAKEN);
     if ((rc = hf_bring_prepare(io, bf, source, slot, &user, &user_size, &card, &card_size, out))) return fail(out, rc);
-    if (!hf_bring_identity(bf, user, user_size, identity) &&   /* his Layered Sets files, MH4U's extdata's */
+    if (out->waiting) {   /* a Take would replace the file that holds them (bring.py PiecesWaiting) */
+        free(user);
+        free(card);
+        return fail(out, HF_BRING_E_WAITING);
+    }
+    /* his Layered Sets, Quest Pool and Shiny Dex files, MH4U's extdata's */
+    if (!hf_bring_identity(bf, user, user_size, identity) &&
         (rc = hf_bring_set_changes(io, HF_BRING_MH4U_EXTDATA, HF_BRING_HEAVENFALL, slot, identity, sets, &count,
                                    out->failed))) {
         free(user);
         free(card);
+        return fail(out, rc);
+    }
+    if ((rc = settle(io, bf, slot, user, user_size, card, card_size, sets, &count, out))) {
+        free(user);
+        free(card);
+        free_sets(sets, count);
         return fail(out, rc);
     }
     memset(changes, 0, sizeof changes);
@@ -579,7 +897,7 @@ int hf_bring_slot(const HfSaveIo *io, const HfBlowfish *bf, int source, int slot
         changes[n].bytes = card;
         changes[n++].size = card_size;
     }
-    for (k = 0; k < count; k++) {   /* the sets with the card they go with, before the user file */
+    for (k = 0; k < count; k++) {   /* the sets and the Quest Pool with the card they go with, before userN */
         memcpy(changes[n].name, sets[k].name, HF_BRING_NAME);
         changes[n].bytes = sets[k].bytes;
         changes[n].size = sets[k].size;
@@ -595,7 +913,8 @@ int hf_bring_common(const HfSaveIo *io, HfBringResult *out) {
                                          HF_FILE_QUEST2_NAME, HF_FILE_QUEST3_NAME, HF_FILE_QUEST4_NAME,
                                          HF_FILE_QUEST5_NAME, HF_FILE_OTOMO1_NAME};
     Change changes[HF_BRING_MAX_CHANGES];
-    int i, n = 0, rc = 0;
+    HfBringSet sets[1];
+    int i, n = 0, rc = 0, count = 0;
     if (!out) return HF_BRING_E_ARG;
     memset(out, 0, sizeof *out);
     if (!io) return fail(out, HF_BRING_E_ARG);
@@ -604,9 +923,21 @@ int hf_bring_common(const HfSaveIo *io, HfBringResult *out) {
     for (i = 0; i < (int)(sizeof shared / sizeof shared[0]) && !rc; i++) {
         /* system lives in the save archive, the others in MH4U's extdata (files.py's kinds) */
         rc = hf_save_load(io, i ? HF_BRING_MH4U_EXTDATA : HF_BRING_MH4U_SAVE, shared[i], &changes[n].bytes, &changes[n].size);
-        if (rc == 0) snprintf(changes[n++].name, HF_BRING_NAME, "%s", shared[i]);
-        else if (rc == 1) rc = 0;
-        else failed_on(out, shared[i]);
+        if (rc == 0) {
+            snprintf(changes[n++].name, HF_BRING_NAME, "%s", shared[i]);
+            if (!strcmp(shared[i], HF_FILE_CARDBOX_NAME))
+                rc = settle_inbox(io, changes[n - 1].bytes, changes[n - 1].size, sets, &count, out);
+        } else if (rc == 1) {
+            rc = 0;
+        } else {
+            failed_on(out, shared[i]);
+        }
+    }
+    for (i = 0; i < count; i++) {   /* the inbox's quests that wait */
+        memcpy(changes[n].name, sets[i].name, HF_BRING_NAME);
+        changes[n].bytes = sets[i].bytes;
+        changes[n].size = sets[i].size;
+        changes[n++].remove = sets[i].remove;
     }
     if (rc || !n) {
         for (i = 0; i < n; i++) free(changes[i].bytes);

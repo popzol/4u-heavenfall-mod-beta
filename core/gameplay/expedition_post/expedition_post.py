@@ -36,6 +36,8 @@ NO_OPTION = 0xFF                    # expedition_post.c NO_OPTION: the build has
 FIRST_QUEST = 45000                 # the Everwood's expeditions: 45000 + rank (expedition_post.h EXPEDITION_FIRST)
 RANKS = 3
 QUEST_IDS = tuple(FIRST_QUEST + rank for rank in range(RANKS))
+STORY_COOP_IDS = (1250, 1251)       # Research: Velocidrome, Research: Yian Kut-Ku (co-op postable, B1022)
+STORY_SOLO_ID = 1450                # Gore Magala Drama (solo Depart online without disconnecting, B1022)
 DATA_SIZE = 4                       # expedition_post.c struct expedition_post_data
 MARKS_SIZE = 2732                   # expedition_post.c struct expedition_post_marks
 LANGUAGES = ("jpn", "eng", "fre", "spa", "ger", "ita")   # by game control + 0x11, the game's text language
@@ -50,6 +52,8 @@ CALLS = {
     0x69B9FC: (0xC1E46C, "expedition_record"),        # FUN_0069b504: Low Rank's record read
     0xA36E04: (0x9AC3A4, "expedition_join_gate"),     # FUN_00a36d34: A on a Quest Board sheet
     0xAA73D0: (0x2B3A88, "expedition_board_message"),     # FUN_00aa6b4c: the board's refusal window's text (B709)
+    0xA13D08: (0xA1C340, "expedition_story_quest"),   # FUN_00a13cb0: online story expedition gate (B1022)
+    0xA3BF70: (0xA1C340, "expedition_story_quest"),   # FUN_00a3bf24: map help-line pending story check (B1022)
     0x69BA28: (0xC1E46C, "expedition_record"),        # FUN_0069b504: High Rank's record read
     0x69BA54: (0xC1E46C, "expedition_record"),        # FUN_0069b504: G Rank's record read
     0xA61D38: (0xA6C234, "expedition_info_frame"),    # FUN_00a61a0c: the map's expedition window, a frame
@@ -112,6 +116,7 @@ NET_TESTS = {
     0x6B7064: TST_R0,       # FUN_006b7028: message 0x11, 0xD
     0x6BC518: TST_R0,       # FUN_006bc3f0: a change sent (FUN_006a9ff4)
     0x6BC800: TST_R0,       # FUN_006bc764: the same
+    0x6BCC1C: TST_R0,       # FUN_006bcb70: story quest give-up branch withdrawing the board post (B1022)
     0x69CDFC: TST_R0,       # FUN_0069cd98, step 1: the members' answers to the arrival cleared (B701)
 }
 NET_CALLS = (                   # the calls of FUN_0069aef8 there

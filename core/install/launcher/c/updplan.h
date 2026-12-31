@@ -13,7 +13,7 @@ typedef struct {
     const char *release_tag;   /* the latest release's tag */
     const char *app_version;   /* the running app's version */
     const char *mod_version;   /* the installed mod's version; NULL when no mod is installed (a first install) */
-    int mod_incomplete;        /* the mod's marker says an install was cut: rebuild whatever the version */
+    int mod_incomplete;        /* the mod's marker says an install was cut: rebuild with this version or newer */
     int app_in_release;        /* the release carries the app file of this app's form (CIA or .3dsx) */
     int set_in_release;        /* ... and the patch set of the region */
     unsigned set_format;       /* the set's format version (hf_read_set_format); 0: not read yet */
@@ -30,7 +30,7 @@ typedef struct {
     int mod_layout;            /* the installed record's layout (hf_installed_parse); 0 or 2: split, 1: the old single title */
     int xx_tried;              /* the installed version was built plain after this XX dump's files were found to differ
                                   from its XX set (installed.json: "xx" false, "xx_dump" this dump) */
-    int reinstall;             /* the player asked for it (More, Reinstall): the mod's title again whatever the version */
+    int reinstall;             /* the player asked for it (More, Reinstall): the same version or newer */
     const char *app_tag;       /* the release the app's own update comes from when not the mod's (a probe's test
                                   launcher: its CIA's version); NULL: release_tag */
 } HfPlanIn;
@@ -67,8 +67,8 @@ typedef struct {
 void hf_plan(const HfPlanIn *in, HfPlan *out);
 
 /* MH XX came after the installed title was built: 1 when its dump is on the card, the release has the region's XX set,
- * the title was built without it, and for the installed version neither its XX set ran out of memory nor this dump's
- * files were found to differ. An update then builds it in (or compares its files once: another printing). The home
+ * the release is at least as new as the installed title, the title was built without it, and for this version neither
+ * its XX set ran out of memory nor this dump's files were found to differ. An update then builds it in. The home
  * screen offers it with the same rule. */
 int hf_xx_came(const HfPlanIn *in);
 

@@ -14,6 +14,9 @@ typedef signed char s8;
 
 #define EXPEDITION_FIRST 45000    /* the Everwood expeditions' quests: 45000 + rank */
 #define EXPEDITION_RANKS 3        /* its three ranks */
+#define STORY_VELOCIDROME 1250    /* 0x4E2 Research: Velocidrome (co-op postable, fixed record 0xFC7FC0) */
+#define STORY_KUTKU 1251          /* 0x4E3 Research: Yian Kut-Ku (co-op postable, fixed record 0xFC80C8) */
+#define STORY_GORE 1450           /* 0x5AA Gore Magala Drama (solo Depart online only) */
 #define RECORD_SIZE 0x108         /* an expedition's record (save + 0x5C + 0xE8A8 + 0x108 * rank) */
 #define RARE_BIT 1                /* the post's header byte: the poster's rare bit of that rank */
 #define POST_MARK 0xA2            /* ... with this in its high bits: the payload's version (0xA0, a build before B708
@@ -40,7 +43,7 @@ struct expedition_post_state {
     u32 frame;                    /* the frame this block last ran (the window was closed in between: a gap) */
     u16 roll;                     /* the small monsters' random state: the post's, stepped by each draw (B708) */
     u8 progress;                  /* the poster's progress the small monsters' list reads (expedition_post.c) */
-    u8 pad;
+    u8 story;                     /* 1: this quest is a posted story expedition (1250 or 1251) set off from the board */
 };
 
 #endif

@@ -142,9 +142,9 @@ class SaveStore:
     def write_all(self, changes: Mapping[tuple[str, str], bytes | None], reason: str,
                   backups: BackupStore | None = None) -> BackupSet | None:
         """Write (bytes) or delete (None) every `(container, name)` of `changes`. The files it replaces or deletes are
-        snapshotted first; the returned set is that snapshot (None when nothing changed). A failure rolls the files
-        already written back and raises; a crash leaves the journal for `recover`. Raises ContainerMissing, before any
-        write, when a container to write into is missing."""
+        snapshotted first, with the files that belong with them (files.companions); the returned set is that snapshot
+        (None when nothing changed). A failure rolls the files already written back and raises; a crash leaves the
+        journal for `recover`. Raises ContainerMissing, before any write, when a container to write into is missing."""
         backups = backups or self.backups
         if backups is None:
             raise ValueError("write_all needs a BackupStore (given, or the store's own)")
@@ -162,7 +162,11 @@ class SaveStore:
             plan.append((container, name, target, data, existed))
         if not plan:
             return None
-        saved = backups.snapshot([(c, n, t) for c, n, t, _, existed in plan if existed], reason, automatic=True,
+        # a hunter's files with the pairs that belong with them, touched or not: a restore puts back that very pair
+        kept = {(c, n): t for c, n, t, _, existed in plan if existed}
+        kept.update({item: self.path(*item) for c, n, *_ in plan for item in files.backup_companions(c, n)
+                     if item not in kept})
+        saved = backups.snapshot([(c, n, t) for (c, n), t in kept.items()], reason, automatic=True,
                                  source=str(self.console), region=self.region)
         journal = saved.path / JOURNAL
         record = {"root": str(self.console), "region": self.region,
@@ -185,6 +189,20 @@ class SaveStore:
         that still hold what the write left (its recorded hash) or are gone after a delete: a file that is neither
         (the game saved it since, or it is already as it was) is never touched. The journal stays when a file cannot
         be restored (the next start tries again)."""
+        # A newer hunter and its older images cannot be rolled back separately.
+        before = {(e.container, e.name): e.sha256 for e in saved.files}
+        for item in record["writes"]:
+            if "new" not in item:
+                continue
+            key = item["container"], item["name"]
+            try:
+                current = _digest(self.path(*key).read_bytes())
+            except FileNotFoundError:
+                current = None
+            except OSError:
+                return
+            if current not in (before.get(key), item["new"]):
+                return
         complete = True
         for item in record["writes"]:
             target = self.path(item["container"], item["name"])
@@ -229,7 +247,7 @@ class SaveStore:
             return 0
         for found, record in pending:
             self._roll_back(found, record)
-        return len(pending)
+        return sum(not found.has_journal for found, _ in pending)
 
     def create_container(self, container: str, source: str | Path) -> Path:
         """Make the container's folder as a whole copy of `source` (a folder made elsewhere, with every file the game

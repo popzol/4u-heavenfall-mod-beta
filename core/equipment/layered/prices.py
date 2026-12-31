@@ -937,7 +937,9 @@ def load_prices() -> dict:
     "monster": family (when it has one), "materials": [[item, units]]}; an XX record (xx_prices.py) is {"monster",
     "rank", "materials": [[item, 1]], "forge": [conditions]} (+ "material_rank"). On MH4G, with its own looks' records
     (mh4g_looks.prices)."""
-    from core.equipment.layered import mh4g_looks
+    from core.equipment.layered import exclusive_looks, mh4g_looks
+    if exclusive_looks.active_base():
+        return exclusive_looks.prices(_prices(False))
     return _prices(mh4g_looks.on_mh4g())
 
 

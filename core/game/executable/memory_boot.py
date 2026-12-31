@@ -13,6 +13,11 @@ uncommitted. A console holding back part of its memory (a 3GX plugin's block B17
 with what it holds back out of Resource, down to the row's curated minimum; any other memory size keeps every number
 of the game.
 
+A game recompiled for Android or the PC (port_manifest) runs in the app's memory, not a console's, and its wide picture
+takes up to 2 MB of the video memory, which the game then asks of Resource. Its build has a 96 MB
+fallback row in the Old 3DS's place (`PORT`) and a 178 MB row for the New 3DS mode (`PORT_EXPANDED`).
+The port chooses the mode before boot. Only the expanded mode keeps every pack resident.
+
 The build fills the rows from the executable's real end (`process_end`, the extension's variables included), the
 curated floors (tuning.json, memory.boot_heaps: the small heaps' sizes, the root heap's margin above what the game
 takes from it at boot, `root_boot_demand`) and the run's packs: on an Old 3DS the packs' window (pack_loader.run_need:
@@ -38,7 +43,9 @@ from typing import TYPE_CHECKING
 from core.game.data.tuning import TUNING_PATH, load_tuning
 from core.game.executable import session
 from core.game.executable.blocks import MEMORY_BOOT_HEAPS, MEMORY_BOOT_ROWS, MEMORY_BOOT_ROWS_SIZE
-from core.game.executable.code_space import BASE_ADDRESS, EXT_START, PAGE, CodeSpaceError, Layout, load_layout
+from core.game.executable.code_space import (
+    BASE_ADDRESS, EXT_START, PACKS_START, PAGE, CodeSpaceError, Layout, load_layout,
+)
 
 if TYPE_CHECKING:
     from core.game.executable.pack_loader import PacksNeed
@@ -69,12 +76,19 @@ SIZED = {"Global": "global_kb", "CommandCache": "command_cache_kb", "Unit/Area":
          "Develop": "develop_kb"}
 RESOURCE = "Resource"
 SMALLEST = PAGE             # FUN_0010612c skips a heap of size 0; svcControlMemory takes whole pages
-OLD3DS, NEW3DS = 0x5000000, 0x7C00000       # min(APPMEMALLOC, cap): the two memory sizes with a row (80, 124 MB)
-APP_SIZES = {"80": OLD3DS, "124": NEW3DS}  # memory.boot_heaps' keys
+OLD3DS, NEW3DS = 0x5000000, 0x7C00000       # min(APPMEMALLOC, cap): a console's two memory sizes (80, 124 MB)
+PORT = 0x6000000            # the recompiled game's, in the Old 3DS's place: the 96 MB mode its exheader asks for
+PORT_EXPANDED = 178 * MB
+APP_SIZES = {"80": OLD3DS, "96": PORT, "124": NEW3DS, "178": PORT_EXPANDED}
+CAP, CAP_ORIGINAL, CAP_PORT = 0x1047D8, 0xE3A04405, 0xE3A04406     # its `mov r4, #80 MB`, an Old 3DS's cap; #96 MB
+NEW_CAP, NEW_CAP_ORIGINAL, NEW_CAP_PORT = 0x1047E4, 0x13A0451F, 0x13A046B2  # movne r4, #124 MB -> #178 MB
 MAIN_STACK = 0x40000        # the main thread's stack (every version's exheader), taken before FUN_001047c0 runs
 # What the game takes from the root heap at boot with its own sizes (ten save states: its one free block started at
 # 0x8E68C28): the flags 8 heaps (13.44 MB with Physical's 0.63, which no row changes) and the objects made at boot
 GAME_ROOT_BOOT_DEMAND = 15_109_160
+# A resident data block that says how much more the build takes from the root heap at boot: its first word 1 (placed),
+# its third the bytes the save object grew by (gameplay/guild_pool: the object is one of the boot's own allocations)
+ROOT_GROWTH_BLOCK = "guild_pool_data"
 ROW_FORMAT = f"<3I{MEMORY_BOOT_HEAPS}I"     # memory_boot.c struct memory_row: app, packs, Resource's minimum, the sizes
 ROW_SIZE = struct.calcsize(ROW_FORMAT)
 assert len(NAMES) == MEMORY_BOOT_HEAPS and ROW_SIZE * MEMORY_BOOT_ROWS == MEMORY_BOOT_ROWS_SIZE
@@ -167,10 +181,22 @@ def root_boot_demand(sizes: dict[str, int]) -> int:
     return GAME_ROOT_BOOT_DEMAND + sum(sizes[name] - GAME_SIZES[name] for name in ROOT_HEAPS)
 
 
-def root_free(row: Row, code_end: int) -> int:
-    """The root heap's free bytes after the boot of an executable ending at `code_end` with `row` (negative: it does not
-    boot)."""
-    return boot_room(row.app, code_end) - row.device - row.packs - root_boot_demand(row.sizes)
+def root_growth(code: bytes, layout: Layout | None = None) -> int:
+    """What the patches of `code` add to the game's own demand of the root heap at boot: the bytes the save object
+    grew by, which the block ROOT_GROWTH_BLOCK says in its third word when its first is 1 (the Quest Pool of 400 lives
+    in a new tail of that object). 0 in a build without the block, and in an edition whose layout has none."""
+    layout = layout or load_layout()
+    block = layout.blocks.get(ROOT_GROWTH_BLOCK)
+    at = block.address - BASE_ADDRESS if block is not None else len(code)
+    if len(code) < at + 12 or struct.unpack_from("<I", code, at)[0] != 1:
+        return 0
+    return struct.unpack_from("<I", code, at + 8)[0]
+
+
+def root_free(row: Row, code_end: int, grown: int = 0) -> int:
+    """The root heap's free bytes after the boot of an executable ending at `code_end` with `row`, whose patches add
+    `grown` bytes to the game's demand (`root_growth`) (negative: it does not boot)."""
+    return boot_room(row.app, code_end) - row.device - row.packs - root_boot_demand(row.sizes) - grown
 
 
 def game_sizes(version: str | None = None) -> dict[str, int]:
@@ -180,25 +206,27 @@ def game_sizes(version: str | None = None) -> dict[str, int]:
 
 
 def _resource_room(app: int, code_end: int, config: BootConfig, packs: int,
-                   version: str | None = None) -> tuple[dict[str, int], int]:
+                   version: str | None = None, grown: int = 0) -> tuple[dict[str, int], int]:
     """The heap sizes of `config` and the room left for Resource (whole pages, maybe under the minimum) with `packs`
-    bytes of packs' window, on the game of map `version` (None: the update's table)."""
+    bytes of packs' window and `grown` more bytes taken from the root heap at boot (`root_growth`), on the game of map
+    `version` (None: the update's table)."""
     sizes = game_sizes(version) | config.sizes
     others = sum(sizes[name] for name in DEVICE_HEAPS if name != RESOURCE)
-    room = boot_room(app, code_end) - packs - root_boot_demand(sizes) - config.root_margin - others
+    room = boot_room(app, code_end) - packs - root_boot_demand(sizes) - grown - config.root_margin - others
     return sizes, room // PAGE * PAGE
 
 
 def plan_row(app: int, code_end: int, config: BootConfig, need: PacksNeed | int = 0,
-             version: str | None = None) -> Row:
+             version: str | None = None, grown: int = 0) -> Row:
     """The row of memory size `app` for an executable ending at `code_end` whose run's packs are `need` (bytes, rounded
     up to pages: on an Old 3DS the packs' window, pack_loader.run_need; on a New 3DS every pack, resident_need): the
     curated heaps, the packs, the root heap's curated margin, and Resource whatever is left, up to the curated maximum.
     MemoryPlanError when that is under the curated minimum (the root heap would keep less than its margin otherwise),
     naming what sets the packs and how many bytes are missing. `version`: the map key of the player's game, whose
-    table's own sizes the row starts from (`game_sizes`)."""
+    table's own sizes the row starts from (`game_sizes`). `grown`: the bytes the build's patches add to the game's
+    demand of the root heap (`root_growth`), which come out of Resource like the executable's own growth."""
     packs, what = _packs(need)
-    sizes, room = _resource_room(app, code_end, config, packs, version)
+    sizes, room = _resource_room(app, code_end, config, packs, version, grown)
     if room < config.resource_min:
         raise MemoryPlanError(
             f"heap sizes at boot: with the executable ending at {code_end:#x} and {packs} bytes of packs kept out of "
@@ -206,27 +234,61 @@ def plan_row(app: int, code_end: int, config: BootConfig, need: PacksNeed | int 
             f"{config.resource_min - room} bytes under the curated {config.resource_min} (tuning.json "
             "memory.boot_heaps)")
     sizes[RESOURCE] = min(room, config.resource_max)
-    return Row(app, packs, sizes, config.resource_min)
+    row = Row(app, packs, sizes, config.resource_min)
+    if app == PORT_EXPANDED:
+        # Port hooks recognise resources in the first 128 MiB of the linear window.
+        # The low heap must end before the first pack, even with custom tuning.
+        if row.device >= 128 * MB or 0x08000000 + boot_room(app, code_end) - row.device - packs > PACKS_START:
+            raise MemoryPlanError("heap sizes at boot: expanded port heaps outside the game's address ranges")
+    return row
+
+
+def is_port(code: bytes) -> bool:
+    """True if `code` is the recompiled game's: patch_memory_boot gave it the 96 MB cap."""
+    return _word(code, CAP) == CAP_PORT
+
+
+def row_configs(path: Path = TUNING_PATH, port: bool = False) -> list[tuple[int, BootConfig]]:
+    """(memory size, its curated numbers) of each row a build has, smallest memory first: the Old 3DS's, or the
+    recompiled game's in its place (`port`), and the New 3DS's."""
+    configs = boot_config(path)
+    modes = (PORT, PORT_EXPANDED) if port else (OLD3DS, NEW3DS)
+    return [(app, configs[app]) for app in modes]
 
 
 def plan(code_end: int, path: Path = TUNING_PATH, need: PacksNeed | int = 0,
-         resident: PacksNeed | int = 0, version: str | None = None) -> tuple[Row, ...]:
-    """Every memory size's row for an executable ending at `code_end` with a packs' window of `need` on an Old 3DS and
-    `resident` bytes of packs on a New 3DS (every pack), smallest memory first, for the game of map `version`."""
-    return tuple(plan_row(app, code_end, config, resident if app == NEW3DS else need, version)
-                 for app, config in sorted(boot_config(path).items()))
+         resident: PacksNeed | int = 0, version: str | None = None, grown: int = 0,
+         port: bool = False) -> tuple[Row, ...]:
+    """Every memory size's row (`row_configs`) for an executable ending at `code_end` with a packs' window of `need` on
+    an Old 3DS (or the recompiled game, `port`) and `resident` bytes of packs on a New 3DS (every pack), smallest memory
+    first, for the game of map `version`, whose patches add `grown` bytes to the game's demand of the root heap
+    (`root_growth`)."""
+    return tuple(plan_row(app, code_end, config, resident if app in (NEW3DS, PORT_EXPANDED) else need, version, grown)
+                 for app, config in row_configs(path, port))
 
 
 def spare_room(code_end: int, app: int = OLD3DS, path: Path = TUNING_PATH, need: PacksNeed | int = 0,
-               version: str | None = None) -> int:
+               version: str | None = None, grown: int = 0) -> int:
     """What Resource has over its curated minimum plus what the root heap has over its curated margin, for an executable
     ending at `code_end` on memory size `app` with packs of `need` (the window on an Old 3DS, every pack on a New 3DS;
     the room later code may take; negative: it does not fit)."""
     config = boot_config(path)[app]
     packs, _ = _packs(need)
-    sizes, room = _resource_room(app, code_end, config, packs, version)
+    sizes, room = _resource_room(app, code_end, config, packs, version, grown)
     row = Row(app, packs, sizes | {RESOURCE: min(room, config.resource_max)})
-    return min(room, config.resource_max) - config.resource_min + root_free(row, code_end) - config.root_margin
+    return (min(room, config.resource_max) - config.resource_min + root_free(row, code_end, grown)
+            - config.root_margin)
+
+
+def last_end(code_end: int, path: Path = TUNING_PATH, need: PacksNeed | int = 0, resident: PacksNeed | int = 0,
+             version: str | None = None, grown: int = 0, port: bool = False) -> int:
+    """The highest address an executable may end at for `plan` to take it, whole pages, all else as the one ending at
+    `code_end` (`plan`'s arguments): for a last piece that can be made shorter."""
+    ends = []
+    for app, config in row_configs(path, port):
+        packs, _ = _packs(resident if app in (NEW3DS, PORT_EXPANDED) else need)
+        ends.append(code_end + _resource_room(app, code_end, config, packs, version, grown)[1] - config.resource_min)
+    return min(ends) // PAGE * PAGE
 
 
 def rows_data(rows: tuple[Row, ...]) -> bytes:
@@ -324,7 +386,7 @@ def check_rows_current(code: bytes, layout: Layout | None = None, path: Path = T
     if not extensible:
         return
     if written_rows(code, layout) != plan(process_end(code), path, *run_needs(code, quests, layout),
-                                          version=version):
+                                          version=version, grown=root_growth(code, layout), port=is_port(code)):
         raise MemoryPlanError(
             f"heap sizes at boot: the executable ends at {process_end(code):#x} but its rows were made for another "
             "end or packs' window (a patch grew the file or the packs' table after patch_memory_boot; it must be the "
@@ -332,27 +394,37 @@ def check_rows_current(code: bytes, layout: Layout | None = None, path: Path = T
 
 
 def patch_memory_boot(code: bytes, layout: Layout | None = None, path: Path = TUNING_PATH, *,
-                      extensible: bool = True, quests: Iterable[Quest] = (), version: str | None = None) -> bytes:
+                      extensible: bool = True, quests: Iterable[Quest] = (), version: str | None = None,
+                      port: bool = False) -> bytes:
     """`code` (the canonical executable, after every other patch of the product, the packs' loader and its table
     included: its end and its packs set the rows) with the heap sizes at boot: the blocks placed, FUN_001047c0's
     hook, the rows made for the file's end and the run's packs (`run_needs` over `quests`, the run's).
     MemoryPlanError when the executable and the packs leave Resource or a New 3DS's root heap under a curated minimum.
     `version`: the map key of the player's game (None: the update's table; `VERSION_TABLES` names the versions whose
-    table differs). Not `extensible` (a loose code.bin, with no exheader to load an extension): `code` as it is, with
-    the game's numbers, since nothing of such a build reaches the extension."""
+    table differs). `port`: the recompiled game's 96 and 178 MB modes, also declared in its exheader.
+    Not `extensible` (a loose code.bin, with no exheader to load an extension): `code` as it is, with the game's
+    numbers, since nothing of such a build reaches the extension."""
     if not extensible:
         return code
     if not supports_memory_boot(code, version):
         raise CodeSpaceError(f"heap sizes at boot: FUN_001047c0 at {HOOK:#x}, the device memory literal at "
                              f"{DEVICE_LITERAL:#x} or the heap table at {HEAP_TABLE:#x} is not the update's (another "
                              "executable, or already patched)")
+    if port and _word(code, CAP) != CAP_ORIGINAL:
+        raise CodeSpaceError(f"heap sizes at boot: the Old 3DS's memory cap at {CAP:#x} is not the update's")
+    if port and _word(code, NEW_CAP) != NEW_CAP_ORIGINAL:
+        raise CodeSpaceError(f"heap sizes at boot: the New 3DS's memory cap at {NEW_CAP:#x} is not the update's")
     note_version_table(code, version)
     layout = layout or load_layout()
     needs = run_needs(code, quests, layout)
     out = bytearray(code)
+    if port:
+        struct.pack_into("<I", out, CAP - BASE_ADDRESS, CAP_PORT)
+        struct.pack_into("<I", out, NEW_CAP - BASE_ADDRESS, NEW_CAP_PORT)
     layout.place(out, CODE_BLOCK)
     layout.place(out, HOOK_BLOCK)
     layout.hook(out, HOOK, HOOK_BLOCK, original=HOOK_ORIGINAL)
     layout.extend(out, layout.block(ROWS_BLOCK).end)    # the file as it boots, the rows' page included
-    layout.place(out, ROWS_BLOCK, rows_data(plan(process_end(out), path, *needs, version=version)))
+    layout.place(out, ROWS_BLOCK, rows_data(plan(process_end(out), path, *needs, version=version,
+                                                 grown=root_growth(out, layout), port=port)))
     return bytes(out)

@@ -14,7 +14,9 @@ from typing import Any
 
 from core.cheats.aspect_ratio import patch_aspect_ratio, supports_aspect_ratio
 from core.game.data.tuning import tuning
-from core.game.executable.code_space import CodeSpaceError, Layout, bl_target, load_layout
+from core.game.executable import session
+from core.game.executable.canonical import TRAP
+from core.game.executable.code_space import BASE_ADDRESS, CodeSpaceError, Layout, bl_target, load_layout
 from core.interface.hud.anchors import load_anchor_rules
 
 # Insta kill: FUN_002f8f34(table, hunter, stat, flag), a stat of the hunter's equipment (6: the weapon's attack), and
@@ -23,6 +25,13 @@ from core.interface.hud.anchors import load_anchor_rules
 HUNTER_GEAR_STAT = 0x2F8F34
 ATTACK_CALLS = (0xB1EAC8, 0xAF8BB0)
 INSTA_KILL, INSTA_KILL_DATA = "insta_kill", "insta_kill_data"
+# The most a hit's attack may be: the word the hunter's update cuts it to (0xB149A4, its only reader), where MH4G has it
+ATTACK_LIMIT, ATTACK_LIMIT_WORD = 0xB14B40, 1050
+ATTACK_LIMIT_BY_VERSION = {"jpn_base": 0xAF0B54}
+# FUN_0092bf98, a hit's final damage, cuts it to 16 bits (sxth r4, r0): a larger one wraps, and the hit does 1. The word
+# becomes ssat r4, #15, r0, 16383 at most: two such hits in a frame still fit in the s16 that adds them up. Not the call
+# in FUN_00921f74, which is the damage multipliers'
+DAMAGE_CUT, DAMAGE_CUT_WORD, DAMAGE_CUT_KEPT = 0x92C078, 0xE6BF4070, 0xE6AE4010
 
 
 def float_bits(value: int | float) -> int:
@@ -37,7 +46,10 @@ def wants_cheats(settings: Any) -> bool:
 
 def supports_cheats(code: bytes) -> bool:
     """True if every site holds the word the game has (a site in a hole of a game version holds a trap word)."""
+    limit = struct.unpack_from("<I", code, ATTACK_LIMIT - BASE_ADDRESS)[0]
     return all(bl_target(code, at) == HUNTER_GEAR_STAT for at in ATTACK_CALLS) and \
+        limit in (ATTACK_LIMIT_WORD, TRAP) and \
+        struct.unpack_from("<I", code, DAMAGE_CUT - BASE_ADDRESS)[0] == DAMAGE_CUT_WORD and \
         supports_aspect_ratio(code, menu=False)
 
 
@@ -64,6 +76,13 @@ def patch_cheats(code: bytes, settings: Any, layout: Layout | None = None, ancho
         layout.place(out, INSTA_KILL_DATA, insta_kill_data())
         for at in ATTACK_CALLS:
             layout.hook(out, at, INSTA_KILL, calls=HUNTER_GEAR_STAT)
+        struct.pack_into("<I", out, DAMAGE_CUT - BASE_ADDRESS, DAMAGE_CUT_KEPT)
+        cap = tuning("cheats", "insta_kill_attack_cap")
+        if struct.unpack_from("<I", out, ATTACK_LIMIT - BASE_ADDRESS)[0] == TRAP:
+            session.note_version_word(ATTACK_LIMIT, {key: (at, ATTACK_LIMIT_WORD, cap)
+                                                     for key, at in ATTACK_LIMIT_BY_VERSION.items()})
+        else:
+            struct.pack_into("<I", out, ATTACK_LIMIT - BASE_ADDRESS, cap)
     if settings.aspect_on:
         return patch_aspect_ratio(bytes(out), settings.cheat_aspect_ratio.value, layout, anchors,
                                   load_anchor_rules().for_mode(settings.single_screen), menu=False)

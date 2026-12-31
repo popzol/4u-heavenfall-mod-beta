@@ -47,6 +47,7 @@ message 0x4E
 #include "../../game/executable/save_layout.h"
 
 #define GAME __attribute__((long_call))
+#define GAME_VFP __attribute__((long_call, pcs("aapcs-vfp")))     /* a float argument in s0, as the game passes it */
 
 typedef short s16;
 
@@ -135,6 +136,7 @@ typedef short s16;
 #define HUNTER_DRAW 0xD2C           /* drawn this frame */
 #define EXIT_RESET 1                /* FUN_00af7ef8(sPlayer, 1): what an area exit does first */
 #define EXIT_ACTION 8               /* FUN_00b6d478(hunter, 8) */
+#define EXIT_SAFE 8.0f              /* FUN_00b6d468 and FUN_00b24204: how long he is safe from hits (0x6C3568) */
 
 /* The main object (game_main) */
 #define MAIN_FRAME_TIME 0x5C        /* the frame's time: a float in 60ths of a second (2.0 at 30 frames a second, 1.0 at
@@ -217,8 +219,8 @@ GAME u32 hunter_alive(u8 *hunter);                                              
 GAME u32 use_ready(u8 *hunter);                                                      /* FUN_00b08f94 */
 GAME u32 hunter_area_watched(u8 *hunter);                                         /* FUN_00b08230 */
 GAME void hunter_exit_reset(u8 *players, u32 how);                                   /* FUN_00af7ef8 */
-GAME void hunter_exit_stop(u8 *hunter);                                              /* FUN_00b6d468 */
-GAME void hunter_exit_clear(u8 *hunter);                                             /* FUN_00b24204 */
+GAME_VFP void hunter_exit_stop(u8 *hunter, float time);                              /* FUN_00b6d468 */
+GAME_VFP void hunter_exit_clear(u8 *hunter, float time);                             /* FUN_00b24204 */
 GAME void hunter_exit_action(u8 *hunter, u32 action);                                /* FUN_00b6d478 */
 GAME u32 load_held(u8 *game);                                                        /* FUN_002af7ec */
 GAME void area_request(u8 *game, u32 area, u32 door);                                /* FUN_002b16ac */
@@ -886,8 +888,8 @@ static void move(u8 *gm, u8 *ev)
             event_active(ev) || (quest != 0 && quest_result_is(quest, 0)) || !use_ready(h))
         return;
     hunter_exit_reset(players, EXIT_RESET);
-    hunter_exit_stop(h);
-    hunter_exit_clear(h);
+    hunter_exit_stop(h, EXIT_SAFE);
+    hunter_exit_clear(h, EXIT_SAFE);
     hunter_exit_action(h, EXIT_ACTION);
     *(u32 *)(gm + GM_CHANGE) &= ~CHANGE_ELSEWHERE;
     area_request(gm, e, m->finder_door);

@@ -233,6 +233,11 @@ const struct layered_state *layered_hall_looks(const u8 *status, struct layered_
 const struct layered_state *layered_quest_looks(u32 player, struct layered_state *out);       /* the quest's snapshot */
 int known_armor(u32 part, u32 female, u32 model);     /* layered_selector.c: is it a look this build has */
 int known_weapon(u32 index, u32 model);
+/* A look that MH XX and a game both have can be here under one of its two numbers only. The number this build has the
+   armor look `model` under, or 0; and the other number of a look of the armor parts `parts` (a bit each) or, 0, of a
+   Palico's, or 0. */
+u32 armor_here(u32 part, u32 female, u32 model);
+u32 look_twin(u32 parts, u32 model);
 /* The Felyne look word of the member in session slot `slot` (the mark included), or 0: no cat look, a look this build lacks,
    the member gone or another hunter's entry. Judged apart from the hunter's looks. */
 u32 layered_remote_cat(u32 slot);

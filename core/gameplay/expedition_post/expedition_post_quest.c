@@ -47,10 +47,13 @@ static int joined(const struct expedition_post_state *s, u32 rank)
 }
 
 /* 0x6AB62C: the result's rare read, which resets the played rank's level to 0 when set: 0 for a joiner's rank (its
-   level is never reset by the poster's rare record), else as expedition_rare */
+   level is never reset by the poster's rare record, or on a joined story expedition 1250/1251 by the joiner's own
+   unplayed Low Rank rare bit), else as expedition_rare */
 int expedition_result_rare(u8 *save, u32 rank)
 {
-    if (joined(&expedition_post_state, rank))
+    const struct expedition_post_state *s = &expedition_post_state;
+
+    if (joined(s, rank) || (s->story && s->joined && rank == 0))
         return 0;
     return expedition_rare(save, rank);
 }

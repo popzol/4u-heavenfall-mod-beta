@@ -21,9 +21,8 @@ const TEXTS = {
     deckMissing: "Si el navegador no ve la tarjeta SD, copia el juego a Descargas o dale permiso con Flatseal, que se "
       + "instala desde Discover.",
     pcMissing: "Búscalo donde lo guardaste: el navegador puede abrir cualquier carpeta de tu PC.",
-    xxHelp: "Opcional: tu copia descifrada de Monster Hunter XX (japonesa). Con ella, el equipo superpuesto tiene "
-      + "también los aspectos de XX. El mod tarda más en crearse.",
-    chooseXx: "Elegir Monster Hunter XX",
+    xxTitle: "2. Monster Hunter XX (japonés)",
+    xxHelp: "Opcional. Añade aspectos al equipo superpuesto y su diccionario japonés a MH4U. El mod tarda más en crearse.",
     xxChecking: "Comprobando Monster Hunter XX…",
     xxGood: "✓ Monster Hunter XX: {name}",
     xxBad: "✗ {problem}. El mod se creará sin Monster Hunter XX.",
@@ -35,12 +34,12 @@ const TEXTS = {
     gameGood: "✓ Monster Hunter 4 Ultimate, {region}: {name}",
     gameGoodG: "✓ Monster Hunter 4G 1.2 (Rev 1): {name}. Está en japonés; en inglés lleva la traducción de Klark231.",
     gameBad: "✗ {problem}",
-    optionsTitle: "2. Opciones",
+    optionsTitle: "3. Opciones",
     optionsHelp: "En Otros / calidad de vida puedes incluir las estrellas de misión. Cada cazador puede "
       + "activarlas o desactivarlas en START → Ajustes del mod → Interfaz → Menús.",
     optionsShow: "Ver y cambiar opciones",
     reset: "Restablecer",
-    buildTitle: "3. Crea el mod",
+    buildTitle: "4. Crea el mod",
     build: "Crear el mod",
     needGame: "Elige primero tu juego.",
     stageRom: "Leyendo tu juego…",
@@ -48,8 +47,8 @@ const TEXTS = {
     stageZip: "Empaquetándolo…",
     elapsed: "{text} {seconds} s.",
     elapsedXx: "{text} {seconds} s. Con Monster Hunter XX puede tardar unos minutos.",
-    elapsedPhone: "{text} {seconds} s. En un móvil puede tardar varios minutos, más con Monster Hunter XX: deja esta "
-      + "página delante y la pantalla encendida.",
+    elapsedPhone: "{text} {seconds} s. En un móvil puede tardar varios minutos, más si has añadido Monster Hunter XX: deja "
+      + "esta página delante y la pantalla encendida.",
     built: "✓ Mod creado: {files} archivos, {size} MB, en {seconds} s.",
     leftOut: "Se ha dejado fuera: {notices}",
     download: "Descargar {name}",
@@ -70,11 +69,12 @@ const TEXTS = {
     unsupported: "Este navegador no puede ejecutar esta página. Actualízalo o usa una versión reciente de Chrome o "
       + "Firefox.",
     noFiles: "No se han podido cargar los archivos de la página. Comprueba tu conexión y recárgala.",
-    installTitle: "4. Instálalo",
-    deleteOld: "Si ya tenías el mod, borra antes la carpeta <code>{title}</code> que hay en <code>load/mods</code>: "
-      + "al ponerla encima quedarían archivos viejos que el juego seguiría cargando. Si le añadiste canciones tuyas "
-      + "(paso 6), se van con ella: después de poner la nueva, vuelve a descomprimir encima el zip de tus canciones, o "
-      + "guarda antes su carpeta <code>romfs/sound/bgm/custom</code> y ponla en la nueva.",
+    installTitle: "5. Instálalo",
+    deleteOld: "Si ya tenías el mod, saca antes de <code>load/mods</code> la carpeta <code>{title}</code> y guárdala en "
+      + "otro sitio: al poner la nueva encima quedarían archivos viejos que el juego seguiría cargando. Si era una "
+      + "partida aleatoria, su semilla y sus ajustes están dentro. Si le añadiste canciones tuyas (paso 7), después de "
+      + "poner la nueva vuelve a descomprimir encima el zip de tus canciones, o copia a la nueva la carpeta "
+      + "<code>romfs/sound/bgm/custom</code> de la vieja.",
     move: "Mueve allí la carpeta <code>{title}</code>. Tiene que quedar <code>load/mods/{title}/romfs</code>; con una "
       + "carpeta de más por medio, el mod no carga y no avisa.",
     androidSteps: [
@@ -103,11 +103,11 @@ const TEXTS = {
       "{move}",
       "En el emulador, elige <code>View &gt; Screen Layout &gt; Single Screen</code> y abre el juego.",
     ],
-    otherRegion: "Esta es la carpeta del juego europeo; la del americano es <code>{other}</code>. Al elegir tu juego "
-      + "se muestra la tuya.",
+    otherRegion: "Esta es la carpeta del juego europeo; la del americano es <code>{usa}</code> y la de Monster Hunter 4G, "
+      + "<code>{jpn}</code>. Al elegir tu juego se muestra la tuya.",
     deckUntested: "Estos pasos aún no se han probado en una Steam Deck real. Si algo no coincide, avisa y adjunta los "
       + "datos técnicos.",
-    lettersTitle: "5. Pack de texturas HD (opcional)",
+    lettersTitle: "6. Pack de texturas HD (opcional)",
     lettersHelp: "Con un pack de texturas HD hecho para la actualización del juego, las letras del mod se quedan en "
       + "resolución normal. Elige la imagen de las letras de tu pack, <code>{source}</code>, y esta página crea con "
       + "ella la del mod. Si tu pack ya tiene <code>{target}</code>, no necesita nada.",
@@ -120,7 +120,7 @@ const TEXTS = {
     lettersBadPicture: "✗ No se pudo leer esa imagen.",
     lettersPlace: "Ponla en la carpeta de tu pack, <code>load/textures/{title}</code>, dentro de la carpeta de usuario "
       + "del emulador, y vuelve a abrir el juego.",
-    songsTitle: "6. Tus canciones (opcional)",
+    songsTitle: "7. Tus canciones (opcional)",
     songsHelp: "Añade tu propia música a la caja de música y a los combates: se guarda en un zip aparte y no hace falta "
       + "volver a crear el mod. El mod tiene que llevar la caja de música (en las opciones).",
     songsShow: "Añadir o cambiar mis canciones",
@@ -152,9 +152,8 @@ const TEXTS = {
     deckMissing: "If the browser can't see the SD card, copy the game to Downloads or give it permission with Flatseal, "
       + "which you can install from Discover.",
     pcMissing: "Look for it where you saved it: the browser can open any folder on your PC.",
-    xxHelp: "Optional: your decrypted copy of Monster Hunter XX (Japanese). With it, Layered Gear also has XX's "
-      + "looks. The mod takes longer to make.",
-    chooseXx: "Choose Monster Hunter XX",
+    xxTitle: "2. Monster Hunter XX (Japanese)",
+    xxHelp: "Optional. Adds Layered Gear looks and its Japanese dictionary to MH4U. The mod takes longer to make.",
     xxChecking: "Checking Monster Hunter XX…",
     xxGood: "✓ Monster Hunter XX: {name}",
     xxBad: "✗ {problem}. The mod will be made without Monster Hunter XX.",
@@ -167,12 +166,12 @@ const TEXTS = {
     gameGoodG: "✓ Monster Hunter 4G 1.2 (Rev 1): {name}. It is in Japanese; in English it carries Klark231's "
       + "translation.",
     gameBad: "✗ {problem}",
-    optionsTitle: "2. Options",
+    optionsTitle: "3. Options",
     optionsHelp: "Under Other / QoL you can include quest stars. Each hunter can turn them on or off under "
       + "START → Mod Settings → Interface → Menus.",
     optionsShow: "See and change options",
     reset: "Reset",
-    buildTitle: "3. Make the mod",
+    buildTitle: "4. Make the mod",
     build: "Make the mod",
     needGame: "Choose your game first.",
     stageRom: "Reading your game…",
@@ -180,8 +179,8 @@ const TEXTS = {
     stageZip: "Packing it…",
     elapsed: "{text} {seconds} s.",
     elapsedXx: "{text} {seconds} s. With Monster Hunter XX it may take a few minutes.",
-    elapsedPhone: "{text} {seconds} s. On a phone it may take several minutes, more with Monster Hunter XX: keep this "
-      + "page in front and the screen on.",
+    elapsedPhone: "{text} {seconds} s. On a phone it may take several minutes, more if you added Monster Hunter XX: keep "
+      + "this page in front and the screen on.",
     built: "✓ Mod ready: {files} files, {size} MB, in {seconds} s.",
     leftOut: "Left out: {notices}",
     download: "Download {name}",
@@ -200,11 +199,12 @@ const TEXTS = {
       + "recent version of Chrome or Firefox.",
     unsupported: "This browser cannot run this page. Update it or use a recent version of Chrome or Firefox.",
     noFiles: "The page's files could not be loaded. Check your connection and reload it.",
-    installTitle: "4. Install it",
-    deleteOld: "If you already had the mod, first delete the <code>{title}</code> folder in <code>load/mods</code>: "
-      + "copying over it would leave old files that the game would still load. If you added songs of your own (step 6), "
-      + "they go with it: once the new one is in place, extract your songs' zip on top again, or first keep its folder "
-      + "<code>romfs/sound/bgm/custom</code> and put it in the new one.",
+    installTitle: "5. Install it",
+    deleteOld: "If you already had the mod, first move the <code>{title}</code> folder out of <code>load/mods</code> and "
+      + "keep it somewhere else: copying over it would leave old files that the game would still load. If it was a "
+      + "randomized game, its seed and settings are inside. If you added songs of your own (step 7), once the new one is "
+      + "in place extract your songs' zip on top again, or copy the old one's <code>romfs/sound/bgm/custom</code> folder "
+      + "into the new one.",
     move: "Move the <code>{title}</code> folder there. It must end up as <code>load/mods/{title}/romfs</code>; with an "
       + "extra folder in between, the mod doesn't load and nothing tells you.",
     androidSteps: [
@@ -232,11 +232,11 @@ const TEXTS = {
       "{move}",
       "In the emulator, choose <code>View &gt; Screen Layout &gt; Single Screen</code> and open the game.",
     ],
-    otherRegion: "This is the European game's folder; the American game's is <code>{other}</code>. Yours appears once "
-      + "you choose your game.",
+    otherRegion: "This is the European game's folder; the American game's is <code>{usa}</code> and Monster Hunter 4G's, "
+      + "<code>{jpn}</code>. Yours appears once you choose your game.",
     deckUntested: "These steps haven't been tried on a real Steam Deck yet. If something doesn't match, please report "
       + "it with the technical details.",
-    lettersTitle: "5. HD texture pack (optional)",
+    lettersTitle: "6. HD texture pack (optional)",
     lettersHelp: "With an HD texture pack made for the game's update, the mod's letters stay at normal resolution. "
       + "Choose your pack's picture of the letters, <code>{source}</code>, and this page makes the mod's from it. If "
       + "your pack already has <code>{target}</code>, it needs nothing.",
@@ -249,7 +249,7 @@ const TEXTS = {
     lettersBadPicture: "✗ That picture could not be read.",
     lettersPlace: "Put it in your pack's folder, <code>load/textures/{title}</code>, in the emulator's user folder, "
       + "and open the game again.",
-    songsTitle: "6. Your songs (optional)",
+    songsTitle: "7. Your songs (optional)",
     songsHelp: "Add your own music to the Jukebox and to the fights: it goes in a zip of its own, and the mod need not be "
       + "made again. The mod must have the Jukebox (in the options).",
     songsShow: "Add or change my songs",
@@ -268,6 +268,7 @@ const TEXTS = {
 };
 const EUR_TITLE = "0004000000126100";
 const USA_TITLE = "0004000000126300";
+const JPN_TITLE = "000400000011D700";        // Monster Hunter 4G
 const STAGE_TEXTS = { rom: "stageRom", write: "stageWrite", zip: "stageZip" };
 // The font page's pictures (core/game/data/generated/font_update_cells.json, old naming): a pack made on the update
 // has the first; the mod's letters are the second
@@ -400,7 +401,7 @@ function drawInstall() {
   }));
   const note = $("#install-note");
   note.hidden = Boolean(page.game?.title);
-  note.innerHTML = text("otherRegion", { other: USA_TITLE });
+  note.innerHTML = text("otherRegion", { usa: USA_TITLE, jpn: JPN_TITLE });
   $("#install-untested").hidden = page.platform !== "deck";
   $("#install-program").hidden = page.platform !== "pc";
   $("#game-missing").textContent = text(`${page.platform}Missing`);
@@ -452,6 +453,7 @@ function isEnabled(option) {
 
 function optionsChanged() {
   save(SAVED_OPTIONS, page.values);
+  refreshBuild();
   refreshOptions();
   if (page.building || page.result) askedAnew("changed");      // a failure's message stays
 }
@@ -573,6 +575,7 @@ function askSongs(call, values) {
 
 function askAgain() {
   for (const { message } of asked.values()) ask(message);
+  if (document.body.dataset.state === "checking" && !page.asked.includes("check")) checkGame();
   if (page.letters && !page.letters.result) askLetters();
   if (document.body.dataset.xx === "checking" && !page.asked.includes("checkXx")) checkXx();
 }
@@ -609,6 +612,7 @@ function watchWork() {
 // The worker has stopped for good (watch.js): it is ended, and the player told what stopped and what to do.
 function workStopped() {
   const [work] = page.asked;
+  const waitingForLetters = lettersAwaited();
   const { building } = page;
   const minutes = Math.round(page.watch.silence / 60000);
   const detail = `${work} stopped, ${minutes} min without progress${building ? ` (${building.text})` : ""}`;
@@ -629,7 +633,7 @@ function workStopped() {
     setState("failed");
   } else if (work === "check") {
     refuseGame(text("noAnswer", { minutes }));
-  } else if (work === "letters") {
+  } else if (waitingForLetters) {
     refuseLetters();
   }
   uncheckedXx(work === "checkXx" ? text("noAnswer", { minutes }) : undefined);
@@ -641,6 +645,10 @@ function refuseGame(problem) {
   setStatus("#game-status", text("gameBad", { problem }), "bad");
   setStatus("#build-status", text("needGame"));
   setState("refused");
+}
+
+function lettersAwaited() {
+  return page.letters && page.asked.lastIndexOf("letters") === 0;
 }
 
 function refuseLetters() {
@@ -693,7 +701,11 @@ const HANDLERS = {
     refreshBuild();
     drawDiagnostics();
   },
-  checked({ result }) {
+  checked({ result, language = page.language }) {
+    if (language !== page.language) {
+      checkGame();
+      return;
+    }
     page.game = result;
     $("#game-language-row").hidden = !(result.ok && result.mh4g);
     $("#klark-patch").hidden = !(result.ok && result.mh4g);    // the page cannot take it out itself
@@ -743,7 +755,7 @@ const HANDLERS = {
     drawDiagnostics();
   },
   lettered({ result, blob }) {
-    if (!page.letters) return;              // forgotten meanwhile (another game)
+    if (!lettersAwaited()) return;          // another game or picture chosen meanwhile
     page.letters.result = result;
     if (result.ok) page.letters.url = URL.createObjectURL(blob);
     showLetters();
@@ -757,7 +769,7 @@ const HANDLERS = {
     page.failure = message;
     const [work] = page.asked;
     if (work === "letters" || work === "checkXx") {
-      if (work === "letters") refuseLetters();
+      if (lettersAwaited()) refuseLetters();
       else if (xxAwaited()) uncheckedXx();
       drawDiagnostics();
       return;
@@ -884,9 +896,8 @@ function gameLanguageChanged() {
 
 function checkGame() {
   forgetMod();
-  forgetLetters();
-  page.game = null;
-  $("#game-language-row").hidden = true;
+  $("#game-language-row").hidden = !page.game?.mh4g;
+  $("#klark-patch").hidden = !page.game?.mh4g;
   page.failure = null;
   setState("checking");
   setStatus("#game-status", page.worker ? text("checking") : text("engine"));
@@ -1040,6 +1051,8 @@ function connect() {
     const [file] = event.target.files;
     if (!file) return;
     page.file = file;
+    page.game = null;
+    forgetLetters();
     stopWorker();
     checkGame();
     if (page.xxFile && !page.xx?.ok) checkXx();      // its check went with the stopped worker

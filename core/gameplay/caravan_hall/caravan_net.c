@@ -6,15 +6,19 @@
  *   * every modded console tells each member, in a message of its own (type 0x4D, which a game without the mod drops at
  *     its type switch), which of the bits it has (caravan_net.h): CARAVAN_NET_VISIBLE (the Caravan's quests are on and
  *     its quest list holds them), CARAVAN_NET_SEAMLESS (Multijugador total on), CARAVAN_NET_STORY (story cutscenes
- *     together: gameplay/story_cutscenes/ reads it per quest player) and CARAVAN_NET_EXPEDITIONS (the posted
- *     expeditions' current payload, which a post of their quests needs beside SEAMLESS: B709). It sends it after the
- *     session's join request or answer to a member, to every member when its bits change, and to a member that asks
- *     for it;
+ *     together: gameplay/story_cutscenes/ reads it per quest player), CARAVAN_NET_EXPEDITIONS (the posted
+ *     expeditions' current payload, which a post of their quests needs beside SEAMLESS: B709) and CARAVAN_NET_GUILD
+ *     (the build holds Guild Quests the retail game refuses: gameplay/guild_quests/); and, in a tail an older build
+ *     never looks at, the species whose Guild Quests it holds (they vary with the ported monsters and the quests a
+ *     build was made with) and the hunter's chain of hunts (caravan_net_data.chain; none in a build that keeps no
+ *     chains). It sends it after the session's join request or answer to a member, to every member when its bits or
+ *     the chain change, and to a member that asks for it;
  *   * the board's sends that can carry this console's own record (the 17 `bl FUN_00bb4a44` below) go, while that
  *     record holds a quest some bits are needed for (caravan_net.py QUEST_FILTERS: the Caravan's quests need
- *     VISIBLE), member by member to the members with those bits; the others get nothing, but a state-0 kind 4 (10
- *     bytes, as the game's kind 4 of a member with no post) in place of a kind 4 or of the departure's kind 8, so that
- *     their board starts and its count of our departures stays the game's;
+ *     VISIBLE; a posted Guild Quest whose record the retail game's check refuses needs GUILD and its species, by the
+ *     record's content), member by member to the members with all of it; the others get nothing, but a state-0 kind 4
+ *     (10 bytes, as the game's kind 4 of a member with no post) in place of a kind 4 or of the departure's kind 8, so
+ *     that their board starts and its count of our departures stays the game's;
  *   * the board's frame (the tick) sends the whole record (a kind 4, as the game builds it) to a member that gains the
  *     bits after it got the state-0 one, or after it told us it lacked them (it emptied our record then: a place change
  *     drops a member's VISIBLE while its quest list is reloaded), announces our bits when they change, and empties the
@@ -52,8 +56,10 @@
 
 #include "caravan_net.h"
 #include "../../game/executable/save_layout.h"
+#include "../../save/c/guild_quest_record.h"
 
 #define GAME __attribute__((long_call))
+#include "board_record.h"
 
 #define MEMBERS 4
 #define NO_OPTION 0xFF              /* a feature's data: the build has no row (always on) */
@@ -66,6 +72,8 @@
                                        to this block's) */
 #define PART_EXPEDITIONS 0x10u      /* the Hall's list takes the posted expeditions' quests (caravan_hall_data is placed
                                        with them): SEAMLESS waits for a list holding them (B589) */
+#define PART_GUILD 0x20u            /* the Guild Quest guards (gameplay/guild_quests/share.py): GUILD is announced,
+                                       and a posted Guild Quest is filtered by its record */
 
 /* sGameControl (game_control) */
 #define GAME_MODE 0x2B              /* 2: a town scene */
@@ -74,7 +82,6 @@
 #define CARD_SIZE 0x1200
 
 /* The session S (session_control) */
-#define SESSION_BOARD 0x16C         /* the Quest Board QB */
 #define SESSION_SLOT 0x87B8         /* u32: this console's slot */
 #define SESSION_MEMBER 0x208        /* a member's record, from slot 0: */
 #define MEMBER_INFO 0x87F0          /* its info, */
@@ -84,43 +91,20 @@
 #define ID_SIZE 8
 
 /* The network system (net_system) and its stations (FUN_00d0a624) */
-#define NET_LINK 0x64               /* the transport FUN_00bb4a44 sends through */
 #define STATIONS_OWN 0x8474         /* u32: this console's member number */
 
-/* The Quest Board QB */
-#define BOARD_CHANNEL 0x0C          /* its channel */
-#define BOARD_STREAM 0x20           /* its message buffer (FUN_003423f0's stream): the bytes at + 0x24, */
-#define BOARD_BYTES 0x24
-#define BOARD_SIZE 0x28             /* their count */
-#define BOARD_MEMBER 0x50           /* + m * 16: member m's board identity (u32), */
-#define MEMBER_STRIDE 16
-#define MEMBER_ANSWERED 5           /* ... + 5: its hello answered (the kind 3 case's once-only flag) */
-#define BOARD_RECORD 0x90           /* + m * 0x2028: member m's record: */
-#define RECORD_STRIDE 0x2028
-#define RECORD_STATE 0x00           /* 0 none, 1 posted, 2 departed */
-#define RECORD_KEY 0x04
-#define RECORD_LIMIT 0x08
-#define RECORD_JOINED 0x09
-#define RECORD_READY 0x0A
-#define RECORD_SLOTS 0x0B           /* 4 bytes */
-#define RECORD_START 0x10           /* u64: when it departed */
-#define RECORD_EXTRA 0x18           /* 4 bytes */
-#define RECORD_DATA_SIZE 0x1C       /* u16 */
-#define RECORD_DATA 0x1E            /* {u16, u16 quest id, u8 hub, ...} */
-#define RECORD_QUEST (RECORD_DATA + 2)
+/* The Quest Board: board_record.h, and in a record */
+#define RECORD_GUILD_LEVEL (RECORD_DATA + 5)    /* a posted Guild Quest: the Registered slot's initial level, */
+#define RECORD_GUILD (RECORD_DATA + 8)          /* then its record as a quest is built from it (0x128 bytes) */
+#define GUILD_QUEST_SIZE 0x128
+#define GUILD_POST_FIRST 45200u     /* the quests of the posted Guild Quests: 45200 + 4 x slot + k */
+#define GUILD_POST_LAST 45215u
 #define RECORD_DATA_ROOM 0x2008     /* what the kind 7 case clears */
-#define STATE_NONE 0
-#define STATE_POSTED 1
-#define STATE_DEPARTED 2
 
 /* The board's kinds and sends */
-#define KIND_STATE 4                /* a member's record, the answer to a hello */
-#define KIND_POST 6
 #define KIND_DEPART 8
 #define STATE0_SIZE 10              /* [4][identity][departures][0] */
-#define FLAGS_RELIABLE 0x10         /* FUN_00bb4a44's flags of the board's kind 4 and of the session's sends */
 #define DEST_OTHERS 0x80            /* a destination of every other member (0x80, 0xC0) */
-#define WRITER_WORDS 12             /* FUN_00bb0274's writer: 40 bytes */
 
 /* The hall's messages (types 1-4) with a hunter's ticket word: (hunter + 0xA2A0) << 24 | (u16 + 0xA2A2) << 8 |
    + 0xA2A4, the ticket's bits are the word's 8-10 (byte + 1 of the word, 0-2) */
@@ -141,6 +125,7 @@
 #define MSG_TYPE 0x4D
 #define MSG_VERSION 1
 #define MSG_SIZE 16
+#define TAIL_MARK 0x53              /* the tail's first byte: the species map, format 1 (caravan_net.py TAIL_MARK) */
 #define ASK_YOURS 0x01              /* requests: "please send yours" */
 #define SLOT_MASK 0x7F
 
@@ -154,6 +139,23 @@ struct caravan_net_msg {
 } __attribute__((aligned(4)));
 _Static_assert(sizeof(struct caravan_net_msg) == MSG_SIZE, "the capability message");
 
+/* The species a Guild Quest may name in a build: a bit per monster id */
+#define SPECIES_BYTES 32
+#define SPECIES_LAST 0xFFu          /* no monster: what an id past a byte counts as, so that no build holds it */
+
+/* The message with its tail. The first MSG_SIZE bytes are the whole message of an older build, their check byte
+   included: it takes any message at least that long and never looks past them */
+struct caravan_net_long {
+    struct caravan_net_msg head;
+    u8 mark;                        /* TAIL_MARK */
+    u8 line, links;                 /* the sender's chain of hunts (caravan_net_data.chain); 0, 0 none, and from a
+                                       build without chains, which adds them up and looks no further */
+    u8 check;                       /* the tail's bytes add up to 0 */
+    u8 species[SPECIES_BYTES];
+};
+#define LONG_SIZE 52
+_Static_assert(sizeof(struct caravan_net_long) == LONG_SIZE, "the capability message's tail");
+
 #define FILTERS 4
 struct caravan_net_filter {         /* a range of quests and the bits a member needs to see their posts */
     u16 first, last;
@@ -166,14 +168,18 @@ struct caravan_net_data {           /* the block caravan_net_data (caravan_net.p
     u16 caravan_last;               /* the Caravan's quests: 1 to this (curated difficulty.json caravan_hall) */
     u16 pad;
     struct caravan_net_filter filter[FILTERS];
+    u8 species[SPECIES_BYTES];      /* whose Guild Quests this build holds (gameplay/guild_quests/share.py) */
+    u32 chain;                      /* the function that answers our hunter's chain of hunts, line | links << 8, written
+                                       by the feature that keeps one; 0: a build that keeps none */
 };
-_Static_assert(sizeof(struct caravan_net_data) == 40, "caravan_net.py DATA_SIZE");
+_Static_assert(sizeof(struct caravan_net_data) == 76, "caravan_net.py DATA_SIZE");
 
 struct caravan_net_peer {           /* what the last 0x4D of a session slot said */
     u8 id[ID_SIZE];
     u8 bits;
     u8 used;                        /* 1: an entry (cleared when the slot empties) */
-    u8 pad[2];
+    u8 line, links;                 /* its tail's chain, */
+    u8 species[SPECIES_BYTES];      /* ... and species; none for a message without one */
 };
 struct caravan_net_state {          /* the variable caravan_net_state */
     struct caravan_net_peer peer[MEMBERS];
@@ -182,8 +188,10 @@ struct caravan_net_state {          /* the variable caravan_net_state */
     u8 listed;                      /* the bits of the quests the list `table` holds (caravan_net_quest_bits) */
     u8 pad;
     const u16 *table;               /* the quest list last scanned */
+    u8 line, links;                 /* our hunter's chain, as the tick last read it (and announced it) */
+    u8 pad_end[2];
 };
-_Static_assert(sizeof(struct caravan_net_state) == 56, "blocks.py caravan_net_state size");
+_Static_assert(sizeof(struct caravan_net_state) == 188, "blocks.py caravan_net_state size");
 
 struct hall_data {                  /* caravan_hall.c struct caravan_hall_data */
     u8 option, seamless, expeditions, expedition_option;
@@ -205,20 +213,9 @@ extern u8 *lobby_scene;
 extern u8 *player_hunter;
 extern u8 *quest_manager_4u;
 extern u32 save_control;
-extern u8 *net_system;                                                               /* 0x10572DC */
 extern u32 net_active;                                                               /* 0xFB813C */
-extern u32 board_counters[2];        /* 0xEF3224: the posts' key counter, our departures' count */
-GAME void net_send(void *net, const u8 *buffer, u32 size, u32 dest, u32 flags, u32 channel);   /* FUN_00bb4a44 */
 GAME u8 *station_list(u8 *system);                                                   /* FUN_00d0a624 */
 GAME int station_present(u8 *stations, u32 member);                                  /* FUN_00d082d4 */
-GAME void stream_seek(void *stream, int offset, int whence);                         /* FUN_003423f0 */
-GAME void stream_writer(u32 *writer, void *stream);                                  /* FUN_00bb0274 */
-GAME void stream_write(u32 *writer, const void *data, u32 size);                     /* FUN_00bb0130 */
-GAME void stream_u32(u32 *writer, u32 value);                                        /* FUN_00bb01cc */
-GAME void stream_u16(u32 *writer, u32 value);                                        /* FUN_00bb01a4 */
-GAME void stream_u64(u32 *writer, unsigned long long value);                         /* FUN_00bb01f4 */
-GAME void stream_writer_end(u32 *writer);                                            /* FUN_00bb02b4 */
-GAME void board_clock(unsigned long long *now);                                      /* FUN_0064e864 */
 GAME void board_update(u8 *board);                                                   /* FUN_00236398 */
 GAME void board_build(u8 *board);                                                    /* FUN_002363b8 */
 GAME void memory_clear(void *at, u32 size);                                          /* FUN_0010b91c */
@@ -298,7 +295,25 @@ static int same_id(const u8 *a, const u8 *b)
     return 1;
 }
 
-int caravan_net_has(u32 member, u32 bits)
+u32 caravan_net_guild_need(const u8 *block)
+{
+    u32 first = guild_block_species(block, 0), second = guild_block_species(block, 1);
+
+    return CARAVAN_NET_GUILD | (first < SPECIES_LAST ? first : SPECIES_LAST) << CARAVAN_NET_FIRST_SHIFT |
+           (second < SPECIES_LAST ? second : SPECIES_LAST) << CARAVAN_NET_SECOND_SHIFT;
+}
+
+/* A build with `bits` that holds the Guild Quests of `species` (a map) has everything `need` asks */
+static int meets(u32 need, u32 bits, const u8 *species)
+{
+    u32 first = need >> CARAVAN_NET_FIRST_SHIFT & 0xFF, second = need >> CARAVAN_NET_SECOND_SHIFT & 0xFF;
+
+    return (need & CARAVAN_NET_BITS & ~bits) == 0 &&
+           (first == 0 || (species[first >> 3] >> (first & 7) & 1)) &&
+           (second == 0 || (species[second >> 3] >> (second & 7) & 1));
+}
+
+int caravan_net_has(u32 member, u32 need)
 {
     const u8 *session = session_control;
     const struct caravan_net_peer *p;
@@ -306,9 +321,16 @@ int caravan_net_has(u32 member, u32 bits)
     if (session == 0 || member >= MEMBERS || member == own_slot(session))
         return 0;
     p = &caravan_net_state.peer[member];
-    if (!p->used || (p->bits & bits) != bits || !member_here(session, member))
+    if (!p->used || !meets(need, p->bits, p->species) || !member_here(session, member))
         return 0;
     return same_id(p->id, session + member * SESSION_MEMBER + MEMBER_INFO + INFO_ID);
+}
+
+u32 caravan_net_chain(u32 member)
+{
+    const struct caravan_net_peer *p = &caravan_net_state.peer[member & (MEMBERS - 1)];
+
+    return caravan_net_has(member, 0) ? p->line | (u32)p->links << 8 : 0;
 }
 
 /* ----- our own bits ------------------------------------------------------------------------------------------------ */
@@ -362,17 +384,46 @@ static u8 *record(u8 *board, u32 member)
     return board + BOARD_RECORD + member * RECORD_STRIDE;
 }
 
-/* The bits a member needs for the record of `member` (0: none): a post or a group gone, of a quest that needs bits */
+/* What a member needs (caravan_net.h) for the record of `member` (0: nothing): a post or a group gone, of a quest that
+   needs bits. A posted Guild Quest needs GUILD and its species when the retail game's check would refuse its record
+   (guild_quest_record.h): by the record's content, never by the quest's id, so the game's own kind of Guild Quest goes
+   to every member as always */
 static u32 record_bits(u8 *board, u32 member)
 {
     const u8 *rec = record(board, member);
+    u32 quest, bits;
 
     if (member >= MEMBERS || (rec[RECORD_STATE] != STATE_POSTED && rec[RECORD_STATE] != STATE_DEPARTED))
         return 0;
-    return caravan_net_quest_bits(le16(rec + RECORD_QUEST));
+    quest = le16(rec + RECORD_QUEST);
+    bits = caravan_net_quest_bits(quest);
+    if (part(PART_GUILD) && quest >= GUILD_POST_FIRST && quest <= GUILD_POST_LAST &&
+            le16(rec + RECORD_DATA_SIZE) >= RECORD_GUILD - RECORD_DATA + GUILD_QUEST_SIZE &&
+            !guild_block_retail_storable(rec + RECORD_GUILD + GQ_BLOCK_AT, rec[RECORD_GUILD_LEVEL]))
+        bits |= caravan_net_guild_need(rec + RECORD_GUILD + GQ_BLOCK_AT);
+    return bits;
 }
 
-/* The bits we cannot lose now: those of our own record, and of the quest our ticket is for */
+/* What a member needs to see a ticket for quest `quest`: the bits of the quest's id and, for a posted Guild Quest,
+   what the board record that holds it needs (it is in its record, not in its id; a posted one's id is its poster's
+   alone, so one record holds it) */
+static u32 ticket_bits(u32 quest)
+{
+    u8 *board = board_now();
+    u32 bits = caravan_net_quest_bits(quest);
+
+    if (board != 0 && part(PART_GUILD) && quest >= GUILD_POST_FIRST && quest <= GUILD_POST_LAST)
+        for (u32 m = 0; m < MEMBERS; m++) {
+            u32 need = le16(record(board, m) + RECORD_QUEST) == quest ? record_bits(board, m) : 0;
+
+            if (need != 0)
+                return bits | need;
+        }
+    return bits;
+}
+
+/* The bits we cannot lose now (no species: our build's never change): those of our own record, and of the quest our
+   ticket is for */
 static u32 engaged(void)
 {
     u8 *board = board_now(), *list = stations();
@@ -382,7 +433,7 @@ static u32 engaged(void)
     if (board != 0 && list != 0)
         bits |= record_bits(board, own_member(list));
     if (hunter != 0 && town != 0 && (le16(hunter + HUNTER_TICKET) & TICKET_BITS))
-        bits |= caravan_net_quest_bits(le16(town + LOBBY_QUEST));
+        bits |= ticket_bits(le16(town + LOBBY_QUEST));
     return bits;
 }
 
@@ -407,7 +458,28 @@ static u32 local_bits(void)
         bits |= CARAVAN_NET_VISIBLE;
     if (part(PART_STORY) && (seamless || (part(PART_CARAVAN) && row_on(caravan_hall_data.option))))
         bits |= CARAVAN_NET_STORY;
+    if (part(PART_GUILD))               /* no row turns it off: the build's own check holds those quests */
+        bits |= CARAVAN_NET_GUILD;
     return bits | (caravan_net_state.bits & engaged());
+}
+
+/* Our hunter's chain is another than the one last announced: read again in a town, and kept as it was elsewhere (a quest
+   tells its own party) */
+static int chain_changed(void)
+{
+    struct caravan_net_state *s = &caravan_net_state;
+    u32 (*read)(void) = (u32 (*)(void))caravan_net_data.chain;
+    const u8 *game = game_control;
+    u32 chain;
+
+    if (read == 0 || game == 0 || game[GAME_MODE] != MODE_TOWN)
+        return 0;
+    chain = read();
+    if (chain == (s->line | (u32)s->links << 8))
+        return 0;
+    s->line = (u8)chain;
+    s->links = (u8)(chain >> 8);
+    return 1;
 }
 
 /* ----- the capability message -------------------------------------------------------------------------------------- */
@@ -416,27 +488,35 @@ static u32 local_bits(void)
 static void send_mine(u8 *session, u32 member, u32 requests)
 {
     const u8 *game = game_control;
-    struct caravan_net_msg m;
+    struct caravan_net_long whole;
+    struct caravan_net_msg *m = &whole.head;
     const u8 *id;
     u32 sum = 0;
 
     if (game == 0 || save_control == 0)
         return;
     id = (const u8 *)(save_control + game[GAME_CARD] * CARD_SIZE + SAVE_OWN_IDS);
-    m.zero = 0;
-    m.slot = (u8)own_slot(session);
-    m.type = MSG_TYPE;
-    m.version = MSG_VERSION;
+    m->zero = 0;
+    m->slot = (u8)own_slot(session);
+    m->type = MSG_TYPE;
+    m->version = MSG_VERSION;
     for (u32 i = 0; i < ID_SIZE; i++)
-        m.id[i] = id[i];
-    m.bits = (u8)local_bits();
-    m.requests = (u8)requests;
-    m.pad = 0;
-    m.check = 0;
+        m->id[i] = id[i];
+    m->bits = (u8)local_bits();
+    m->requests = (u8)requests;
+    m->pad = 0;
+    m->check = 0;
     for (u32 i = 2; i < MSG_SIZE; i++)
-        sum += ((const u8 *)&m)[i];
-    m.check = (u8)(0 - sum);
-    session_send_to(session, member, (const u8 *)&m, MSG_SIZE);
+        sum += ((const u8 *)m)[i];
+    m->check = (u8)(0 - sum);
+    whole.mark = TAIL_MARK;
+    whole.line = caravan_net_state.line;
+    whole.links = caravan_net_state.links;
+    sum = TAIL_MARK + whole.line + whole.links;
+    for (u32 i = 0; i < SPECIES_BYTES; i++)
+        sum += whole.species[i] = caravan_net_data.species[i];
+    whole.check = (u8)(0 - sum);
+    session_send_to(session, member, (const u8 *)&whole, LONG_SIZE);
 }
 
 /* 0x2466D4: the game's join request (kind 0) or answer (kind 1) to one member, as it was (with Layered Gear's looks
@@ -466,6 +546,21 @@ static void owe_if_without(u32 slot)
         caravan_net_state.owed |= (u8)(1u << slot);
 }
 
+/* The chain and the species map of a message's tail into the sender's entry: none for a message without a whole one (an
+   older build's) */
+static void read_tail(const u8 *buffer, u32 size, struct caravan_net_peer *p)
+{
+    u32 sum = 0, whole;
+
+    for (u32 i = MSG_SIZE; size >= LONG_SIZE && i < LONG_SIZE; i++)
+        sum += buffer[i];
+    whole = size >= LONG_SIZE && buffer[MSG_SIZE] == TAIL_MARK && (sum & 0xFF) == 0;
+    p->line = whole ? buffer[MSG_SIZE + 1] : 0;
+    p->links = whole ? buffer[MSG_SIZE + 2] : 0;
+    for (u32 i = 0; i < SPECIES_BYTES; i++)
+        p->species[i] = whole ? buffer[LONG_SIZE - SPECIES_BYTES + i] : 0;
+}
+
 /* 0x2497F0 (through caravan_net_receive_hook): a message of type 0x4D, filed under the sender's slot (never our own),
    answered when it asks */
 void caravan_net_receive(u8 *session, const u8 *buffer, u32 size)
@@ -484,6 +579,7 @@ void caravan_net_receive(u8 *session, const u8 *buffer, u32 size)
     for (u32 i = 0; i < ID_SIZE; i++)
         p->id[i] = buffer[4 + i];
     p->bits = buffer[4 + ID_SIZE];
+    read_tail(buffer, size, p);
     p->used = 1;
     owe_if_without(slot);
     if ((buffer[5 + ID_SIZE] & ASK_YOURS) && member_here(session, slot))
@@ -539,44 +635,8 @@ void caravan_net_board_send(void *net, const u8 *buffer, u32 size, u32 dest, u32
     }
 }
 
-/* Our record to `member`, a kind 4 written as the game's kind 3 case writes it (0x236DB8) */
-static void send_record(u8 *board, u32 own, u32 member)
-{
-    u8 *rec = record(board, own), *net = *(u8 **)(net_system + NET_LINK);
-    u32 writer[WRITER_WORDS], size = le16(rec + RECORD_DATA_SIZE);
-    u8 byte;
-
-    if (net == 0)
-        return;
-    stream_seek(board + BOARD_STREAM, 0, 0);
-    stream_writer(writer, board + BOARD_STREAM);
-    byte = KIND_STATE;
-    stream_write(writer, &byte, 1);
-    stream_u32(writer, *(const u32 *)(board + BOARD_MEMBER + own * MEMBER_STRIDE));
-    stream_u32(writer, board_counters[1]);
-    byte = rec[RECORD_STATE];
-    stream_write(writer, &byte, 1);
-    stream_u32(writer, *(const u32 *)(rec + RECORD_KEY));
-    if (rec[RECORD_STATE] == STATE_POSTED) {
-        stream_write(writer, rec + RECORD_LIMIT, 1);
-        stream_write(writer, rec + RECORD_JOINED, 1);
-        stream_write(writer, rec + RECORD_READY, 1);
-        stream_write(writer, rec + RECORD_SLOTS, 4);
-    } else {
-        unsigned long long now;
-
-        board_clock(&now);
-        stream_u64(writer, now - *(const unsigned long long *)(rec + RECORD_START));
-    }
-    stream_write(writer, rec + RECORD_EXTRA, 4);
-    stream_u16(writer, size);
-    stream_write(writer, rec + RECORD_DATA, size);
-    net_send(net, *(const u8 *const *)(board + BOARD_BYTES), *(const u32 *)(board + BOARD_SIZE), member,
-             FLAGS_RELIABLE, *(const u32 *)(board + BOARD_CHANNEL));
-    stream_writer_end(writer);
-}
-
-/* The records of others whose quest needs bits we lack, emptied as the kind 7 case empties one (0x237D84); 1 if any */
+/* The records of others whose quest needs what we lack (bits, or a species of a Guild Quest), emptied as the kind 7
+   case empties one (0x237D84); 1 if any */
 static int hide_unseen(u8 *board, u32 own, u32 bits)
 {
     int hidden = 0;
@@ -585,7 +645,7 @@ static int hide_unseen(u8 *board, u32 own, u32 bits)
         u8 *rec = record(board, m);
         u32 need;
 
-        if (m == own || (need = record_bits(board, m)) == 0 || (need & ~bits) == 0)
+        if (m == own || (need = record_bits(board, m)) == 0 || meets(need, bits, caravan_net_data.species))
             continue;
         rec[RECORD_STATE] = STATE_NONE;
         *(u32 *)(rec + RECORD_KEY) = 0;
@@ -601,14 +661,15 @@ static int hide_unseen(u8 *board, u32 own, u32 bits)
     return hidden;
 }
 
-/* 0x24A754: the board's frame (FUN_00236398), then ours: entries of slots that emptied go; our bits, announced to every
-   member when they change; the records we may not see, emptied (and the board's view built again); our record to each
-   member that lacks it and now has its bits */
+/* 0x24A754: the board's frame (FUN_00236398), then ours: entries of slots that emptied go; our bits and our chain,
+   announced to every member when they change; the records we may not see, emptied (and the board's view built again);
+   our record to each member that lacks it and now has its bits */
 void caravan_net_tick(u8 *board)
 {
     struct caravan_net_state *s = &caravan_net_state;
     u8 *session = session_control, *list;
     u32 own, bits, need;
+    int chain;
 
     board_update(board);
     if (session == 0 || (list = stations()) == 0)
@@ -618,7 +679,8 @@ void caravan_net_tick(u8 *board)
             s->peer[slot].used = 0;
     own = own_member(list);
     bits = local_bits();
-    if (bits != s->bits) {
+    chain = chain_changed();
+    if (bits != s->bits || chain) {
         s->bits = (u8)bits;
         for (u32 slot = 0; slot < MEMBERS; slot++)
             if (slot != own_slot(session) && member_here(session, slot))
@@ -639,7 +701,7 @@ void caravan_net_tick(u8 *board)
         if (m == own || !station_present(list, m))
             s->owed &= ~bit;
         else if (board[BOARD_MEMBER + m * MEMBER_STRIDE + MEMBER_ANSWERED] && caravan_net_has(m, need)) {
-            send_record(board, own, m);
+            board_send_record(board, own, m);
             s->owed &= ~bit;
         }
     }
@@ -657,7 +719,7 @@ static u32 ticket_need(const u8 *buffer, u32 size, u32 at)
             game[GAME_MODE] != MODE_TOWN || town == 0 || session_control == 0 || net_active == 0 || net_system == 0 ||
             *(u8 **)(net_system + NET_LINK) == 0)
         return 0;
-    return caravan_net_quest_bits(le16(town + LOBBY_QUEST));
+    return ticket_bits(le16(town + LOBBY_QUEST));
 }
 
 /* One member's copy of a hall message, with flags 4 (FUN_00244b10's) or the session's 0x10 (FUN_0024a2a8's) */

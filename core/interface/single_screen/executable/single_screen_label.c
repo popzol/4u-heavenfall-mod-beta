@@ -9,7 +9,7 @@
  *
  * Called by the frames block's entry (single_screen_frames.c, after the minimap's block has moved the groups), every
  * frame:
- *  1. nothing at all with an empty table (the curated label is missing: group 0), or without the GUI, its manager or
+ *  1. nothing while hunting, with an empty table (the curated label is missing: group 0), or without the GUI, its manager or
  *     its group list;
  *  2. the group is looked up afresh, never kept: the first of the GUI manager's list (*(*(gui + 0x100) + 0x154), 0x600
  *     pointers) whose name hash (group + 0) is the table's; none: nothing;
@@ -44,6 +44,7 @@ struct label {
 
 extern const struct label single_screen_label_table;  /* the block single_screen_label_table, the patcher's */
 extern u8 *gui_control;                                /* the game's GUI (its variable) */
+int gui_hunting(void);                                /* single_screen_scan.c */
 void frame_null(u8 *group, u32 wrapper, float cx, float cy, float scale, float k);   /* single_screen_frames.c */
 void null_scale(u8 *group, u8 *record, float scale);                                  /* single_screen_frames.c */
 
@@ -70,7 +71,7 @@ static void hide(u8 *group, const struct label *t, float scale)
 void label_update(void)
 {
     const struct label *t = &single_screen_label_table;
-    if (!t->group)
+    if (!t->group || gui_hunting())
         return;
     u8 *gui = gui_control;
     if (!gui)

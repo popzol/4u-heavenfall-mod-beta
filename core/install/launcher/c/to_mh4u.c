@@ -39,7 +39,7 @@ int hf_to_file_index(const char *name) {
 
 #ifdef HF_TO_HAS_EXTRAS
 int hf_to_clean(const uint8_t *plain, uint32_t size) {
-    return plain && size == HF_FILE_USER1_SIZE && hf_heav_mh4u_clean(plain, size) == 1;
+    return plain && size == HF_FILE_USER1_SIZE && hf_heav_beta_clean(plain, size) == 1;
 }
 #else
 int hf_to_clean(const uint8_t *plain, uint32_t size) {

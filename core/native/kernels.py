@@ -23,6 +23,14 @@ SIGNATURES = {
     "hf_song_make": "pqqqqqqpppqp",
     "hf_song_loop": "pqqqdpp",
     "hf_song_check": "pqp",
+    "hf_png_unfilter": "pqpqqq",
+    "hf_etc1_rgba": "pqpqqq",
+    "hf_lattice_rgba": "ppqqqqqqp",
+    "hf_city_hash64": "pqp",
+    "hf_zone_maps": "pqqdpqqqp",
+    "hf_zone_paint": "pqqqpqqpqqqp",
+    "hf_zone_fit": "pqqqqppqp",
+    "hf_zone_bytes": "ppqp",
 }
 
 
@@ -222,3 +230,92 @@ def song_check(data: bytes) -> int | None:
         return None
     faults = array("q", bytes(8))
     return faults[0] if _call("hf_song_check", _address(data), len(data), _address(faults)) else None
+
+
+def png_unfilter(raw: bytes, width: int, height: int, channels: int) -> bytes | None:
+    """png._unfiltered over a whole 8-bit RGB or RGBA picture, as RGBA rows."""
+    if native.library() is None or channels not in (3, 4) or len(raw) != height * (width * channels + 1):
+        return None
+    out = bytearray(width * height * 4)
+    done = _call("hf_png_unfilter", _address(raw), len(raw), _address(out), width, height, channels)
+    return bytes(out) if done else None
+
+
+def etc1_rgba(blocks: bytes, width: int, height: int, with_alpha: bool) -> bytes | None:
+    """tex._etc_rgba."""
+    if native.library() is None or width % 8 or height % 8 or not 0 < width <= 65536 or not 0 < height <= 65536:
+        return None
+    blocks = bytes(blocks)
+    out = bytearray(width * height * 4)
+    done = _call("hf_etc1_rgba", _address(blocks), len(blocks), _address(out), width, height, int(with_alpha))
+    return bytes(out) if done else None
+
+
+def lattice_rgba(src: bytes, dst: bytearray, width: int, rect: tuple[int, int, int, int], table: bytes) -> bool:
+    """A colour table of 16 x 16 x 16 entries over `rect` (x0, y0, x1, y1) of the RGBA picture `src`, into `dst`:
+    whether it was done (False: run the Python twin)."""
+    if (native.library() is None or not isinstance(src, bytes) or not isinstance(dst, bytearray)
+            or len(dst) != len(src) or len(table) != 8192):
+        return False
+    return _call("hf_lattice_rgba", _address(src), _address(dst), len(src), width, *rect, _address(table))
+
+
+def city_hash64(data: bytes) -> int | None:
+    """cityhash._city_hash64."""
+    if native.library() is None:
+        return None
+    data = bytes(data)
+    out = array("q", bytes(8))
+    if not _call("hf_city_hash64", _address(data), len(data), _address(out)):
+        return None
+    return out[0] & 0xFFFFFFFFFFFFFFFF
+
+
+def zone_maps(rgba: bytes, width: int, height: int, scale: float, program, settings: int, rule: int,
+              planes: int) -> array | None:
+    """shiny/zones.py _maps, its planes one after the other."""
+    if native.library() is None or len(rgba) != width * height * 4:
+        return None
+    numbers = array("d", program)
+    rules = (len(numbers) - settings) // rule
+    out = array("d", bytes(8 * rules * planes * width * height))
+    rgba = bytes(rgba)
+    done = _call("hf_zone_maps", _address(rgba), width, height, scale, _address(numbers), rules, settings, rule,
+                 _address(out))
+    return out if done else None
+
+
+def zone_paint(rgba: bytes, width: int, height: int, upside_down: bool, maps: array, across: int, down: int, program,
+               settings: int, rule: int) -> array | None:
+    """shiny/zones.py _painted over zone_maps' planes."""
+    numbers = array("d", program)
+    rules = (len(numbers) - settings) // rule
+    if (native.library() is None or len(rgba) != width * height * 4 or not rules
+            or len(maps) % (rules * across * down) or not len(maps)):
+        return None
+    out = array("H", bytes(width * height * 6))
+    rgba = bytes(rgba)
+    done = _call("hf_zone_paint", _address(rgba), width, height, int(upside_down), _address(maps), across, down,
+                 _address(numbers), rules, settings, rule, _address(out))
+    return out if done else None
+
+
+def zone_fit(blocks: bytes, width: int, height: int, alpha: bool, rgba: bytes, target: array,
+             untouched: int) -> bytes | None:
+    """shiny/zones.py _fit."""
+    if native.library() is None or len(rgba) != width * height * 4 or len(target) != width * height * 3:
+        return None
+    blocks, rgba = bytes(blocks), bytes(rgba)
+    out = bytearray(width * height // 4)
+    done = _call("hf_zone_fit", _address(blocks), len(blocks), width, height, int(alpha), _address(rgba),
+                 _address(target), untouched, _address(out))
+    return bytes(out) if done else None
+
+
+def zone_bytes(target: array, rgba: bytes) -> bytes | None:
+    """shiny/zones.py _bytes_of."""
+    if native.library() is None or len(target) * 4 != len(rgba) * 3:
+        return None
+    rgba, out = bytes(rgba), bytearray(len(rgba))
+    done = _call("hf_zone_bytes", _address(target), _address(rgba), len(rgba) // 4, _address(out))
+    return bytes(out) if done else None

@@ -11,7 +11,7 @@ box): the last layouts of the room's list got null pointers.
 This patch raises the null pool's word (the curated `gui_pools.nulls` of single_screen.json); the pane pool is sized
 by the manager from the other words, so it grows with it. Nothing else changes: the word is data, so no branch or
 address is involved and the version maps carry it unchanged (it is in .rodata, which does not move between the
-update and the base games).
+update and the base games). A screen whose panes take a hall past 7,200 nulls on two screens applies it there too.
 """
 
 import json

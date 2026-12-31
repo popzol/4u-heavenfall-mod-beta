@@ -93,7 +93,8 @@ class XxMaterial:
 @dataclass(frozen=True)
 class ForeignScrap:
     """An item of the mod no monster drops (curated "foreign_scraps"): its slot (id `first_id + slot`), names and
-    descriptions in the five languages, and the numbers of its item table record."""
+    descriptions in the five languages, and the numbers of its item table record (`flags` and `beside`:
+    new_items.ItemRecord)."""
     slot: int
     names: Mapping[str, str]
     descriptions: Mapping[str, str]
@@ -103,6 +104,8 @@ class ForeignScrap:
     carry: int
     shape: int
     colour: int
+    flags: int = 0
+    beside: int | None = None
 
 
 @dataclass(frozen=True)
@@ -118,8 +121,9 @@ class Materials:
     # XX item id -> {"names", "descriptions", rarity, sell, buy, carry, shape, colour} of each defined item
     # (xx_item_records.json); empty where an item's record is read from XX's game instead
     records: Mapping[int, Mapping] = field(default_factory=dict)
-    # items of other features defined with these, at a slot of this block (the full mod's Dalamadur Heart:
-    # gameplay/ultimate/heart.with_heart); never traded or asked
+    # items of other features defined with these, at a slot of this block (the full mod's Dalamadur Heart and
+    # Taloncharms: gameplay/ultimate/heart.with_heart, gameplay/taloncharms/items.with_taloncharms); never traded or
+    # asked
     extras: tuple[ForeignScrap, ...] = ()
 
     def id(self, item: XxMaterial) -> int:

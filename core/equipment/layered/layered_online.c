@@ -34,6 +34,11 @@ GAME u32 game_online(const u8 *game);                                           
 
 extern u32 session_control;      /* the variable holding the session S */
 
+/* ../exclusives/online.h: [0] a bit for each slot whose member plays the other game, MH4G or MH4U; his looks turned to
+   this build's numbers */
+extern const u8 exclusives_online[];
+extern ARM void exclusives_online_looks_come(u8 *message);
+
 #define MSG_TYPE 0x4C
 #define MSG_VERSION 1
 #define MSG_ASK 4                /* flags bit 2: "please send yours" */
@@ -174,12 +179,17 @@ static u32 le16(const u8 *at)
     return at[0] | at[1] << 8;
 }
 
-/* Does this build have every look the sender wears (its gender's models, any part or class)? */
-static int all_known(const struct layered_remote_entry *e)
+/* Does this build have every look the sender wears (its gender's models, any part or class)? The armor's then go under
+   the numbers it has them under. */
+static int all_known(struct layered_remote_entry *e)
 {
     for (u32 part = 0; part < 5; part++)
-        if (e->armor[part] && !known_armor(part, e->gender, e->armor[part]))
-            return 0;
+        if (e->armor[part]) {
+            u32 here = armor_here(part, e->gender, e->armor[part]);
+            if (!here)
+                return 0;
+            e->armor[part] = here;
+        }
     for (u32 index = 0; index < CLASSES; index++)
         if (e->weapon[index] && !known_weapon(index, e->weapon[index]))
             return 0;
@@ -208,15 +218,12 @@ static void store(const u8 *m, u32 size, struct layered_remote_entry *e)
         n.armor[part] = le16(m + MSG_ARMOR + 2 * part);
     for (u32 i = 0; i < CLASSES; i++)
         n.weapon[i] = m[24 + i];
-    for (u32 i = 0; i < 4; i++)
-        n.cat[i] = m[MSG_CAT + i];
     n.flags = m[12] & MSG_WIRE_FLAGS;
-    u32 cat = n.cat[0] | n.cat[1] << 8 | n.cat[2] << 16 | (u32)n.cat[3] << 24;
-    if (!(n.flags & REMOTE_CAT) || !felyne_word_known(cat)) {      /* no cat look, or one this build lacks: the cat is real, */
+    u32 cat = n.flags & REMOTE_CAT ? felyne_word_here(le16(m + MSG_CAT) | le16(m + MSG_CAT + 2) << 16) : 0;
+    if (!cat)                                                       /* no cat look, or one this build lacks: the cat is real, */
         n.flags &= ~REMOTE_CAT;                                      /* and the hunter's looks are judged on their own */
-        for (u32 i = 0; i < 4; i++)
-            n.cat[i] = 0;
-    }
+    for (u32 i = 0; i < 4; i++)
+        n.cat[i] = cat >> (8 * i);
     n.gender = m[13] & 1;
     n.flags |= REMOTE_USED | (all_known(&n) ? REMOTE_KNOWN : 0);
     int same = (e->flags & ~REMOTE_CAT) == (n.flags & ~REMOTE_CAT) && e->gender == n.gender && same_id(e->id, n.id);
@@ -252,6 +259,8 @@ ARM void layered_net_receive(u32 session, u32 station, const u8 *buffer, u32 siz
         sum += buffer[i];
     if (sum & 0xFF)
         return;
+    if (exclusives_online[0] >> slot & 1)
+        exclusives_online_looks_come((u8 *)buffer);
     store(buffer, size, &layered_remote.entry[slot]);
     const u8 *member = (const u8 *)(session + slot * SESSION_MEMBER);
     struct looks_msg m;
@@ -426,7 +435,9 @@ static void take_snapshot(const u8 *game)
         const struct layered_remote_entry *e = entry_for(slot, info);
         if (!e)
             continue;
-        u32 index = info[INFO_WEAPON] - WEAPON_TYPE;
+        /* his weapon in this quest: a challenge quest makes him from the set he chose, not from what he wore in the
+           hall (B1014); the game asks this very question for each player right after */
+        u32 index = ((const u8 *)quest_info(game, p))[INFO_WEAPON] - WEAPON_TYPE;
         q[p].flags = 1 | (e->gender & 1) << 1;
         q[p].weapon_class = index < CLASSES ? index : 0xFF;
         q[p].weapon = index < CLASSES ? e->weapon[index] : 0;

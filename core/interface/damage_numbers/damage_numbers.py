@@ -29,19 +29,22 @@ from core.interface.quest_layouts.quest_layouts import QuestLayout, add_quest_la
 
 TUNING_FILE = CURATED_DIR / "damage_numbers.json"
 STUB, CODE, DATA, STATE = "damage_numbers_stub", "damage_numbers_code", "damage_numbers_data", "damage_numbers_state"
+WALK = "damage_numbers_walk"
 OPTIONS = ("damage_numbers", "damage_numbers_other", "damage_numbers_style", "damage_numbers_size",
            "damage_numbers_duration")
 STYLES = ("wilds", "rise", "classic")   # the style option's values in order (curated mod_settings.json)
 KINDS = ("hit", "poison", "blast", "mount", "other")    # damage_numbers.c KIND_*
 MARKS = ("star", "star_core", "slash", "slash_core", "mark")    # the atlas' effects
 
-# The hooks: (address, the function the `bl` calls, the stub's label)
+# The hooks: (address, the function the `bl` calls, replacement label)
 HIT_CALL = 0xBEBE78             # FUN_00be9c64: bl FUN_00921f74 (monster_hit_damage)
 BLAST_CALL = 0x920334           # FUN_00920104: bl FUN_009178e8 (blast_damage)
 POISON_CALL = 0x9209F8          # FUN_00920104: bl FUN_0093ba30 (enemy_vital_add), the poison tick
 MOUNT_CALL = 0x9211FC           # FUN_00920104: bl FUN_0093ba30, the mount's finish
+WALK_CALL = 0xAE6F74           # gui_draw_group's uncached walk only, never the call recording a list
 CALLS = ((HIT_CALL, "monster_hit_damage", "dmg_hit_hook"), (BLAST_CALL, "blast_damage", "dmg_blast_hook"),
-         (POISON_CALL, "enemy_vital_add", "dmg_poison_hook"), (MOUNT_CALL, "enemy_vital_add", "dmg_mount_hook"))
+         (POISON_CALL, "enemy_vital_add", "dmg_poison_hook"), (MOUNT_CALL, "enemy_vital_add", "dmg_mount_hook"),
+         (WALK_CALL, "group_draw_walk", "dmg_walk"))
 
 
 class DamageNumbersError(ValueError):
@@ -136,13 +139,12 @@ def patch_damage_numbers(code: bytes, layout: Layout | None = None) -> bytes:
     instruction."""
     layout = layout or load_layout()
     out = bytearray(code)
-    for name in (STUB, CODE):
+    for name in (STUB, CODE, WALK):
         layout.place(out, name)
     layout.place(out, DATA, data_block())
     layout.reserve(out, STATE)
-    at = lambda label: layout.symbol(STUB, label)  # noqa: E731
     for site, callee, label in CALLS:
-        layout.hook(out, site, at(label), calls=GAME_SYMBOLS[callee])
+        layout.hook(out, site, layout.symbol_in((STUB, WALK), label), calls=GAME_SYMBOLS[callee])
     add_quest_layout(out, QuestLayout(layout.symbol(CODE, "dmg_frame"), INDEX, LAYOUT_PATH), layout)
     return bytes(out)
 

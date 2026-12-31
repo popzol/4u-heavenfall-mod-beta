@@ -10,10 +10,11 @@ mod_settings.c, which draws the page and the small list, asks of them. */
 #define TOUCH_LIST_ROWS 5       /* the members' panel's list: four members and Close */
 
 /* The page's line table (8 of u16 file, u16 message): Mod Settings' line `first`, the Jukebox's (in a mod that has it),
-   then the touch rows usable now, packed, then the placeholder; returns how many rows it holds after the first */
-int touch_page(const char *menu, const unsigned short *first, int file, int placeholder);
-const void *touch_lines(void);
-int touch_line_action(int row);         /* the page's row 1 on: its action, 0xFF for a placeholder */
+   then the touch rows usable now, packed; the lines past them name no message. Returns how many rows it holds */
+int touch_page(const char *menu, const unsigned short *first, int file);
+int touch_rows_shown(void);             /* the rows touch_page gave last */
+unsigned short (*touch_lines(void))[2];
+int touch_line_action(int row);         /* the page's row 1 on: its action, 0xFF past the rows */
 int touch_row_enabled(int row);         /* the page's row 1 on takes A (the Jukebox's is grey outside the town) */
 int touch_help(int action);             /* a row's description (a message of the menu's file) */
 /* A on a row: 0 when the menu closes and the row's screen opens after it; else the rows of the panel's list */

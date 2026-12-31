@@ -16,6 +16,7 @@
 #include "layered.h"
 
 GAME void card_to_info(u32 screen, const u8 *card, u8 *info);   /* FUN_009b9f30: the card shown -> its hunter's info */
+GAME int card_felyne_record(u32 screen, const u8 *card, u32 index, u8 *out);
 extern u8 card_hunter_info[];    /* the static info FUN_009fbd08 builds the card's hunter from */
 
 #define CARD_SIZE 0x1200
@@ -116,6 +117,15 @@ ARM void layered_card_info(u32 screen, const u8 *card, u8 *info)
     card_to_info(screen, card, info);
 }
 
+/* FUN_009ed648: tag only the temporary record that becomes the own card's lobby actor. */
+ARM int layered_card_felyne(u32 screen, const u8 *card, u32 index, u8 *out)
+{
+    int present = card_felyne_record(screen, card, index, out);
+    if (present && card && card == own_card() && index < FELYNE_MAX_ACTIVE)
+        felyne_give_word(out, FELYNE_CARD_SLOT + index);
+    return present;
+}
+
 /* Is `st` the card's hunter? */
 int layered_card_hunter(const u8 *st)
 {
@@ -139,9 +149,10 @@ const struct layered_state *layered_card_looks(struct layered_state *out)
     u32 female = b.gender & 1;
     layered_clear(out, sizeof *out);
     for (u32 part = 0; part < 5; part++) {
-        if (b.armor[part] && !known_armor(part, female, b.armor[part]))
+        u32 here = b.armor[part] ? armor_here(part, female, b.armor[part]) : 0;
+        if (b.armor[part] && !here)
             return 0;
-        out->armor[part][female] = b.armor[part];
+        out->armor[part][female] = here;
         out->dye[part] = b.dye[part];
     }
     for (u32 i = 0; i < CLASSES; i++) {

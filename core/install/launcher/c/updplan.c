@@ -12,9 +12,21 @@ static int same_version(const HfPlanIn *in) {
     return in->mod_version && hf_version_newer(in->release_tag, in->mod_version) == 0;
 }
 
+/* The installed version can carry a test suffix. A repair or a change of dumps must not roll it back. */
+static int installed_newer(const HfPlanIn *in) {
+    char version[HF_TAG_MAX];
+    size_t n;
+    if (!in->mod_version) return 0;
+    n = strcspn(in->mod_version, "-+");
+    if (n >= sizeof version) return 0;
+    memcpy(version, in->mod_version, n);
+    version[n] = 0;
+    return hf_version_newer(version, in->release_tag) == 1;
+}
+
 int hf_xx_came(const HfPlanIn *in) {
     if (!in->mod_version || in->mod_xx || !in->xx_dump || !in->xx_set_in_release) return 0;
-    return !(same_version(in) && (in->xx_no_room || in->xx_tried));
+    return !installed_newer(in) && !(same_version(in) && (in->xx_no_room || in->xx_tried));
 }
 
 void hf_plan(const HfPlanIn *in, HfPlan *out) {
@@ -44,6 +56,10 @@ void hf_plan(const HfPlanIn *in, HfPlan *out) {
      * has none: its record names none); the mod always follows it, and the old single title is rebuilt as the mod */
     game_needed = in->game_stale;
     mod_needed = mod_needed || game_needed || in->mod_layout == 1 || in->reinstall;
+    if (installed_newer(in)) {
+        mod_needed = 0;
+        out->use_xx = in->mod_xx;
+    }
     app_newer = app_newer && in->app_in_release;
     blocked = mod_needed && set_in && format > in->supported_format;
     if (app_newer)

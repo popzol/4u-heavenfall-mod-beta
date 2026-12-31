@@ -26,7 +26,7 @@ from core.equipment.layered.looks import load_curated, load_looks
 from core.equipment.mhgen.looks import CLASS_KEYS, PART_KEYS, GenCatalog, GenLooks
 from core.equipment.mhgen.tables import ExecutableNeeds
 
-CACHE_VERSION = 18  # raise it when the plan, the needs or the catalog change for the same games (7: the pack from
+CACHE_VERSION = 19  # raise it when the plan, the needs or the catalog change for the same games (7: the pack from
                    # XX's files, with the table of ids and the model's game kept; 8: the catalog from XX, named by
                    # looks_names.json, whose bytes are part of the key; 9: every XX-only look in the pack;
                    # 10: a pack piece with no sound of its own is silent; 11: the catalog keeps XX's forge prices;
@@ -34,7 +34,8 @@ CACHE_VERSION = 18  # raise it when the plan, the needs or the catalog change fo
                    # display and their preview copies; 14: the armor XX made for one gender, with its genders; 15: the
                    # weapons whose gimmick type MH4U lacks, with XX's type: xx_gimmicks; 16: and XX's display states
                    # of those that have them: xx_displays; 17: the catalog's Japanese names, XX's own text; 18: the
-                   # table of ids of the game version (MH4G's moves) and the looks' key ids: key_ids)
+                   # table of ids of the game version (MH4G's moves) and the looks' key ids: key_ids;
+                   # 19: 816 armor numbers and the exclusive helms)
 RESIDENT = "loc/arc/resident.arc"  # MHGen's, with the weapons' pwl and the armor series (XX's: XX_FORMAT.resident)
 MANIFEST = "mhgen_pack_files.txt"  # in the mod folder: the archives the pack wrote into romfs/data
 DATA_DIR = Path("romfs") / "data"
@@ -60,9 +61,14 @@ class PreparedPack:
     def extra_models(self) -> ExtraModels:
         """The looks the pack adds, for the model shuffle: a pack armor model is a set named after MHGen's id. A piece
         XX made for one gender is not one: the shuffle gives each extra model to both."""
+        from core.equipment.exclusives.models import active_base, model_numbers
+        base = active_base()
+        imported = model_numbers(base) if base else {}
         weapons: dict[str, list[int]] = {}
         armor: dict[str, dict[str, int]] = {}
         for p in self.plan:
+            if imported.get((p.slot, p.source)) == p.model:  # already in the draw through the imported gear
+                continue
             if p.slot in PART_KEYS and p.genders != pack.GENDERS:
                 continue
             if p.slot in PART_KEYS:
@@ -180,6 +186,9 @@ def cached_pack(xx_rom: Path, mh4u_rom: Path, cache_dir: Path | None = None,
     key = ([CACHE_VERSION] + [[str(p.resolve()), p.stat().st_size, p.stat().st_mtime_ns] for p in roms]
            + [hashlib.sha256(path.read_bytes()).hexdigest() for path in (looks.NAMES_FILE, pack.PACK_IDS_FILE)]
            + [game_layout.current().name])
+    from core.equipment.exclusives.models import MODEL_FILE, active_base
+    if active_base():
+        key.extend([active_base(), hashlib.sha256(MODEL_FILE.read_bytes()).hexdigest()])
     name = hashlib.sha256(json.dumps(key).encode()).hexdigest()[:16]
     path = (cache_dir or default_cache_dir()) / f"mhgen_pack_{name}.json"
     if path.is_file():

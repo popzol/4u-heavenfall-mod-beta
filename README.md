@@ -24,22 +24,22 @@ Heavenfall Beta moves the menus of the bottom screen to the top screen, locks on
 | **Steam Deck** (Azahar) | [The web installer or the Linux script](docs/install/steam_deck.md) |
 | **A real 3DS or New 3DS** (custom firmware) | [The Heavenfall Launcher app](docs/install/3ds.md) |
 
-On every platform you need **your own decrypted copy of Monster Hunter 4 Ultimate** (European or American). The Android app and the PC port also need its update:
+You need **your own decrypted copy of Monster Hunter 4 Ultimate** (European or American); on an emulator, Monster Hunter 4G can take its place (below). The Android app and the PC port also need the update:
 
 | | European game | American game |
 |---|---|---|
 | **Android app and PC port** | with the **European** 1.1 update (some programs show it as 1.1.0) | with the **American** 1.1 update (some programs show it as 1.3.0) |
 | **Emulator, web installer and 3DS** | the update is optional | the update is optional |
 
-The game and its update must be of the same region. **If the European game never started in the Android app 1.2.0**, update the app to 1.3.0 and let it build the game's code once more; your save stays.
+The game and its update must be of the same region. **If the European game never started in the Android app 1.2.0**, update the app to 1.3.0 or newer and let it build the game's code once more; your save stays.
 
 With an emulator (Azahar or Citra, through the program or the web installer), **your own decrypted Monster Hunter 4G 1.2 (Rev 1)** (the Japanese game) works too: the installer asks its language, English with Klark231's translation, which the mod brings by itself (you do not install his patch: if it is installed in the emulator, the program takes it out and keeps a copy, and the web installer asks you to uninstall it), or Japanese. The Heavenfall app and the 3DS launcher take only Monster Hunter 4 Ultimate. **Your own decrypted copy of Monster Hunter XX** (Japanese) is optional: with it, Layered Gear also has XX's looks and the Jukebox XX's songs. You can dump your games from a cartridge or a 3DS with custom firmware ([how to dump your games](https://3ds.hacks.guide/dumping-titles-and-game-cartridges.html)).
 
-> **Status:** Beta. It works with **Azahar** and **Citra** on PC, with the PC port (no emulator), with **Azahar** or the Heavenfall app on Android, and on a real 3DS through the launcher (without Single Screen Mode, which is for emulators only). It has not been tried on a real Steam Deck yet.
+> **Status:** Beta. It works with **Azahar** and **Citra** on PC, with the PC port (no emulator), with **Azahar** or the Heavenfall app on Android, and on a real 3DS through the launcher (without Single Screen Mode). It has not been tried on a real Steam Deck yet.
 
 ## What the mod adds
 
-- **Single Screen Mode** (emulators): every menu of the bottom screen on the top screen.
+- **Single Screen Mode** (not on a 3DS): every menu of the bottom screen on the top screen.
   In Guild Card Awards, use the D-pad to select a category and press A to open it.
   When a medal shows the A prompt, press A to view its scroll and B to return to the medal.
   In chat, press Right from the second column, then Up or Down and A to choose a command.
@@ -60,10 +60,15 @@ With an emulator (Azahar or Citra, through the program or the web installer), **
   songs* page, on the web installer or in the Android app (not on a 3DS).
 - **A smaller HUD**, from 90% to 50%.
 - **Layered Gear** at the Smithy: wear the look of any armor, weapon or Felyne gear over your own, with Monster Hunter XX's looks too, and the Wyporium's Rare Materials Exchange. Every item box puts on the looks you own, and its Sets line holds the game's Equipment Sets, Layered Sets and Combined Sets (an equipment set with a Layered Set, put on together). Your Guild Card shows your looks. Mod Settings can hide it for a character.
+- **Edit Character** and **Edit Palico**, in Change Appearance at any item box: the character creation again, to change your hunter's name, gender, looks and voice, or your main Palico's, for free.
+- You can read Japanese players’ names, chat and Guild Cards in every build. In MH4U, tap the keyboard’s book key and choose **日本語** to type kana. If the book is grey, turn suggestions on.
+  - **かな** and **カナ** convert romaji. **ABC** types Latin letters. To leave Japanese, tap the book marked **JP** on the ABC tab and choose a language. Reopening starts on the ordinary keyboard.
+  - Type a word in kana and press **変換** to choose kanji. Try **かり** for **狩り**. If a long phrase is missing, convert one word at a time.
+  - With enough memory, the keyboard uses the dictionary of your Monster Hunter XX if you added it. Without that game, it offers common words, names, places and hunting phrases.
 - **Display options**: 3D, glow and blur off, frame rate, field of view and more.
 - **Cheats**, off unless you tick **Enable cheats** when installing (on a 3DS: the launcher's More > Cheats): damage multipliers (dealt and taken), faster gathering, Capture Guru and Autotracker always on, quicker flex, sharpening and quest end, and more. Never play in multiplayer with cheats without telling the other hunters.
 
-**Your save stays MH4U's.** The game still reads and writes MH4U's own save files, and once it has saved with room on the SD card they hold nothing MH4U does not know; what only Heavenfall Beta has (Layered Gear and its sets, your settings, the Jukebox) is kept in files of its own beside them. There is nothing to do: you can play MH4U in between, and saves made with the earlier Beta carry on, with the original kept as a backup. [Playing MH4U without the mod](docs/back_to_mh4u.md) takes a few clicks, on a 3DS too.
+**Your save stays in the original game.** You can [play without Heavenfall](docs/back_to_mh4u.md) and come back later. Keep the extra files beside your save, including your Layered Gear, settings and Jukebox.
 
 Change most options during play on the third page of the START menu under **Mod Settings**. In **Interface → Menus**, each hunter can turn **Quest Stars** on or off. The emulator installers also let you leave quest stars out under **Options → Other / QoL**.
 

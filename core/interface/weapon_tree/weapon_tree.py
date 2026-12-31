@@ -211,6 +211,9 @@ def patch_weapon_tree(code: bytes, layout: Layout | None = None, message_base: i
     save_base.place(out, layout)
     layout.place(out, CODE)
     layout.place(out, DATA, data_block(settings, message_base))
+    from core.equipment.exclusives.models import active_base
+    if not active_base():
+        layout.place(out, "exclusive_tree_ids", bytes(96))
     layout.reserve(out, STATE)
     layout.reserve(out, PRELOAD)
     layout.reserve(out, OPTIONS_STATE)      # Skip Forging Scene's value (weapon_tree.c scene_start)

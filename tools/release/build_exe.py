@@ -116,6 +116,10 @@ RESOURCES = ASSET_FOLDERS + (
     "monsters/shogun_ceanataur/em020/static.c",   # his module data's writes (em020/statics.py)
     "monsters/malfestio/em079/static.c",     # the same (em079/statics.py)
     "native/lib",                   # the native kernels' library
+    "interface/japanese_text/glyphs.bin",
+    "interface/japanese_text/kanji.bin",
+    "interface/japanese_text/SudachiDict.txt",
+    "interface/japanese_text/OFL.txt",
     "interface/mh4g_english",       # MH4G's English translation: its index and data (interface/mh4g_english/)
 )
 # Files outside the package, to the bundle's top (where the modules that use them look: the checkout's top).

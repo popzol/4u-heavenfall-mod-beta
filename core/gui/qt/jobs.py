@@ -29,6 +29,7 @@ class InstallRequest:
     title: str                # the folder's name: the title of the player's game (European, American or MH4G)
     replace_unknown: bool = False
     xx_rom: Path | None = None   # MH XX's ROM, when the settings need it (Settings.needs_xx)
+    other_rom: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -89,7 +90,7 @@ def request_from_state(state, settings, kind: str, replace_unknown: bool = False
     title = mod_title_for(state.rom_path, lambda candidate: read_marker(folder_of(candidate)) is not None)
     xx_rom = Path(state.xx_rom_for(settings)) if state.xx_rom_for(settings) else None
     return InstallRequest(Path(state.rom_path), settings, kind, state.console, target_of(title), title,
-                          replace_unknown, xx_rom)
+                          replace_unknown, other_rom=state.other_rom_for(settings), xx_rom=xx_rom)
 
 
 def install_folder(request: InstallRequest) -> Path:
@@ -225,6 +226,33 @@ def move_saves(request: InstallRequest, move: Callable[..., object] | None = Non
     return moved_notices(done, found.region, edition().name)
 
 
+def bring_event_quests(request: InstallRequest, bring: Callable[..., int] | None = None) -> tuple:
+    """An edition with a save of its own, once the mod is installed: the event quests downloaded in MH4U's save that the
+    own one lacks come into it (core/save/downloads.py). Not on the 3DS, whose app brings them (its saves are
+    encrypted). With an emulator running they wait for the next install or update, and the player is told. A failure
+    never stops the install; it comes back as a notice."""
+    from core.app.edition import edition
+    if request.console or not edition().own_save:
+        return ()
+    from core.gui.strings import EVENT_QUESTS_BROUGHT, EVENT_QUESTS_FAILED, EVENT_QUESTS_WAIT
+    name = edition().name
+    try:
+        from core.save.backup import BackupStore, default_root
+        from core.save.downloads import bring_downloads, missing
+        from core.save.store import installed_store, running_emulators
+        found = installed_store(request.target)
+        if found is None or not missing(found):
+            return ()
+        running = ", ".join(running_emulators())
+        if running:
+            return (lambda language: EVENT_QUESTS_WAIT.format(language, name=name, emulators=running),)
+        count = (bring or bring_downloads)(found, BackupStore(default_root()))
+    except Exception as error:      # noqa: BLE001 - the downloads never stop an install
+        reason = str(error)
+        return (lambda language: EVENT_QUESTS_FAILED.format(language, name=name, reason=reason),)
+    return (lambda language: EVENT_QUESTS_BROUGHT.format(language, name=name, count=count),)
+
+
 def moved_notices(done, region: str, product: str) -> tuple:
     """What to say after a move (`move_in.Move`): the slots brought (one hunter or several) and each slot kept as it
     was, naming the game whose save it is (MH4G's for its region, B385)."""
@@ -258,13 +286,14 @@ def run_install(request: InstallRequest, report) -> InstallOutcome:
     from core.install.build import build
     notices = save_snapshot(request) + migrate_saves(request) + move_saves(request)
     result = build(request.rom, request.settings, console=request.console, kind=request.kind,
-                   progress=report.progress, stage=report.stage, xx_rom=request.xx_rom)
+                   progress=report.progress, stage=report.stage, xx_rom=request.xx_rom, other_rom=request.other_rom)
     code = result.checksum.code if result.checksum else ""
     settings = request.settings.for_console() if request.console else request.settings
     report.stage("install")
     songs = copy_mod(request, result.output_dir, result.seed, code, settings.to_dict(), report.progress,
                      result.mod_title)
     discard_build(request, result.output_dir)
+    notices += bring_event_quests(request)
     notices += put_back_kept(request) + english_patch(request) + songs_notice(songs)
     report.stage("done")
     return InstallOutcome(install_folder(request), result.seed, code, result, notices)

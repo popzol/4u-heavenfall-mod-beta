@@ -20,8 +20,8 @@ def _tiles(layout: Layout):
     return tiles
 
 
-def awards_table(layout: Layout, screen: int, index: dict[str, int]) -> bytes:
-    """Match by category, not by file order. Keep the native colours for restoring the previous selection."""
+def awards_table(layout: Layout, screen: int, index: dict[str, int]) -> tuple[bytes, tuple[int, int]]:
+    """Return the category table and the two hashes the frame must find outside the placement index."""
     from core.interface.button_icons.art import SHEET_CELLS, SHEET_SIZE
     from core.interface.single_screen.layout.single_screen import SETTINGS_FILE
     settings = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
@@ -34,7 +34,8 @@ def awards_table(layout: Layout, screen: int, index: dict[str, int]) -> bytes:
     names = ("ui505_10P", "ui505_paper_all", "ui505_guild_bg", hint["group"], hint["group"] + "_icon")
     # The existing Toggle Display hint crops a one-pixel border from the button cell.
     x, y, _, _ = SHEET_CELLS["A"]
-    data += struct.pack("<5I4f", *(name_hash(n) for n in names), *hint["icon"]["region"][:2],
+    hashes = [name_hash(n) for n in names]
+    data += struct.pack("<5I4f", *hashes, *hint["icon"]["region"][:2],
                         (x + 1) / SHEET_SIZE[0], (y + 1) / SHEET_SIZE[1])
     for tile in _tiles(layout):
         category = layout.find(tile.name.replace("ui502_b_", "ui502_"))
@@ -49,4 +50,4 @@ def awards_table(layout: Layout, screen: int, index: dict[str, int]) -> bytes:
     for i in range(frames):
         light = (1 + math.cos(math.tau * i / frames)) / 2
         data += bytes(round(a + (b - a) * light) for a, b in zip(glow["low"], glow["high"], strict=True))
-    return bytes(data)
+    return bytes(data), (hashes[0], hashes[3])  # award_names.scroll and .hint

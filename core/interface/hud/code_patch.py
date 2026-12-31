@@ -103,9 +103,9 @@ POINT_CALLS = {POINT_CALL: (AREA_POINT, "minimap_point"),
 # Literal pool of FUN_00b98454 (only read there): face x = START + STEP * progress.
 MOUNT_FACE_FLOATS = {0xB987D4: -98.0, 0xB987D8: 45.0}
 # Literal pool of FUN_00b9d0f0 (only read there), which places the sharpness group (ui202_kireaji) through
-# FUN_00b972d8 by the HUD's gauge mode (byte 0xA8 of 0x108260C): the group's x for mode 1 (-20: the Gunlance's shells,
-# the Charge Blade's phials) and mode 2 (-34); and the place FUN_00b972d8 adds to a slot's run-time offset instead,
-# when FUN_00b84f38 asks for it: (-41, -2), its x -61 in mode 1, -75 in mode 2. The group is a root, so no null of
+# FUN_00b972d8 by the HUD's gauge mode (byte 0xA8 of 0x108260C: the Wystones taken to the quest): the group's x for
+# mode 1 (-20) and mode 2 (-34); and the place FUN_00b972d8 adds to a slot's run-time offset instead, when
+# FUN_00b84f38 asks for it: (-41, -2), its x -61 in mode 1, -75 in mode 2. The group is a root, so no null of
 # the layout scales what the code writes there.
 SHARPNESS_SLIDE_FLOATS = {0xB9D210: -41.0, 0xB9D214: -2.0, 0xB9D220: -61.0, 0xB9D224: -20.0, 0xB9D228: -75.0,
                           0xB9D22C: -34.0}

@@ -20,8 +20,8 @@
     "edge_margin": 2,
     "half_margin": 4,
     "dead_zone": 30,
-    "keep_centred": ["ui000_*", "ui005_*", "ui010_*", "ui013_assign", "ui036_yazi01", "ui038_*", "ui409_*", "ui430_*", "ui443_midasi", "ui443_list", "ui443_cur", "ui495_*", "ui496_*", "ui50[2-5]_*", "ui520_*", "ui521_*", "ui540_*", "ui541_*", "ui7*", "ui804_title", "ui805_u_title", "ui9*"],
-    "sides": {
+    "keep_centred": ["hf_bs_back", "hf_bs_closed", "hf_bs_info", "hf_bs_switches", "hf_bs_model_switches", "hf_bs_rules", "ui000_*", "ui005_*", "ui010_*", "ui013_assign", "ui036_yazi01", "ui038_*", "ui409_*", "ui430_*", "ui443_midasi", "ui443_list", "ui443_cur", "ui495_*", "ui496_*", "ui50[2-5]_*", "ui520_*", "ui521_*", "ui540_*", "ui541_*", "ui7*", "ui804_title", "ui805_u_title", "ui9*"],
+    "sides": {"hf_bs_list": "left", "hf_bs_cursor": "left", "hf_bs_stage": "left", "hf_bs_list_hints": "left", "hf_bs_title": "left", "hf_bs_head": "left", "hf_bs_info_hints": "left", "hf_bs_model_hints": "left", "hf_bs_streak": "right", "hf_bs_tally": "right", "hf_bs_story": "right", "hf_bs_info_tabs": "right", "hf_bs_model_tabs": "right", 
       "ui020_subwaku00": "right",
       "ui020_subwaku01": "right",
       "ui020_subwaku02": "right",

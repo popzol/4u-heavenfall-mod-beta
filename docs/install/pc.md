@@ -6,19 +6,21 @@ The PC port plays Heavenfall Beta on Windows (and Linux through Proton) with no 
 
 ## What you need
 
-1. Your own decrypted copy of the **European or American** Monster Hunter 4 Ultimate (a `.3ds`, `.cci` or `.cxi` file) and of its **1.1 update** (a `.cia` file, or the update installed in the emulator), both of the same region. It is the game's only update; some programs show it as version 1.1.0 (European) or 1.3.0 (American). Monster Hunter 4G is not supported by the port.
+1. Your own decrypted copy of the **European or American** Monster Hunter 4 Ultimate (a `.3ds`, `.cci` or `.cxi` file) and of its **1.1 update** (a `.cia` file, or the update installed in the emulator), both of the same region. It is the game's only update; some programs show it as version 1.1.0 (European) or 1.3.0 (American). The port always plays Monster Hunter 4 Ultimate.
 2. Optionally, your own decrypted copy of Monster Hunter XX (Japanese): Layered Gear then has its looks too.
-3. An internet connection: the installer downloads the port from https://github.com/popzol/Heavenfall-Ports-recomp/releases/latest.
+3. An internet connection to download the [latest PC port](https://github.com/popzol/Heavenfall-Ports-recomp/releases/latest).
 4. Free space for the port and the code it makes at its first start, and for a copy of the game next to it, unless the port is on the same disk as your game files and you choose **Link** (the game then uses almost none).
 
 ## Installing
 
-1. Open the Heavenfall Beta Installer (see [the Windows program](windows.md)) and, at the top, choose **PC port**.
-2. On the Install page, choose the folder to install the port in: a new or empty folder (the installer downloads the port there), or the folder of a port you already have (the one with `MH4UHeavenfallPC.exe`).
-3. The installer looks for the game and its update by itself; if it cannot find them, it asks you to pick each file. It says what is wrong with a file that does not fit, and refuses a game and an update of different regions. When it finds both the European and the American game with their updates, the **Game version** buttons let you choose which one the port plays: it starts on the region of the save you played last in your emulators, and keeps your choice.
-4. Choose how they go into the port's folder: **Link** (no extra space; only when the port is on the same disk as your files) or **Copy** (separate files; the installer shows the space they take). Choosing the other one later and installing again changes them.
-5. Choose the options the port has: Single Screen Mode and HUD size, Layered Gear, the Jukebox and the others. Options that belong to the emulator, such as Aspect Ratio, are not shown: the port has its own window.
-6. Press **Install**. The installer downloads the port when the folder has none, puts the game in the `MH4U` folder inside it, makes the mod and shows the progress. Then start `MH4UHeavenfallPC.exe`.
+Open the [Heavenfall Beta Installer](windows.md) and choose **PC port**. On **Install**, follow these steps.
+
+1. Choose MH4U and its 1.1 update. If the installer finds both pairs, **Game version** lets you switch regions. It starts with the region of your last emulator save and remembers your choice.
+2. Add Japanese Monster Hunter XX if you want its looks in Layered Gear.
+3. Choose a new or empty folder, or the folder containing `MH4UHeavenfallPC.exe`. Choose **Link** to save space on the same disk or **Copy** for separate game and update files.
+4. Choose whether to use your emulator's HD pack and save.
+
+Check **Options** for Single Screen Mode, HUD size and other settings. Press **Install**. The installer downloads the port if needed, sets up the game and makes the mod. Then start `MH4UHeavenfallPC.exe`.
 
 ## The HD pack and your save
 
@@ -28,9 +30,11 @@ The PC port plays Heavenfall Beta on Windows (and Linux through Proton) with no 
 
 ## Updating
 
-The port updates itself and the mod when it starts. The installer never updates a port that is already installed: press **Install** again only to change the options or to repair it.
+The port updates itself and the mod when it starts. Press **Update** in the installer after adding or removing a game or changing options.
 
 ## Good to know
 
+- When changing regions, leave room for both copies until the new game is ready. If another program has a file open, close it and try again.
+- If the port cannot set up the new game, the installer restores your previous files and options. If it cannot put a file back, the message tells you where to find the backup.
 - The game files in the port's folder are your own copy: keep them to yourself and never share them.
 - The port keeps its saves apart from the emulator's.

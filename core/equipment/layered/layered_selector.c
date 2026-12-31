@@ -339,6 +339,29 @@ int known_armor(u32 part, u32 female, u32 model)
     return model == NO_ARMOR || find_set(part, female, model, &catalog) >= 0;   /* NO_ARMOR: the game's own body */
 }
 
+/* ../exclusives/online.py looks_table, 0-ended: a row with both bits has the two numbers of one look, MH XX's | the
+   game's own << 10 | the parts of armor (a bit each; none: a Palico's) << 20 */
+extern const u32 exclusives_online_looks[];
+#define LOOK_TWIN (3u << 26)
+
+u32 look_twin(u32 parts, u32 model)
+{
+    for (const u32 *at = exclusives_online_looks; *at; at++) {
+        u32 xx = *at & 0x3FF, own = *at >> 10 & 0x3FF, of = *at >> 20 & 31;
+        if ((*at & LOOK_TWIN) == LOOK_TWIN && (parts ? of & parts : !of) && (model == xx || model == own))
+            return model == xx ? own : xx;
+    }
+    return 0;
+}
+
+u32 armor_here(u32 part, u32 female, u32 model)
+{
+    if (known_armor(part, female, model))
+        return model;
+    model = look_twin(1 << part, model);
+    return model && known_armor(part, female, model) ? model : 0;
+}
+
 int known_weapon(u32 index, u32 model)
 {
     for (u32 c = 0; c < 2; c++) {
@@ -366,13 +389,12 @@ static u32 preview_model(u32 index, u32 model)
     return model;
 }
 
-/* `st` without the looks this build lacks. */
+/* `st` in this build's numbers, without the looks it lacks. */
 static void keep_known(struct layered_state *st)
 {
     for (u32 part = 0; part < 5; part++)
         for (u32 female = 0; female < 2; female++)
-            if (st->armor[part][female] && !known_armor(part, female, st->armor[part][female]))
-                st->armor[part][female] = 0;
+            st->armor[part][female] = armor_here(part, female, st->armor[part][female]);
     for (u32 index = 0; index < CLASSES; index++)
         if (st->weapon[index] && !known_weapon(index, st->weapon[index]))
             st->weapon[index] = 0;
@@ -511,24 +533,47 @@ static u32 dye_rgba(u32 c)
            0xFF000000u;
 }
 
-/* The own colour (RGBA) of the look `model` on `part` for that gender: its set's in the first catalog wearing it
-   (MH4U's first, find_set), or 0 when no set knows it. */
-static u32 own_colour(u32 part, u32 female, u32 model)
+/* The first set wearing this model on this part for this gender (MH4U first). */
+static u32 palette_entry(u32 part, u32 female, u32 model)
 {
     u32 catalog;
     int pos = find_set(part, female, model, &catalog);
     if (pos < 0)
-        return 0;
+        return NO_COLOUR;
     const struct catalog *k = &D->catalogs[catalog];
     if (!k->colours_offset || !D->palette)
-        return 0;
+        return NO_COLOUR;
     const u8 *palette = layered_data + D->palette;
     u32 count = D->palette_count, entry = layered_data[k->colours_offset + pos];
     if (entry != NO_COLOUR && entry >= count)    /* a set whose parts or genders differ: its record */
         entry = ((const struct colours *)(palette + count * 3))[entry - count].entry[part][female];
+    return entry;
+}
+
+/* The catalog and palette are immutable for this build. Keep enough entries for a full
+   party, each a nonzero u16 model and its palette byte together in one word. The caller
+   still chooses the live look and dye and checks the loaded model every time. */
+extern volatile u32 layered_palette_cache[5][2][REMOTE_ENTRIES];
+
+static u32 own_colour(u32 part, u32 female, u32 model)
+{
+    volatile u32 *recent = layered_palette_cache[part][female];
+    u32 entry;
+    for (u32 i = 0; i < REMOTE_ENTRIES; i++) {
+        u32 value = recent[i];
+        if ((value >> 8) == model) {
+            entry = value & 0xFF;
+            goto found;
+        }
+    }
+    entry = palette_entry(part, female, model);
+    for (u32 i = REMOTE_ENTRIES - 1; i; i--)
+        recent[i] = recent[i - 1];
+    recent[0] = (model << 8) | entry;
+found:
     if (entry == NO_COLOUR)
         return 0;
-    const u8 *rgb = palette + entry * 3;
+    const u8 *rgb = layered_data + D->palette + entry * 3;
     return rgb[0] | rgb[1] << 8 | rgb[2] << 16 | 0xFF000000u;
 }
 

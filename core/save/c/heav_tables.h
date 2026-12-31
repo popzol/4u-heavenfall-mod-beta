@@ -45,6 +45,16 @@
 #define HF_HEAV_TAIL_VERSION 1u
 #define HF_HEAV_TAIL_HEADER 8u
 #define HF_HEAV_EXPEDITION_DATA 0x10cu
+#define HF_HEAV_GUILD_DATA 0x134u
+#define HF_HEAV_INBOX_DATA 0x158u
+#define HF_HEAV_SHARED 3u
+#define HF_HEAV_SHARED_SIZE 0x42000u
+#define HF_HEAV_INBOX_ROWS_AT 0x3f2f8u
+#define HF_HEAV_INBOX_ROW 0x24u
+#define HF_HEAV_POOL_FIELD 0x16u
+#define HF_HEAV_COMBO_ROWS 0xa8u
+#define HF_HEAV_COMBO_PLACES 0xffu
+#define HF_HEAV_LEARNED_MASK 7u
 #define HF_HEAV_NOTHING 0u
 #define HF_HEAV_APPENDED 1u
 #define HF_HEAV_ALREADY 2u
@@ -59,6 +69,10 @@
 #define HF_HEAV_TAIL 9u
 #define HF_HEAV_REGION 0xau
 #define HF_HEAV_EXPEDITION 0xbu
+#define HF_HEAV_GUILD 0xcu
+#define HF_HEAV_INBOX 0xdu
+#define HF_HEAV_LEARNED 0xeu
+#define HF_HEAV_ORDER 0xfu
 #define HF_HEAV_NONE 0u
 #define HF_HEAV_COPY 0u
 #define HF_HEAV_BOX 1u
@@ -93,6 +107,69 @@
     X(1u, 168u) \
     X(2u, 179u) \
 
+/* gameplay/felyne_save's stash (heav.py STASH_AT) */
+#define HF_HEAV_STASH_AT 0x12518u
+#define HF_HEAV_STASH_MARK 0x5046u
+#define HF_HEAV_STASH_ENTRIES 42u
+
+/* X(Felyne type, piece): below the counts, with no file in MH4U (heav.py felyne_lacked) */
+#define HF_HEAV_FELYNE_LACKED(X) \
+    X(0u, 63u) \
+    X(0u, 64u) \
+    X(0u, 65u) \
+    X(0u, 156u) \
+    X(0u, 157u) \
+    X(0u, 158u) \
+    X(0u, 164u) \
+    X(1u, 63u) \
+    X(1u, 64u) \
+    X(1u, 151u) \
+    X(1u, 157u) \
+    X(1u, 161u) \
+    X(1u, 163u) \
+    X(2u, 68u) \
+    X(2u, 69u) \
+    X(2u, 71u) \
+    X(2u, 160u) \
+    X(2u, 161u) \
+    X(2u, 164u) \
+    X(2u, 171u) \
+
+#define HF_HEAV_FELYNE_CODES(X) \
+    X(2u, 68u, 48u) \
+    X(2u, 69u, 49u) \
+    X(2u, 71u, 50u) \
+    X(2u, 160u, 51u) \
+    X(2u, 161u, 52u) \
+    X(2u, 164u, 53u) \
+    X(2u, 171u, 54u) \
+    X(2u, 76u, 55u) \
+    X(2u, 167u, 56u) \
+    X(0u, 63u, 48u) \
+    X(0u, 64u, 49u) \
+    X(0u, 65u, 50u) \
+    X(0u, 156u, 51u) \
+    X(0u, 157u, 52u) \
+    X(0u, 158u, 53u) \
+    X(0u, 164u, 54u) \
+    X(0u, 71u, 55u) \
+    X(0u, 161u, 56u) \
+    X(1u, 63u, 48u) \
+    X(1u, 64u, 49u) \
+    X(1u, 151u, 50u) \
+    X(1u, 157u, 51u) \
+    X(1u, 161u, 52u) \
+    X(1u, 163u, 53u) \
+    X(1u, 160u, 55u) \
+
+/* The file of a row of the main edition alone (heav.py Field.main): a build compiled with
+ * HF_HEAV_NO_MAIN (Heavenfall Beta's game) holds only the row's number, as another build's */
+#ifdef HF_HEAV_NO_MAIN
+#define HF_HEAV_MAIN(file) 0u
+#else
+#define HF_HEAV_MAIN(file) file
+#endif
+
 /* X(file, kind, at, count, stride, groups, group_stride, first, rule, strip), in the order of
  * core/save/heav.py FIELDS (an entry's field is its row + 1; file 0: a number another build holds) */
 #define HF_HEAV_FIELDS(X) \
@@ -115,6 +192,19 @@
     X(HF_EXTRAS_USER, HF_HEAV_TAIL, 0x139f8u, 1u, 0x0u, 1u, 0x0u, 0u, HF_HEAV_COPY, 1u) /* records tail */ \
     X(HF_EXTRAS_CARD, HF_HEAV_REGION, 0x784f8u, 1u, 0x0u, 1u, 0x0u, 0u, HF_HEAV_COPY, 1u) /* mark region */ \
     X(HF_EXTRAS_USER, HF_HEAV_EXPEDITION, 0xe8b0u, 3u, 0x108u, 1u, 0x0u, 0u, HF_HEAV_COPY, 1u) /* expedition records */ \
+    X(HF_HEAV_MAIN(HF_EXTRAS_USER), HF_HEAV_GUILD, 0xdcb0u, 10u, 0x130u, 1u, 0x0u, 0u, HF_HEAV_COPY, 1u) /* guild quests apart: registered */ \
+    X(HF_HEAV_MAIN(HF_EXTRAS_USER), HF_HEAV_GUILD, 0x138c8u, 1u, 0x130u, 1u, 0x0u, 0u, HF_HEAV_COPY, 1u) /* guild quest apart: sent */ \
+    X(HF_HEAV_MAIN(HF_EXTRAS_CARD), HF_HEAV_GUILD, 0x72118u, 50u, 0x130u, 1u, 0x0u, 0u, HF_HEAV_COPY, 1u) /* guild quests apart: pool */ \
+    X(HF_HEAV_MAIN(HF_HEAV_SHARED), HF_HEAV_INBOX, 0x3b798u, 50u, 0x130u, 1u, 0x0u, 0u, HF_HEAV_COPY, 1u) /* guild quests apart: inbox */ \
+    X(HF_HEAV_MAIN(HF_EXTRAS_USER), HF_HEAV_LEARNED, 0x13bu, 1u, 0x0u, 1u, 0x0u, 0u, HF_HEAV_COPY, 1u) /* combinations learned */ \
+    X(HF_HEAV_MAIN(HF_EXTRAS_USER), HF_HEAV_ORDER, 0xcb9eu, 2u, 0xffu, 1u, 0x0u, 0u, HF_HEAV_COPY, 1u) /* combo list orders */ \
+
+/* X(kind, byte, bits): the marks Heavenfall Beta's game leaves in MH4U's files (heav.py BETA_KEPT) */
+#define HF_HEAV_BETA_KEPT(X) \
+    X(HF_HEAV_MARKS, 649u, 0x2fu) \
+    X(HF_HEAV_REGION, 140u, 0x2du) \
+    X(HF_HEAV_REGION, 290u, 0x2du) \
+    X(HF_HEAV_REGION, 440u, 0x2du) \
 
 /* X(new species, its host): the expedition records' species MH4U lacks and the species each is
  * copied from (heav.py hosts) */

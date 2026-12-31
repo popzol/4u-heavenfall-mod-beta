@@ -20,8 +20,8 @@ SEAMLESS_COOP = "seamless_coop"
 # post member by member and the ticket's. After seamless co-op's blocks, so that no block of another feature moves;
 # its data block holds what else the build has and the quests' filters (caravan_net.c struct caravan_net_data)
 CARAVAN_NET = "caravan_net"
-CARAVAN_NET_DATA_SIZE = 40
-CARAVAN_NET_STATE_SIZE = 56
+CARAVAN_NET_DATA_SIZE = 76
+CARAVAN_NET_STATE_SIZE = 188
 # Village story cutscenes played together online (gameplay/story_cutscenes/story_cutscenes.py; docs/gameplay/
 # quest_cutscenes_online.md, "As built"): one block of the glue, the state machine, the message 0x4E and the
 # hooks' stubs; after the Caravan's network part (whose receive hook it goes on to and whose bit it reads), so
@@ -60,7 +60,7 @@ EVERWOOD_LISTS_SIZE = 3 * (23 + 14 + 13) * 8
 # ... and the entries one list may hold with the two draw readers of everwood_draw.c (their stack arrays)
 EVERWOOD_LIST_ROOM = 48
 ULTIMATE = "ultimate"
-ULTIMATE_DATA_SIZE = 8 + 24 * 16 + 4 * 128 + 4
+ULTIMATE_DATA_SIZE = 8 + 24 * 16 + 4 * 256 + 4
 ULTIMATE_STATE_SIZE = 44
 # ... and the chord's window and the ring's recharge as the Debug menu sets them (ultimate.h struct ult_tune; zero in
 # every build without the menu: the data block's)
@@ -81,8 +81,8 @@ LAYERED_SETS = "layered_sets"
 LAYERED_SETS_IMAGE_SIZE = 0x2000
 LAYERED_SETS_STATE_SIZE = 0x28
 # The Long Sword's move (gameplay/ultimate/long_sword/long_sword.py): its data block (long_sword.c struct
-# long_sword_data): the header, six actions of 88 bytes, seven attack records, 32 transition records
-LONG_SWORD_DATA_SIZE = 20 + 88 * 6 + 0x28 * 7 + 22 * 32
+# long_sword_data): the header, six actions of 84 bytes, seven attack records, 32 transition records
+LONG_SWORD_DATA_SIZE = 20 + 84 * 6 + 0x28 * 7 + 22 * 32
 # ... its state (long_sword.c struct ls_state): the console's own hunter's action of ours, for its camera shake
 LONG_SWORD_STATE_SIZE = 4
 # ... and its MH XX effects (long_sword/xx_effects.py): a copy of the class's effect list (the path table's word 9):
@@ -98,6 +98,13 @@ DUAL_BLADES_STATE_SIZE = 4 * 56 + 20 + 32  # player slots, local evade and charg
 DUAL_BLADES_FX_LISTS = 9
 DUAL_BLADES_FX_PATH = 26
 DUAL_BLADES_FX_SIZE = 4 * (8 + DUAL_BLADES_FX_LISTS + 2) + DUAL_BLADES_FX_PATH * (8 + DUAL_BLADES_FX_LISTS)
+# Charge Blade (charge_blade.c): numbers, camera keys and shakes, effects, the hit's shapes and record, the list.
+CHARGE_BLADE_DATA_SIZE = 60 + 18 * 8 + 2 * 12 + 4 * 56 + 2 * 0x28 + 0x28 + 176
+CHARGE_BLADE_STATE_SIZE = 4 * 40 + 32  # player slots and charge_zoom
+# Charge Blade list 16 (charge_blade/xx_effects.py): 29 native paths, the move's paths and two null words.
+CHARGE_BLADE_FX_LISTS = 6
+CHARGE_BLADE_FX_PATH = 28
+CHARGE_BLADE_FX_SIZE = 4 * (29 + CHARGE_BLADE_FX_LISTS + 2) + CHARGE_BLADE_FX_PATH * (29 + CHARGE_BLADE_FX_LISTS)
 # The Insect Glaive's move (gameplay/ultimate/insect_glaive/insect_glaive.py): its data block (insect_glaive.c struct
 # insect_glaive_data): three motions, action numbers, 8 transitions, the charge zoom's settings, the Speed curve and the
 # launch flash (its placement, frames, mask and list, a copy per count)
@@ -134,7 +141,7 @@ BETA_SIDECAR = "beta_sidecar"
 # options), either edition's: the reader's code and its state (launcher_files.c struct launcher_files_state)
 LAUNCHER_FILES = "launcher_files"
 LAUNCHER_FILES_STATE_SIZE = 0x11C
-BETA_SIDECAR_STATE_SIZE = 0x1FC + 64 * 16
+BETA_SIDECAR_STATE_SIZE = 0x1FC + 32 * 16 + 3 * (72 + 596) + 4 + 0x600 // 8
 BETA_SIDECAR_CARD_SIZE = 2 * 0x5000 + 16      # the two card images, and the read's sentinel (beta_sidecar.c read_file)
 # The Cheats group's gate on a 3DS title (interface/mod_settings/mod_options.py): what the title has read of the
 # launcher's flag file (mod_options.c struct cheats_allowed). Its variable goes
@@ -172,7 +179,7 @@ FOG_DEBUG_STATE_SIZE = 296
 # windows and texts) and its state (struct debug_menu_state). Only a build with the option places them: its blocks go
 # after every product block and its variable after the fog control's, so they move no product address.
 ULTIMATE_DEBUG = "ultimate_debug"
-ULTIMATE_DEBUG_DATA_SIZE = 28 + 4 * 8 + 2 * 8 * 8 + 8
+ULTIMATE_DEBUG_DATA_SIZE = 36 + 4 * 8 + 2 * 8 * 8 + 8
 ULTIMATE_DEBUG_STATE_SIZE = 4
 MONSTER_DEBUG = "monster_debug"
 # The diagnostics block (diagnostics/trio_diag.py): the rings of voice starts, hits and aims, their hook stubs and the
@@ -218,7 +225,11 @@ MEMORY_DIAG_STUBS_SIZE = MEMORY_DIAG_THUNK_SIZE + MEMORY_DIAG_STUBS * MEMORY_DIA
 MEMORY_BOOT = "memory_boot"
 MEMORY_BOOT_ROWS, MEMORY_BOOT_HEAPS = 2, 9
 MEMORY_BOOT_ROWS_SIZE = MEMORY_BOOT_ROWS * 4 * (3 + MEMORY_BOOT_HEAPS)
-PACKED_FIRST = (MEMORY_BOOT,)
+# Movie packet buffer guard (game/executable/movie_guard.py; docs/bugs/B1001-B1050.md B1023): resident C+stub and its
+# three curated buffer sizes (movie_guard.c struct movie_guard_data: video, sound, linear)
+MOVIE_GUARD = "movie_guard"
+MOVIE_GUARD_DATA_SIZE = 12
+PACKED_FIRST = (MEMORY_BOOT, MOVIE_GUARD)
 # The packs (code_space.PACKS_START): each pack's slot, which
 # gives its fixed range (code_space.PACK_ROOM bytes a slot). A slot is never given to another pack and never
 # renumbered, so a pack's range never moves; a new pack takes a free slot. Each ported monster's blocks are his pack (a
@@ -249,7 +260,8 @@ PACK_SLOTS = {
 PACKED_SCENES = frozenset(PACK_SLOTS)
 # The resident blocks the game's hooks into a pack go through (code_space.Layout.hook makes an entry stub there for a
 # hook whose target is in the pack; a screen's opening hook takes two stubs' room), and their room in stubs
-HOOK_STUBS = {"port": ("port_hook_stubs", 16), "town": ("town_hook_stubs", 121)}
+# The most a run asks for the town's is 134 (every option on, on MH4U); two free
+HOOK_STUBS = {"port": ("port_hook_stubs", 17), "town": ("town_hook_stubs", 136)}
 # The save's functions, which run in the title, the town and a quest: a hook from them
 # into a pack is refused (code_space.Layout.hook), since the pack may be out while they save. (canonical entry, size)
 SAVE_FUNCTIONS = (

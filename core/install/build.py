@@ -74,12 +74,24 @@ def _game_problem(path: Path | None, label: str, wanted: str) -> str | None:
     return f"{label}: {WRONG_MHXX} (title {title})"
 
 
-def check_inputs(rom: Path | None, xx_rom: Path | None = None, need_xx: bool = False) -> list[str]:
+def other_problems(path: Path | None, japanese: bool) -> list[str]:
+    from core.app.exclusives import second_game
+    try:
+        second_game(path, "mh4g" if japanese else "mh4u")
+    except (ValueError, OSError) as exc:
+        return [str(exc)]
+    return []
+
+
+def check_inputs(rom: Path | None, xx_rom: Path | None = None, need_xx: bool = False,
+                 other_rom: Path | None = None, need_other: bool = False) -> list[str]:
     """What is wrong with the game files, one message each: MH4U must be the decrypted base game, European or
-    American (not its update, not another game); MH XX (`need_xx`: a ported monster or the models pack is on, the
-    only other game a run reads) the decrypted Japanese game."""
+    American (not its update, not another game); MH XX (`need_xx`: a ported monster or the models pack is on, for
+    the additional monsters and looks) the decrypted Japanese game."""
     from core.game.executable import titles
     problems = [_game_problem(rom, "Monster Hunter 4 Ultimate", titles.MH4U)]
+    if need_other:
+        problems.extend(other_problems(other_rom, bool(rom and titles.file_title(rom) == titles.MH4G_JPN)))
     return [problem for problem in problems if problem] + (xx_problems(xx_rom) if need_xx else [])
 
 
@@ -151,15 +163,17 @@ def clear_previous_runs(kind: str) -> None:
 
 def build(rom: Path, settings, build_dir: Path | None = None, console: bool = False,
           progress: Callable[[int, int], None] | None = None, stage: Callable[[str], None] | None = None,
-          kind: str = "install", xx_rom: Path | None = None):
+          kind: str = "install", xx_rom: Path | None = None, other_rom: Path | None = None):
     """Run the pipeline into `build_dir` (default `build/<kind>[_3ds]` in the edition's folder under the home; the
     default folders of both forms are deleted first, `clear_previous_runs`) and return its RunResult, built from the
     player's own game (the update is never read). `console`: the 3DS form (luma/ and the pack), with the emulator-only
     options at their defaults. Raises InputsError before touching anything. `xx_rom`, MH XX's, is needed when the
     settings add a ported monster or the models pack (Settings.needs_xx); an edition where it is optional
     (`Edition.xx_optional`) checks it only when one is given."""
-    problems = check_inputs(rom, xx_rom=xx_rom,
-                            need_xx=settings.needs_xx or (edition().xx_offered and xx_rom is not None))
+    from core.game.executable import titles
+    effective = settings.for_base(mh4g=titles.file_title(rom) == titles.MH4G_JPN)
+    problems = check_inputs(rom, xx_rom=xx_rom, other_rom=other_rom, need_other=settings.exclusives,
+                            need_xx=effective.needs_xx or (edition().xx_offered and xx_rom is not None))
     if problems:
         raise InputsError(problems)
     from core.app.pipeline import run
@@ -170,4 +184,4 @@ def build(rom: Path, settings, build_dir: Path | None = None, console: bool = Fa
         settings = settings.for_console()
     return run(Path(rom), build_dir, settings, stage=stage,
                progress=(lambda done, total, _report: progress(done, total)) if progress else None,
-               console=console, xx_rom=Path(xx_rom) if xx_rom else None)
+               console=console, xx_rom=Path(xx_rom) if xx_rom else None, other_rom=other_rom)

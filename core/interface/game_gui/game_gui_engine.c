@@ -89,6 +89,7 @@ typedef unsigned short u16;
 typedef unsigned char u8;
 
 #include "awards.h"
+#include "frame_slots.h"
 
 #define MAGIC 0x32454747u            /* "GGE2": the table with its name index */
 #define SHOWN 0x400u                 /* group + 0x44: shown */
@@ -129,18 +130,6 @@ typedef unsigned char u8;
 #define PAD_END 0xA4
 #define PAD_STICKS_END 0xB4         /* from PAD_END: the axes of the C-stick and of the circle pad */
 
-struct header {
-    u32 magic;
-    u32 names, targets, directs, screens, terms, blocks, entries;
-    u32 name_at, target_at, direct_at, screen_at, term_at, default_at, entry_at;
-    float centre[2];                 /* unused by the code: the build's screen centres, for the record */
-    u32 watch;                       /* a group's name hash whose + 0x44 the state copies (probes); 0: none */
-    u32 photo_at, photos;            /* the photo screens' records (struct photo_screen), then the kept hashes */
-    u32 toggle, dismiss;             /* the photo mode's raw pad bits: the settings' toggle (each record holds the one
-                                        used), those that end it */
-    u32 index_at, index_bits;        /* the name index: 2 ** index_bits u16 slots, a name's index or INDEX_EMPTY */
-    u32 awards_at;                   /* single-screen Guild Card category controls, 0 when absent */
-};
 struct name { u32 hash; u16 block, target_first, target_count, pad; };
 struct target { u32 hash; u16 direct, block; };        /* block: a part block's index, NO_BLOCK for the name's */
 struct direct { float qx, qy, bx, by; };
@@ -153,7 +142,6 @@ enum { PHOTO_OFF, PHOTO_ON, AWARD_SCROLL };
 struct photo { u32 on, muted; };       /* preview mode and the raw pad bits hidden until released */
 struct view_mode { const u8 *menu; u32 frame; };     /* the box menu FUN_00a8bb9c last ran with; the frames then */
 
-extern const u8 game_gui_table[];                      /* the block game_gui_table, the build's */
 extern struct state game_gui_state;                    /* .bss */
 extern struct photo game_gui_photo;                    /* .bss */
 extern u32 game_gui_keyboard;                          /* .bss: a keyboard's group is shown on the top screen */
@@ -240,6 +228,11 @@ static int usable(const struct header *h)
            h->index_bits && h->index_bits <= INDEX_MAX_BITS;
 }
 
+static inline u32 home_slot(u32 hash, u32 shift)
+{
+    return (hash * INDEX_MULTIPLIER) >> shift;
+}
+
 /* The name of `hash` and its index, or 0: the index probed from the hash's home slot, one slot on at a time, until
  * the name or a free slot (the build leaves at least half the slots free, so a miss, most of a scene's groups, ends
  * after a slot or two; at most every slot once). */
@@ -249,7 +242,7 @@ static const struct name *find(u32 hash, u32 *index)
     const struct name *names = AT(struct name, h->name_at);
     const u16 *slots = AT(u16, h->index_at);
     u32 mask = (1u << h->index_bits) - 1;
-    u32 at = (hash * INDEX_MULTIPLIER) >> (32 - h->index_bits);
+    u32 at = home_slot(hash, 32 - h->index_bits);
     for (u32 tries = 0; tries <= mask; tries++, at = (at + 1) & mask) {
         u32 n = slots[at];
         if (n == INDEX_EMPTY)
@@ -456,7 +449,8 @@ struct match { u8 *manager, *group; const struct name *n; };
 /* Each group of each GUI manager: `pass` 0 notes the shown names (and the watched group's flags, the groups met) and
  * keeps each group of a block in `matches` while there is room (MATCH_LIMIT); 1 places every group of a block on
  * `screen`. Returns the groups of a block met. */
-static u32 walk(u32 pass, u32 *bits, u32 screen, struct match *matches, struct award_groups *groups)
+static u32 walk(u32 pass, u32 *bits, u32 screen, struct match *matches, struct award_groups *groups,
+                const struct frame_slots *picked)
 {
     const struct header *h = TABLE;
     const struct award_names *awards = groups && h->awards_at ? AT(struct award_names, h->awards_at) : 0;
@@ -471,17 +465,39 @@ static u32 walk(u32 pass, u32 *bits, u32 screen, struct match *matches, struct a
             if (!is_manager(W(unit, 0)))
                 continue;
             u32 keyboard = pass == 0 && W(unit, 0) == (u32)uswkbd_layout_vtable;
+            u32 filter = !keyboard && h->name_at == sizeof(*h) + PREFIX_BYTES;
             u8 *list = P(unit, 0x154);
             u32 count = W(unit, 0x160);
             if (!list)
                 continue;
             if (count > GROUP_LIMIT)
                 count = GROUP_LIMIT;
+            /* The shortcut only replaces a filtered pass over the exact same slots.
+             * Keyboard checks, other managers and a second walk keep their own full lists. */
+            const u32 *words = 0;
+            u32 mask = 0, pos = 0;
+            if (picked && filter && unit == picked->manager && list == picked->list && count == FRAME_SLOT_COUNT) {
+                words = picked->words;
+                filter = 0;
+            }
             for (u32 i = 0; i < count; i++) {
+                if (words) {
+                    while (!mask && pos < FRAME_SLOT_COUNT / 32)
+                        mask = words[pos++];
+                    if (!mask)
+                        break;
+                    u32 offset = __builtin_clz(mask);
+                    mask ^= 0x80000000u >> offset;
+                    i = ((pos - 1) << 5) + offset;
+                }
                 u8 *group = P(list, 4 * i);
                 if (!group)
                     continue;
                 u32 hash = W(group, 0), index;
+                /* The build includes the watched group and both card groups. A set bit
+                 * only admits a candidate. All matches below still use the full hash. */
+                if (filter && !gui_prefix_hit(hash))
+                    continue;
                 if (pass == 0 && h->watch && hash == h->watch)
                     game_gui_state.watch_flags = W(group, 0x44);
                 if (keyboard && (W(group, 0x44) & SHOWN) && ((W(group, 0x44) >> VIEW_SHIFT) & 0xF) == 0)
@@ -535,6 +551,11 @@ __attribute__((used)) void gui_engine_frame(void)
     game_gui_state.frames++;
     game_gui_state.screen = 0;
     game_gui_keyboard = 0;
+    const struct frame_slots *picked = 0;
+    if (frames_late == FRAME_SLOTS_READY) {
+        frames_late = 1;    /* still skip the pad pass, never reuse the selection */
+        picked = &game_gui_frame_slots;
+    }
     if (!usable(h))
         return;
     u32 bits[MAX_NAMES / 32];
@@ -543,13 +564,13 @@ __attribute__((used)) void gui_engine_frame(void)
         bits[i] = 0;
     game_gui_state.groups = 0;
     struct award_groups groups = {0};
-    u32 met = walk(0, bits, 0, matches, &groups);
+    u32 met = walk(0, bits, 0, matches, &groups, picked);
     u32 screen = screen_of(bits);
     game_gui_state.screen = screen;
     if (game_gui_photo.on && !photo_of(screen))
         game_gui_photo.on = 0;            /* the card closed or on its monster page: the next one starts without it */
     if (met > MATCH_LIMIT)
-        walk(1, bits, screen, 0, 0);
+        walk(1, bits, screen, 0, 0, 0);
     else
         for (u32 i = 0; i < met; i++)
             apply(matches[i].manager, matches[i].group, matches[i].n, screen);
@@ -630,6 +651,10 @@ static u32 view_of(u8 *group, u32 flags)
             return (u32)VIEW_NONE << 28;
     }
     u32 index;
+    /* A group outside the table keeps its own view. Awards and photo mode
+     * above also affect unnamed groups, so only skip the placement lookup. */
+    if (h->name_at == sizeof(*h) + PREFIX_BYTES && !gui_prefix_hit(W(group, 0)))
+        return own << 28;
     const struct name *n = find(W(group, 0), &index);
     if (!n || n->block == NO_BLOCK)
         return own << 28;

@@ -176,7 +176,7 @@ class Jobs:
         from core.install.build import build
         from core.install.console import export_ftp
         result = build(request.rom, request.settings, console=True, kind=request.kind,
-                       progress=report.progress, stage=report.stage, xx_rom=request.xx_rom)
+                       progress=report.progress, stage=report.stage, xx_rom=request.xx_rom, other_rom=request.other_rom)
         code = result.checksum.code if result.checksum else ""
         report.stage("install")
         pack, app = export_ftp(result.output_dir, dest, request.kind, result.seed, code,

@@ -65,18 +65,47 @@ class AppState(QObject):
     def needs_xx(self) -> bool:
         """The player's own options (Options page) add a ported monster or the models pack: Settings.needs_xx."""
         from core.app.presets import install_settings
-        return install_settings(self.personal).needs_xx
+        return install_settings(self.personal).for_base(mh4g=not self.pc_port and self.is_mh4g).needs_xx
 
     @property
     def offers_xx(self) -> bool:
-        """MH XX is optional in this edition (`Edition.xx_optional`) and the player's options use what it adds (Layered
-        Gear's looks, the Jukebox's songs of MH XX): the Install page offers its file, and a run reads it when one is
-        given."""
+        """Maps, looks, songs or the Japanese dictionary can use the optional game."""
         from core.app.edition import edition
         from core.app.presets import install_settings
         chosen = install_settings(self.personal)
+        keyboard = (self.pc_port or not self.is_mh4g) and not self.other_rom_path
         return edition().new_maps or (edition().xx_optional and (
-            chosen.layered_equipment or (chosen.jukebox and getattr(chosen, "jukebox_xx", False))))
+            keyboard or chosen.layered_equipment or (chosen.jukebox and getattr(chosen, "jukebox_xx", False))))
+
+    @property
+    def other_rom_path(self) -> str:
+        from core.app.edition import edition
+        if not edition().both_games:    # a path saved by a program that offered it stays in the preferences
+            return ""
+        prefs = self.preferences
+        if self.pc_port:
+            if prefs.pc_port_mh4g is not None:
+                return prefs.pc_port_mh4g
+            if prefs.other_rom_path and self.is_mh4g:
+                return prefs.rom_path
+        return prefs.other_rom_path
+
+    @other_rom_path.setter
+    def other_rom_path(self, value: str) -> None:
+        if self.pc_port:
+            self._set("pc_port_mh4g", value, key="other_rom_path")
+        else:
+            self.preferences.other_left_out = not value
+            self._set("other_rom_path", value)
+
+    def leave_other_out(self) -> None:
+        self.other_rom_path = ""
+
+    def other_rom_for(self, settings):
+        from pathlib import Path
+        if getattr(settings, "exclusives", False) and self.other_rom_path:
+            return Path(self.other_rom_path)
+        return None
 
     @property
     def is_mh4g(self) -> bool:
@@ -98,14 +127,19 @@ class AppState(QObject):
         self._set("mh4g_language", value)
 
     def run_settings(self, settings):
-        """`settings` with what the Install page chooses beside the game file (MH4G's language)."""
+        """`settings` with what the Install page chooses beside the base game (its language and the other game)."""
         settings.mh4g_language = self.mh4g_language
+        settings.exclusives = bool(self.other_rom_path)
         return settings
 
     def xx_rom_for(self, settings) -> str:
         """The MH XX file a run reads: the chosen one when the settings need it (`needs_xx`) or the edition offers it
         (`offers_xx`), else none."""
-        return self.xx_rom_path if self.xx_rom_path and (getattr(settings, "needs_xx", False) or self.offers_xx) else ""
+        if not self.xx_rom_path or self.offers_xx:
+            return self.xx_rom_path
+        if settings is None:  # Looking up the destination without a build request.
+            return ""
+        return self.xx_rom_path if settings.for_base(mh4g=not self.pc_port and self.is_mh4g).needs_xx else ""
 
     # -- where the mod goes (Install page): "auto" (the emulator found) or a mod folder; the 3DS SD card's root
     @property

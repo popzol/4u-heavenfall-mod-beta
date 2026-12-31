@@ -868,7 +868,7 @@ static int rare_cell(u32 group, u32 grid, u32 icon, struct cell_marks *c, int ra
     return changed_group;
 }
 
-static void rare_rewards(int on)
+static void rare_rewards(void)
 {
     struct marks_state *st = ST;
     u32 scene = result_scene_object, group = st->rewards_group, grid, icon;
@@ -877,6 +877,9 @@ static void rare_rewards(int on)
 
     if (scene != 0)
         page = B(scene, SCENE_PAGE);
+    /* Losing a live group clears its cells once. With no group only the two reward pages can acquire one. */
+    if (!group && page != 1 && page != 2)
+        return;
     if (!group_alive(group, st->rewards_hash)) {
         group = 0;
         st->rewards_group = 0;
@@ -895,6 +898,7 @@ static void rare_rewards(int on)
         return;
     if (page == 1 || page == 2)
         cells = scene + D->page_cells[page - 1];
+    int on = option_on(D->rare_option);
     icon = W(grid, P_CHILD);
     for (i = 0; i < CELLS && icon != 0; i++, icon = W(icon, P_NEXT)) {
         int rare;
@@ -922,6 +926,7 @@ void item_marks_frame(void)
     st->phase += delta / D->cycle;
     while (st->phase >= 1.0f)
         st->phase -= 1.0f;
-    upgrade_stars(option_on(D->upgrade_option));
-    rare_rewards(option_on(D->rare_option));
+    if (st->count || st->seen_count)
+        upgrade_stars(option_on(D->upgrade_option));
+    rare_rewards();
 }

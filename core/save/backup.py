@@ -3,6 +3,10 @@
 snapshots the files it replaces first (core/save/store.py), every install or update snapshots the hunters' files, and a
 set restores through the store, which snapshots what the restore replaces.
 
+A hunter's pairs of files (files.companions: the Layered Sets', the Quest Pool's, the Shiny Dex's) go by generations, so
+a file of a pair made after the set would win over the restored one. A set says which of them were not there (`absent`),
+and a restore deletes those: it leaves exactly the pair the set was made of.
+
 Automatic sets (before an install, before a write) are pruned to the counts of curated/save_backups.json; manual sets
 (the player's own) have their own count; the newest set and every pinned set are never pruned. Reads nothing outside the
 folder it is given.
@@ -62,6 +66,8 @@ class BackupSet:
     region: str = ""             # the region (game) of the store they came from: the console folder holds every
                                  # region's save ("" in a set made before it was recorded)
     update_from: str = ""        # an update backup: the version of the mod the update replaced ("" in every other set)
+    absent: tuple[tuple[str, str], ...] | None = None   # (container, name) of the files looked for and not there; None
+                                 # in a set made before they were recorded
 
     @property
     def id(self) -> str:
@@ -102,7 +108,8 @@ def _load(folder: Path) -> BackupSet | None:
             folder, float(data["time"]), str(data["reason"]), bool(data["automatic"]), bool(data.get("pinned", False)),
             str(data.get("version", "")), str(data.get("edition", "")), str(data.get("source", "")),
             tuple(Entry(f["container"], f["name"], f["sha256"], int(f["size"])) for f in data["files"]),
-            str(data.get("region", "")), str(data.get("update_from", "")))
+            str(data.get("region", "")), str(data.get("update_from", "")),
+            tuple((str(c), str(n)) for c, n in data["absent"]) if "absent" in data else None)
     except (OSError, ValueError, KeyError, TypeError):
         return None                 # no manifest (a set that was being made) or a damaged one
 
@@ -111,6 +118,7 @@ def _manifest(found: BackupSet) -> dict:
     return {"time": found.time, "reason": found.reason, "automatic": found.automatic, "pinned": found.pinned,
             "version": found.version, "edition": found.edition, "source": found.source, "region": found.region,
             "update_from": found.update_from,
+            **({} if found.absent is None else {"absent": [list(item) for item in found.absent]}),
             "files": [{"container": e.container, "name": e.name, "sha256": e.sha256, "size": e.size}
                       for e in found.files]}
 
@@ -173,25 +181,29 @@ class BackupStore:
 
     def snapshot(self, files_: Iterable[tuple[str, str, Path]], reason: str, automatic: bool = False,
                  source: str = "", region: str = "", update_from: str = "") -> BackupSet:
-        """Copy the files `(container, name, path)` (those that exist) into a new set; `source` and `region` say whose
-        save they are (a store's console folder and region). An automatic snapshot of the same files with the same
-        bytes as the newest set makes no new set: that set is returned. `update_from` makes it an update backup (the
-        version the update replaces): never skipped as a duplicate, named after that version, and kept by `prune`
-        (the update's own rule, `drop_previous_updates`, limits them)."""
-        entries, data = [], []
+        """Copy the files `(container, name, path)` (those that exist; the others' names go in `absent`) into a new
+        set; `source` and `region` say whose save they are (a store's console folder and region). An automatic snapshot
+        of the same files with the same bytes as the newest set makes no new set: that set is returned. `update_from`
+        makes it an update backup (the version the update replaces): never skipped as a duplicate, named after that
+        version, and kept by `prune` (the update's own rule, `drop_previous_updates`, limits them)."""
+        entries, data, absent = [], [], []
         for container, name, path in files_:
             path = Path(path)
-            if path.is_file():
+            try:
                 content = path.read_bytes()
+            except FileNotFoundError:
+                absent.append((container, name))
+            else:
                 entries.append(Entry(container, name, hashlib.sha256(content).hexdigest(), len(content)))
                 data.append(content)
         version, edition_name = self._program()
         moment = time.time()
         wanted = BackupSet(Path(), moment, reason, automatic, False, version, edition_name, source, tuple(entries),
-                           region, update_from)
+                           region, update_from, tuple(absent))
         if automatic and not update_from:
             newest = next(iter(self.sets()), None)
-            if newest is not None and newest.digests() == wanted.digests():
+            if (newest is not None and not newest.has_journal and newest.digests() == wanted.digests()
+                    and newest.absent == wanted.absent):
                 return newest
         folder = self._new_folder(moment, update_suffix(update_from) if update_from else "")
         for entry, content in zip(entries, data):
@@ -217,6 +229,7 @@ class BackupStore:
         set; None when nothing was replaced). A file whose bytes no longer match the manifest stops the restore.
         `containers` limits what goes back; by default the main edition (its own save) restores Heavenfall's extdata
         only, never MH4U's own files, and Heavenfall Beta (which plays on them) restores every container of the set.
+        A hunter's files go back with exactly the pairs the set holds (`_later`: what came after it is deleted).
         A set of another region's save (MH4U's and MH4G's share an emulator's console folder; files.same_game) is
         refused."""
         if not files.same_game(backup.region, store.region):
@@ -233,7 +246,46 @@ class BackupStore:
             if content is None or hashlib.sha256(content).hexdigest() != entry.sha256:
                 raise ValueError(f"backup {backup.id}: {entry.container}/{entry.name} is missing or damaged")
             changes[(entry.container, entry.name)] = content
+        for target, name in self._later(backup, wanted):
+            replacement = None
+            if target == files.MH4U_EXTDATA and name.startswith("hfheav") and name != files.SHARED_HEAV:
+                # The shared file can also hold blocks of hunters who used this slot later.
+                from core.save import crypt, extras, heav
+                path = store.path(target, name)
+                if path.is_file():
+                    old = path.read_bytes()
+                    if heav.blocks(old):
+                        hunter = crypt.decrypt(changes[files.MH4U_SAVE, "user" + name[-1]])[0]
+                        owner = extras.user_identity(hunter, extras.user_identity_at(store.region))
+                        replacement = heav.without(old, {owner}, int(name[-1]))
+            changes[target, name] = replacement
         return store.write_all(changes, f"restore {backup.id}", self)
+
+    @staticmethod
+    def _later(backup: BackupSet, containers: set[str]) -> list[tuple[str, str]]:
+        """The files that belong with those of the set (files.companions) and were not there when it was made: a restore
+        deletes the ones there now. A set that does not record it (`absent` None) is an earlier program's: it knew no
+        Quest Pool, Shiny Dex or waiting file, so there was none; it named both Layered Sets files of a slot whenever
+        it named one, and all of them when it is a whole snapshot (one with `system`)."""
+        held = {(e.container, e.name) for e in backup.files}
+        out = []
+        for container, name in sorted(held):
+            if container not in containers:
+                continue
+            for item in files.backup_companions(container, name):
+                target, other = item
+                if target not in containers or item in held or item in out:
+                    continue
+                if backup.absent is None:
+                    if target == files.MH4U_EXTDATA and other.startswith(("hfxu", "hfxc", "hfkeep", "hfold", "hfheav")):
+                        continue    # older backups did not record their absence
+                    pair = [n for n in files.set_names() if n[:-1] == other[:-1]]
+                    gone = not pair or (container, "system") in held or any((container, n) in held for n in pair)
+                else:
+                    gone = item in backup.absent
+                if gone:
+                    out.append(item)
+        return out
 
     def holds(self, backup: BackupSet) -> tuple[str, ...]:
         """The containers a set holds files of, in the order of `files.CONTAINERS`."""
@@ -302,8 +354,17 @@ def snapshot_saves(stores: Iterable, backups: BackupStore, reason: str, automati
         wanted = [(container, name, store.path(container, name))
                   for container in files.CONTAINERS if store.has_container(container)
                   for name in files.hunter_names(container)]
-        wanted = [item for item in wanted if item[2].is_file()]
-        if wanted:
+        # Numbered recovery files are independent of the current hunter.
+        # Snapshot existing ones. Their absence must never schedule deletion.
+        if store.has_container(files.MH4U_EXTDATA):
+            for name in store.list(files.MH4U_EXTDATA):
+                if name in files.RECOVERY_NAMES:
+                    wanted.append((files.MH4U_EXTDATA, name, store.path(files.MH4U_EXTDATA, name)))
+        beside = {item for c, name, path in wanted if path.is_file() for item in files.backup_companions(c, name)}
+        wanted = [item for item in wanted if item[2].is_file() or item[:2] in beside]
+        held = {item[:2] for item in wanted}
+        wanted.extend((c, n, store.path(c, n)) for c, n in sorted(beside - held))
+        if any(path.is_file() for _, _, path in wanted):
             made.append(backups.snapshot(wanted, reason, automatic, source=str(store.console),
                                          region=store.region, update_from=update_from))
     return made

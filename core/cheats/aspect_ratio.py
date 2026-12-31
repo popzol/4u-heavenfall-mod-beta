@@ -171,7 +171,7 @@ def patch_aspect_ratio(code: bytes, name: str, layout: Layout | None = None, anc
     layout.place(out, STUB)
     layout.place(out, CODE)
     layout.place(out, DATA, aspect_data(name, rules))
-    layout.reserve(out, STATE, "aspect_side_rise")
+    layout.reserve(out, STATE, "aspect_side_rise", "aspect_view_centred")
     table = anchor_table({}) if anchors is None else anchors
     layout.place(out, ANCHORS, table + bytes(ASPECT_ANCHORS_SIZE - len(table)))
     layout.hook(out, VIEW_SITE, layout.symbol(STUB, "aspect_view"))

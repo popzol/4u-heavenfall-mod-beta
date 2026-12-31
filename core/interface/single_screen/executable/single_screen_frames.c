@@ -6,8 +6,8 @@ emulator only).
  * everything under each framed root group in one null, its first pane (`<group>_frame`, at (0, 0), scale 1:
  * interface/single_screen/layout/single_screen_frames.py), and this block gives that null a scale and a position every frame:
  *  1. one pass over the GUI manager's group list (*(*(gui + 0x100) + 0x154), 0x600 pointers): each group is looked up
- *     by its name hash (group + 0) in the table's names (a filter of the names' hashes first, then, in ascending hash
- *     order, a binary search B230); a shown group (bit 0x400 of group + 0x44) sets its rule bit (one of
+ *     by its name hash (group + 0) in the table's names (the first name with the same nine-bit prefix, then the full
+ *     hash in ascending order, B1049). A shown group (bit 0x400 of group + 0x44) sets its rule bit (one of
  *     64, in two words), a group of a frame set is noted (up to MAX_NAMES);
  *  2. the scene is the first of the table's scenes whose `all` bits are all set, whose `any` bits (0: no condition)
  *     have one set and whose `none` bits have none (each mask two words, the low one first); no scene fits: none. The
@@ -65,10 +65,9 @@ emulator only).
 typedef unsigned int u32;
 typedef unsigned char u8;
 
-#include "single_screen_filter.h"
 #include "single_screen_chat.h"
+#include "../../game_gui/frame_slots.h"
 
-#define SLOTS 0x600                 /* the GUI manager's group list */
 #define SHOWN 0x400u                /* group + 0x44: the group is shown */
 #define NULL_KIND 1                 /* pane record + 0x10: a null */
 #define NAME_LIMIT 64               /* bytes of a name compared (the layouts' names are shorter) */
@@ -100,13 +99,14 @@ struct table {
     u32 prompt_rule;                                /* 1 + the rule bit set while a yes / no prompt is open; 0: none */
     struct chat_names chat;
     u32 overlays;                                   /* the first overlay: from here to count they are chosen apart */
+    u8 first[512];                                  /* first name + 1, 0 if absent, 255 if absent from both tables */
 };
+_Static_assert(MAX_NAMES < 255, "reserve the prefix absent from both tables");
 
 extern const struct table single_screen_frame_table;  /* the block single_screen_frame_table, the patcher's */
 extern u8 *gui_control;                                /* the game's GUI (its variable) */
 extern u8 prompt_owner[];                              /* ui006's owner: button kinds at +0x1F8 + 2 * slot, bound at +0x21F */
 extern float aspect_side_way;                          /* .bss, cheats/aspect_ratio.c: 200 (w - 1); 0 without it */
-extern u32 frames_late;                                /* .bss: the late pass ran since the last pad update */
 void pane_redraw(u8 *group, u8 *record);               /* FUN_00ae6bcc */
 void minimap_pad(u32 pad);                             /* the next block of the pad update's chain */
 void gui_engine_frame_hook(void);                      /* the game GUI engine's entry at the render's load */
@@ -142,34 +142,6 @@ __attribute__((naked)) void frames_frame_hook(void)
         "bl     frames_frame\n\t"
         "pop    {r4, lr}\n\t"
         "b      gui_engine_frame_hook\n\t");
-}
-
-/* The table's names before its 0 hash. */
-static u32 names_count(void)
-{
-    u32 count = 0;
-    while (count < MAX_NAMES && single_screen_frame_table.names[count].hash)
-        count++;
-    return count;
-}
-
-/* The name of `hash` among the first `count` names, which the patcher writes in ascending hash order: a binary search
- * (the pass looks up every group of the GUI's list each frame, some 700 in the Smithy's lists B230). */
-static const struct name *find(u32 hash, u32 count)
-{
-    const struct name *names = single_screen_frame_table.names;
-    u32 low = 0, high = count;
-    while (low < high) {
-        u32 middle = (low + high) >> 1;
-        u32 at = names[middle].hash;
-        if (at == hash)
-            return &names[middle];
-        if (at < hash)
-            low = middle + 1;
-        else
-            high = middle;
-    }
-    return 0;
 }
 
 static u32 bits_of(float value)
@@ -232,8 +204,11 @@ void frame_null(u8 *group, u32 wrapper, float cx, float cy, float scale, float k
     u8 *node = P(record, 0x0C);
     if (node)
         node[0x12] = 3;
-    else
+    else {
+        if (frames_late == FRAME_SLOTS_READY)
+            frames_late = 1;      /* let the engine reread all slots after calling the game */
         pane_redraw(group, record);
+    }
 }
 
 /* Gives the null `record` of `group` (any pane record of it, found by the label unit) the scale `scale` and redraws it
@@ -355,20 +330,30 @@ static void frames_pass(void)
         return;
     u8 *groups[MAX_NAMES];
     const struct name *names[MAX_NAMES];
-    u32 count = 0, shown[RULE_WORDS] = {0}, table_names = names_count();
-    struct filter f;
-    filter_clear(&f);
-    for (u32 k = 0; k < table_names; k++)
-        filter_add(&f, single_screen_frame_table.names[k].hash);
-    for (u32 i = 0; i < SLOTS; i++) {
+    u32 count = 0, shown[RULE_WORDS] = {0};
+    const struct header *h = (const struct header *)game_gui_table;
+    u32 collect = frames_late && W(manager, 0x160) == FRAME_SLOT_COUNT && h->name_at == sizeof(*h) + PREFIX_BYTES;
+    u32 *words = game_gui_frame_slots.words;
+    if (collect)
+        for (u32 i = 0; i < FRAME_SLOT_COUNT / 32; i++)
+            words[i] = 0;
+    for (u32 i = 0; i < FRAME_SLOT_COUNT; i++) {
         u8 *group = P(list, 4 * i);
         if (!group)
             continue;
         u32 hash = W(group, 0);
-        if (!filter_may(&f, hash))
+        u32 first = single_screen_frame_table.first[hash >> 23];
+        if (first == 255)
             continue;
-        const struct name *n = find(hash, table_names);
-        if (!n)
+        if (collect && gui_prefix_hit(hash))
+            words[i >> 5] |= 0x80000000u >> (i & 31);
+        if (!first || first > MAX_NAMES)
+            continue;
+        /* Names are sorted and always end in a zero sentinel, even with MAX_NAMES entries. */
+        const struct name *n = single_screen_frame_table.names + (first - 1);
+        while (n->hash && n->hash < hash)
+            n++;
+        if (n->hash != hash)
             continue;
         u32 bit = n->rule - 1;
         if ((W(group, 0x44) & SHOWN) && n->rule && bit < 32 * RULE_WORDS)
@@ -388,6 +373,11 @@ static void frames_pass(void)
     u8 *commands = 0, *grid = 0, *tabs = 0, *alternate = 0;
     const struct chat_names *chat = &single_screen_frame_table.chat;
     u32 chatting = !prompt && (chat->scenes & (1u << scene));
+    if (collect && !chatting) {    /* chat_render may call the game before the engine runs */
+        game_gui_frame_slots.manager = manager;
+        game_gui_frame_slots.list = list;
+        frames_late = FRAME_SLOTS_READY;
+    }
     for (u32 i = 0; i < count; i++) {
         frame(groups[i], names[i], names[i]->set & OVERLAY ? overlay : scene, prompt);
         if (chatting && (W(groups[i], 0x44) & (SHOWN | (15u << 14))) == SHOWN) {
@@ -420,6 +410,6 @@ __attribute__((used)) void frames_update(void)
 /* The late pass: after every system's move, before the render (frames_frame_hook). */
 __attribute__((used)) void frames_frame(void)
 {
-    frames_pass();
     frames_late = 1;
+    frames_pass();
 }

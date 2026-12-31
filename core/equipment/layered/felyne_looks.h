@@ -16,6 +16,7 @@ typedef unsigned char u8;
 
 enum { FELYNE_HEAD, FELYNE_BODY, FELYNE_WEAPON, FELYNE_PARTS };
 #define FELYNE_MAX_ACTIVE 2
+#define FELYNE_CARD_SLOT 0x21474300u  /* '!GC' + slot in a preview copy only. Never a marked save word. */
 #define FELYNE_NUMBER_BITS 10
 #define FELYNE_NUMBER_MASK 0x3FFu
 
@@ -58,12 +59,12 @@ RESIDENT u32 felyne_numbers(void);
 RESIDENT void felyne_set_numbers(u32 numbers);
 /* Every own cat's look off (the main cat and the board's): 1 if one had a look (Remove Layered Gear). */
 RESIDENT u32 felyne_take_off(void);
-/* The online half (layered_online.c): the word the main cat sends (0 none), whether a received word is wholly known, and a
-   remote cat's record taking its owner's word. */
+/* The online half (layered_online.c): the word the main cat sends (0 none), a received word in this build's numbers (0 no
+   look, or one it lacks), and a remote cat's record taking its owner's word. */
 u32 felyne_online_word(void);
 /* The town's own cats (`town` the town object) take their records' gear again: their looks follow the switch. */
 void felyne_redress(u32 town);
-int felyne_word_known(u32 word);
+u32 felyne_word_here(u32 word);
 void felyne_give_word(u8 *record, u32 word);
 /* The cats in the town take their looks (a cat's look worn or taken off: layered_dress_now). */
 RESIDENT void felyne_refresh(u32 obj);

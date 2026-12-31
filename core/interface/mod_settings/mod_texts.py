@@ -28,6 +28,7 @@ from core.game.files.text.lmd import LMD_TYPE_HASH, SLOT_MARK, parse_lmd
 SETTINGS_FILE = CURATED_DIR / "mod_settings.json"
 TEXT_KEYS = (*LANGUAGES, JPN)   # a text's languages: the five and Japanese (MH4G's)
 HELP_LINES = 2           # what the description panel shows
+MOD_SETTINGS_HELP = "mod_settings_help"     # its second line carries the edition's name and version
 MENU_STEM = "Menu"          # the message file (core_common's file 3) the START menu's lines are in
 MENU_MESSAGES = 929         # the messages `Menu_<lang>` has in the game, in every language
 
@@ -64,7 +65,7 @@ def _checked(path: Path, size: int, mtime_ns: int) -> tuple:
                                f"{JPN})")
         for lang in given:
             text = entry[lang]
-            lines = HELP_LINES if key.endswith("_help") else 1
+            lines = 1 if key == MOD_SETTINGS_HELP or not key.endswith("_help") else HELP_LINES
             if not isinstance(text, str) or not text.strip() or text.count("\n") >= lines or "\r" in text:
                 raise ModTextError(f"mod_settings.json: menu_texts {key} {lang} must be text of up to {lines} line(s)")
             if text.count(SLOT_MARK) > 1:
@@ -126,17 +127,31 @@ def load_replaced_texts(path: Path = SETTINGS_FILE) -> list[tuple[str, int, dict
     return out
 
 
-def menu_texts() -> list[tuple[str, dict[str, str]]]:
-    """The mod's texts in Menu_<lang>, in message order: the curated ones (load_texts), then the Credits' in an edition
-    that has them (credits.py)."""
+def version_line() -> str:
+    """The second line of Mod Settings' description: the edition's name and program version."""
+    import core
     from core.app.edition import edition
 
-    texts = load_texts()
+    return f"{edition().name} v{core.__version__}"
+
+
+def menu_texts(*, exclusives: bool = False) -> list[tuple[str, dict[str, str]]]:
+    """The mod's texts in Menu_<lang>, in message order: the curated ones (load_texts, with Mod Settings' description
+    carrying the edition's name and version on its second line), then the Credits' in an edition that has them
+    (credits.py)."""
+    from core.app.edition import edition
+
+    version = version_line()
+    texts = [
+        (key, {lang: f"{text}\n{version}" for lang, text in by_language.items()}
+         if key == MOD_SETTINGS_HELP else by_language)
+        for key, by_language in load_texts()
+    ]
     if edition().mod_credits:
         from core.interface.mod_settings.credits import credit_texts     # never imported without the Credits
 
         known = {key for key, _ in texts}
-        added = credit_texts(TEXT_KEYS)
+        added = credit_texts(TEXT_KEYS, exclusives=exclusives)
         if known & {key for key, _ in added}:
             raise ModTextError(f"credits.json and mod_settings.json both have the texts {known & dict(added).keys()}")
         texts += added

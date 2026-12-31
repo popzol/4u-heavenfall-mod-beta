@@ -43,6 +43,10 @@
 /* The patcher writes it (layered_equipment.py SWITCH_LABEL): volatile, so that the compiler never takes the default. */
 __attribute__((used, section(".rodata.layered_switch"))) const volatile u8 layered_switch_option = NO_SWITCH;
 
+/* The Beta local set reader for a Combined Set's model, when installed. */
+__attribute__((used, section(".rodata.layered_preview_filter")))
+const u8 *(*const volatile layered_preview_filter)(const u8 *, u32) = 0;
+
 /* Mod Settings' row Skip Forging Scene (cheats/smithy_skip/): its place in mod_options.py OPTION_IDS, written by the
    patcher (layered_equipment.py SKIP_LABEL, `smithy_skip`), NO_SWITCH without the row. */
 __attribute__((used, section(".rodata.layered_skip"))) const volatile u8 layered_skip_option = NO_SWITCH;

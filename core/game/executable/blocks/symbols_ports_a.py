@@ -158,7 +158,14 @@ GAME_SYMBOLS |= {
 # after the replaced first one
 GAME_SYMBOLS |= {
     "item_get_body": 0xC1BEFC,          # FUN_00c1bef8(save, data, id)
+    "item_get_rest": 0xC1BF00,          # and its third (equipment/exclusives/item_marks.s)
     "item_set_body": 0xC1AC94,          # FUN_00c1ac90(save, data, id)
+    "equip_default_color": 0x2F869C,    # FUN_002f869c(out, manager, piece) (equipment/exclusives/dyes.c)
+    "felyne_set_voice_rest": 0x30B484,  # FUN_0030b480 after its first instruction (equipment/exclusives/voices.s)
+    "felyne_set_voice_town_rest": 0x2FDD3C,     # FUN_002fdd38 after its first
+    "felyne_suit_rest": 0x2F8948,       # FUN_002f8930 with a body's id in r0 (equipment/exclusives/effects.s)
+    "lobby_part_costume_rest": 0x65E6F0,        # FUN_0065e60c after its load of 566 (equipment/exclusives/costume.s)
+    "kinsect_base_stat_rest": 0x2F6BC0, # FUN_002f6bbc after its first instruction (equipment/exclusives/kinsects.s)
 }
 
 # Glavenus' launchers: the next serial number of a shell launch and the
@@ -243,6 +250,7 @@ GAME_SYMBOLS |= {
     "sound_stop": 0x2FFF74,                     # 0x3E828C: (manager, id, monster): the bank +0xD90's id, then the stop
     "enemy_get_hunter": 0x92C960,               # 0x8BE6A4: (this, kind, n): hunter n of the player manager, or 0
     "enemy_cat_comrade_pick": 0x92C90C,         # 0x8B89F0: (this, kind, n): the Palico of a target record, or 0
+    "palico_live": 0x1D58DC,                    # XX's slot 31 (+0x7C): (Palico): non-zero for one in the quest
     "ground_query_4u": 0x2BA114,                # 0x895878 with sCollision first: (sCollision, this, top, bottom, area,
                                                 # hit, a, flags, info) -> s0 the ground's height
     "enemy_timer_f20_reset": 0xB05184,          # 0x8A8E8C: this+0xD30 = 1.0 (this+0x1020 in XX)
@@ -302,6 +310,7 @@ GAME_SYMBOLS |= {
     # The Guild Card's 3D hunter (equipment/layered/layered_card.c): FUN_009fbd08 builds it from this static info
     "card_hunter_info": 0x109E970,
     "card_to_info": 0x9B9F30,           # FUN_009b9f30(screen, card, info): the card shown into its hunter's info
+    "card_felyne_record": 0x9B205C,     # FUN_009b205c(screen, card, index, out): the card's Palico preview
     # The item box's Layered Gear line (equipment/layered/layered_box.c)
     "box_frame_setup": 0x589BF0,        # FUN_00589bf0(frame, box): the box menu's frame object
     "box_menu_update": 0xA55A20,        # FUN_00a55a20(scene, menu): the box menu's commands of the frame
@@ -418,6 +427,50 @@ GAME_SYMBOLS |= {
     "keyboard_area_update": 0x678724,   # FUN_00678724(control): slot 0x18 of the suggestion words' class
     "keyboard_anim_play": 0x678DC4,     # FUN_00678dc4(control, animation): starts a control's press animation
     "keyboard_anim_rewind": 0x66A124,   # FUN_0066a124(control, animation): rewinds it to the idle pose (null-safe)
+}
+
+# The Japanese keyboard beside MH4U's own (interface/japanese_text/keyboard.c)
+GAME_SYMBOLS |= {
+    "keyboard_page_for_mode": 0x3D3494, # FUN_003d3494(scene, mode): selects a page's tab and stores the mode
+    "keyboard_tabs_build": 0x3D2154,    # uSwkbdFullKeyScene_build(scene): tabs and initial keys
+    "keyboard_tab_panes": 0xE403F4,     # KeytopModeSelect hashes, four per tab: parent, picture, boundary, text
+    "keyboard_menu_build": 0x425298,    # uSwkbdLanguageSelectScene_build(scene)
+    "keyboard_menu_button": 0x42598C,   # language scene's widget callback (scene, control, event)
+    "keyboard_menu_closed": 0x425800,   # uSwkbdLanguageSelectScene_closed(scene): load the chosen dictionary
+    "keyboard_scene_pages": 0x3D3598,   # FUN_003d3598(scene): lists the signs' pages of the keyboard's region
+    "keyboard_scene_find": 0x667B70,    # FUN_00667b70(scenes, kind): the keyboard's scene of a kind, or 0
+    "keyboard_script_set": 0x670D60,    # FUN_00670d60(keys, script): the full keys' letters, hiragana or katakana
+    "keyboard_accept_all": 0x6666B4,    # FUN_006666b4(text, keep): what is being composed goes into the text
+    "keyboard_predict_again": 0x66BE88, # FUN_0066be88(words): asks for the words of the text again
+    "keyboard_word_count": 0x640F90,    # nIWnn_IWnn_candidate_count(engine)
+    "keyboard_word_text": 0x6410B0,     # nIWnn_IWnn_candidate_text(engine, out, index, bytes)
+    "keyboard_word_select": 0x640F40,   # nIWnn_IWnn_select(engine, index, learn)
+    "keyboard_dictionary_4u": 0x3AE194, # FUN_003ae194(keyboard, language): the dictionary's language (not in MH4G)
+    "keyboard_dictionary_close": 0x63A798,  # FUN_0063a798(engine, number): a dictionary out of the predictor's memory
+    "keyboard_label": 0x2D6560,         # FUN_002d6560(layout, message, pane, text, 0, 0): a message in a text pane
+    "keyboard_parts_free": 0x3AE5B8,    # FUN_003ae5b8(keyboard): frees every part of the keyboard but its archives
+    "keyboard_page_names": 0x10584BC,   # the messages FUN_003d3598 looks for: the signs' three, the accents' six
+    "keyboard_grid_names": 0x107EC70,   # the messages of the signs' keys (FUN_0066cfc8): the same nine, six capitals
+    "gui_node_find": 0xDE41CC,          # FUN_00de41cc(panes, hash): the pane of a group with a name's hash, or 0
+    "keyboard_cell_names": 0x107EC28,   # the messages of the phone's keys: its seven pages, then what they write
+    "keyboard_key_names": 0x107ECBC,    # the messages of the full keys, by page (FUN_00670e8c)
+}
+
+# MH4G's letters in and out of MH4U's memory (interface/japanese_text/letters.c)
+GAME_SYMBOLS |= {
+    "gui_font": 0xAF3CFC,               # FUN_00af3cfc(gui, slot): the font of a slot of the texts
+    "gui_set_font": 0xAF3D08,           # FUN_00af3d08(gui, slot, font): changes it, letting the old one go
+    "layout_font_dti": 0x10E90B8,       # rLayoutFont's DTI (the resource manager's class of a font)
+    "layout_font_blank": 0x23E138,      # FUN_0023e138(font, code): the character drawn for those the font lacks
+    "font_find_glyph": 0xCD7AD0,        # FUN_00cd7ad0(font, code): a character's record, or that one's
+    "text_outline_count": 0xD03AD4,     # FUN_00d03ad4(style): the sprites a glyph has for its outline
+    "layout_draw": 0xB047C4,            # FUN_00b047c4: uLayout's draw, slot 12 of its vtable
+    "collision_frame_end": 0x198850,    # FUN_00198850(collision): the frame's call at 0xAF5364
+    "movie_manager": 0x104DEC0,         # the variable holding sMovie (+0x14 the player in use)
+    "movie_player_claim": 0x695A90,     # FUN_00695a90(movies, player): notes the player in use, when none was
+    "heap_alloc_first_fit": 0x3A9438,   # FUN_003a9438: MtExHeapAllocator's allocation (slot 0x28), 0 without room
+    "heap_alloc_last_fit": 0x3A883C,    # FUN_003a883c: the same from the heap's other end (slot 0x34)
+    "svc_sleep_thread": 0x10D934,       # FUN_0010d934(low, high): svc 0x0A, in nanoseconds
 }
 
 # The World Map on the pad (interface/single_screen/executable/single_screen_world_map.s)

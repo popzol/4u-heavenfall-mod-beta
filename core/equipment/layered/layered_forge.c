@@ -2412,11 +2412,14 @@ static void owned_toggle(u32 obj)
 #define KEYBOARD_NAME 1          /* FUN_002b5788's type and flag as the equipment sets and the jukebox open it */
 #define KEYBOARD_FLAG 1
 #define SOUND_KEYBOARD 6
-#define M_KEYBOARD 0x2FBC        /* the keyboard's manager (the game control): its keyboard, */
+#define M_KEYBOARD layered_keyboard_at   /* the keyboard's manager (the game control): its keyboard, */
 #define K_STATE 0x524            /* whose state FUN_002b58e8 reads once it ends: 0 accepted (here, a blank text), 1
                                     cancelled */
 #define PAD_GAME_HELD 0x30C      /* u16: the game layout's buttons held */
 #define WEAPON_ID ((1u << WEAPON_SHIFT) - 1)
+
+/* 0x2F18 in MH4G, which layered_equipment.py notes (read each time: a const the compiler may not fold). */
+const volatile u32 layered_keyboard_at = 0x2FBC;
 
 /* The answer of a message of a message file's table (search_text); none past the file. */
 static u32 message_answer(void *file, u32 message)

@@ -154,6 +154,8 @@ GAME_SYMBOLS |= {
 GAME_SYMBOLS |= {
     "monster_damage_rate": 0x92BF98,    # FUN_0092bf98(uEnemy, total, flag, 1): a hit's final damage, the monster's rate
     "enemy_hit_type": 0x930518,         # FUN_00930518(uEnemy, region, type, value, value2, flag): a type's counters
+    "enemy_damage_step": 0x920104,      # FUN_00920104(uEnemy): reads the tick's hits, 0x90E9FC its only call
+    "enemy_blind": 0x92C540,            # FUN_0092c540(uEnemy, 1): a flash's blindness. XX's update 0x8C16CC
     "hunter_health_body": 0xB6B4C4,     # FUN_00b6b4bc(hunter, change), the hunter's health change, past its first two
 }
 
@@ -183,6 +185,7 @@ GAME_SYMBOLS |= {
     "strq_request": 0xCEBBDC,           # FUN_00cebbdc(queue handle, request): its record, 0 when the queue has none
     "stream_voice_newest": 0xBD1580,    # FUN_00bd1580(driver, handle, request, set): the newest live stream voice, 0
     "stream_voice_position": 0xBD2AD0,  # FUN_00bd2ad0(driver, handle, request, set): that voice's position, samples
+    "stream_near_point": 0xBD2CB4,      # FUN_00bd2cb4(driver, handle, request, mark): the sample of a seek mark, -1
     "sound_request_play": 0xBCACBC,     # FUN_00bcacbc(driver, handle, request, set, 0, 0): a queue's request played
 }
 
@@ -272,6 +275,7 @@ GAME_SYMBOLS |= {
     "save_copy_in": 0xC27830,           # FUN_00c27830(save, buffer + 8, 0x12600): the file's data -> the save data
     "card_sets_in": 0xC1AC68,           # FUN_00c1ac68(save, card + 0x75C78, 0x2C00): the card's sets -> the save
     "save_sum_cipher": 0x2ABCAC,        # FUN_002abcac(task, file, size, 1): the sum at + 4, then the XOR stream
+    "save_file_message": 0x2AB8D0,      # FUN_002ab8d0(file task, text of Save, kind): a message of the save's
     "save_blowfish": 0x2AB9B0,          # FUN_002ab9b0(task, file, size): Blowfish on (FUN_002abe04's last step)
 }
 
@@ -373,6 +377,18 @@ GAME_SYMBOLS |= {
     "db_sphere_overlap": 0x5A54DC,
     "db_capsule_overlap": 0x5A4EB0,
     "db_shape3_overlap": 0x5A52C4,
+}
+
+# The Charge Blade's (gameplay/ultimate/charge_blade/charge_blade.c)
+GAME_SYMBOLS |= {
+    "cb_dispatch_default": 0xCC3754,    # FUN_00cc30c0's generic case: pop; b FUN_00b1680c, the hunter in r0
+    "cb_shield_glow": 0xCC2A48,         # FUN_00cc2a48(hunter, off): the shield's glow by its state, p + 0x36E
+    "cb_window_flags": 0xCC2934,        # FUN_00cc2934(hunter, motion; s0 from, s1 to): a guard point, its step in p + 7
+    "hunter_hit_quality": 0xB1FB04,     # FUN_00b1fb04(hunter): how the hit of this update landed, 0xFF none
+    "reaction_blocked": 0xB46480,       # FUN_00b46480(hunter, kind): 1 when the super armour ignores that reaction
+    "weapon_sound_on_joint": 0x2FCE0C,  # FUN_002fce0c(control, bank, id, hunter, joint, area, -2)
+    "weapon_parts_hold_by_motion_a": 0x354D3C,  # FUN_00354d3c(shield, motion, hunter; s0 frame): its rest pose
+    "weapon_motion_sample": 0x3518E8,   # FUN_003518e8(weapon, slot, 1 shield; s0 frame): a pose of the class's `wg14`
 }
 
 # The Insect Glaive's Ultimate Move, the kinsect's side (gameplay/ultimate/insect_glaive/kinsect.c; docs/gameplay/

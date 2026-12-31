@@ -35,6 +35,7 @@ Update's executable only; each call is checked first.
 
 import struct
 
+from core.game.executable import session
 from core.game.executable.code_space import (
     BASE_ADDRESS, COND_EQ, CodeSpaceError, Layout, bl_target, branch_word, load_layout,
 )
@@ -48,6 +49,7 @@ HID_FIX_CALL = 0x485F40             # in FUN_00485e30: the call of FUN_00571e4c,
 OPTION_READ = 0x2B02FC              # FUN_002b02fc(settings, index): the settings byte `index`
 OPTION_CALL = 0x5ED0D0              # in FUN_005ecf60: the call of FUN_002b02fc(settings, 0x11)
 
+LOADING_LABEL, LOADING_BY_VERSION = "select_kick_loading", {"jpn_base": 0x2ED8}     # sGameControl's loading flag
 OPTION_LABEL = "select_kick_option"     # the block's byte: the row's number (select_kick.c), NO_OPTION without it
 NO_OPTION = 0xFF
 
@@ -81,6 +83,7 @@ def patch_select_kick(code: bytes, layout: Layout | None = None, plain: bool = F
     out = bytearray(code)
     layout.place(out, BLOCK)
     out[layout.symbol(BLOCK, OPTION_LABEL) - BASE_ADDRESS] = NO_OPTION if option is None else option
+    session.note_version_data(layout.symbol(BLOCK, LOADING_LABEL), LOADING_BY_VERSION)
     step = "select_plain_step" if plain else "select_kick_step"
     layout.hook(out, SDK_FIX_CALL, layout.symbol(BLOCK, step), original=SDK_ORIGINAL, cond=COND_EQ)
     layout.hook(out, HID_FIX_CALL, layout.symbol(BLOCK, step + "_hid"), original=HID_ORIGINAL, cond=COND_EQ)

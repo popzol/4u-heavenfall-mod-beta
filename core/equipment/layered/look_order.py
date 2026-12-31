@@ -286,10 +286,10 @@ class Orders:
 def _monster_rules(curated: Mapping) -> tuple[MonsterOrder, dict[str, dict[str, str]], Namer]:
     """The curated `monster_order`, `monster_of` and words; on MH4G, with the monsters of its own looks
     (mh4g_looks.monster_of: MH4U's English names are not theirs)."""
-    from core.equipment.layered import mh4g_looks
+    from core.equipment.layered import exclusive_looks, mh4g_looks
     order = monster_order(curated)
     overrides = monster_overrides(curated)
-    if mh4g_looks.on_mh4g():
+    if mh4g_looks.on_mh4g() or exclusive_looks.active_base():
         overrides = mh4g_looks.monster_of(overrides)
     return order, overrides, namer(curated, order)
 

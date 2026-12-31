@@ -44,6 +44,7 @@
  */
 
 typedef unsigned int u32;
+typedef unsigned short u16;
 typedef unsigned char u8;
 
 /* The 3DS pad status given to FUN_00571e58 (the extra pad's path) and to FUN_00571e4c (the path without it) */
@@ -60,6 +61,7 @@ typedef unsigned char u8;
 
 /* The pad object (*pad_control) */
 #define PAD_PRESS     0x3F0     /* u32: game-layout buttons pressed for the next pad update (the touch panel's way) */
+#define PAD_GAME_PRESSED 0x310  /* u16: the game layout's buttons pressed this frame */
 #define GAME_KICK     0x1
 
 /* The Game Menu's object */
@@ -76,6 +78,9 @@ extern u8 *const game_control;          /* the variable holding sGameControl */
 extern u8 *const pad_control;           /* the variable holding the pad object */
 extern u8 start_menu[];                 /* the Game Menu's object */
 extern volatile u32 select_kick_state;  /* the variable */
+/* Set by a screen of the START menu that takes Select while it is up (gameplay/bestiary/bestiary.c): where Select is
+ * also a Start, the menu's Start of that press goes, so it does not close the menu; 0 without such a screen */
+extern volatile u32 select_kick_keep;
 /* Frames left in which START belongs to a slain monster's death camera (gameplay/death_camera_skip/death_camera_skip.c
  * keeps it set while the camera plays with its option on) or to the touch screen's Skip (gameplay/intro_skip/
  * intro_skip.c sets it when START did it); 0 in a mod without them */
@@ -85,6 +90,9 @@ extern const volatile u8 mod_options_state[];   /* interface/mod_settings/mod_op
 /* The number of Mod Settings' row Kick (SELECT) (mod_options.py OPTION_IDS); the patcher writes it (select_kick.py
  * OPTION_LABEL): volatile, so that the compiler never takes the default. */
 __attribute__((used, section(".rodata.select_kick"))) const volatile u8 select_kick_option = NO_OPTION;
+/* sGameControl's u8: not 0 while an area loads, when the pad update leaves PAD_PRESS as it is: a kick set then would
+ * come on arrival (select_kick.py notes MH4G's place) */
+__attribute__((used, section(".rodata.select_kick"), aligned(4))) const volatile u32 select_kick_loading = 0x2F7C;
 
 /* Game functions */
 void sdk_select_to_start(u8 *status);                       /* FUN_00571e58: Select becomes Start, held at +8 */
@@ -127,7 +135,7 @@ static inline __attribute__((always_inline)) void kick_step(u8 *status, u32 hid)
         select_to_start(status, hid);
         return;
     }
-    if (select && pad && (!kicks || mode == MODE_TOWN))
+    if (select && pad && (!kicks || mode == MODE_TOWN) && U8(game, select_kick_loading) == 0)
         U32(pad, PAD_PRESS) |= GAME_KICK;
     if (kicks) {
         if (mode == MODE_TOWN)
@@ -172,6 +180,8 @@ __attribute__((used, section(".text.entry"))) u32 select_kick_gate(u8 *control, 
     u32 option = game_setting(control, index), state = select_kick_state, camera = death_camera_skip_state;
     u32 pressed = (state & HELD) && !(state & SEEN);
     select_kick_state = (state & HELD) ? state | SEEN : 0;
+    if (select_kick_keep && pad_control != 0 && (*(const volatile u16 *)(pad_control + PAD_GAME_PRESSED) & GAME_KICK))
+        U32(start_menu, M_PRESSED) &= ~(u32)GUI_START;
     if (camera) {                       /* START ends the death camera: it does not open the menu in a quest */
         death_camera_skip_state = camera - 1;
         return START_KICKS;

@@ -16,6 +16,7 @@ ID_LIMIT = 200
 SAVE_IDS = 128                 # the ids the game's save keeps hunt, capture and size records for
 NEW_IDS = ID_LIMIT - FIRST_NEW_ID
 NO_MONSTER = 0                 # id 0: the entry new ids get when they copy no monster
+NO_HINTS = b"\xFF" * 8          # failure_hints: no line, as 69 of the game's ids (a host's lines name the host)
 C_DEFINES = (f"FIRST_NEW_ID={FIRST_NEW_ID}", f"ID_LIMIT={ID_LIMIT}")     # new_id.c's macros (BlockSpec.defines)
 # The product's new_id.c: its quest's monster list also has the packs' loader bring their packs in (pack_loader.c). A
 # probe's own layout (new_id.blocks) builds it without.
@@ -74,6 +75,17 @@ ID_TABLES = (
     IdTable("hunt_tier", 0xE070A4, 1, (0x6B87E4,), "a rank 0-4 (0xFF: none) the quest compares: 0x6B83E8"),
     IdTable("hunt_class", 0xE07120, 1, (0x6B464C,), "a class byte (17, 18, 20, 33, 36, 40): FUN_006b4110"),
     IdTable("quest_rewards", 0xE07708, 10, (0x6A2818, 0x6A28D4), "five u16 per monster: 0x6A2808"),
+    # read for each extra monster hunted: quest + 0xAD16, the species of up to three whose set id is 0x3C or more
+    # (an intruder's is 0x3E or 0x3F; FUN_006aaaa8 records them) (B793)
+    IdTable("hr_points", 0xE07BE0, 10, (0x69C550, 0x69DBEC),
+            "five u16, the HR points of a hunt by rank: FUN_0069c4dc (a Guild Quest's monsters), FUN_0069db34 (the "
+            "extra monsters hunted)"),
+    IdTable("extra_rewards", 0xFC8F38, 12, (0x6A301C,),
+            "three pointers (low, high, G; 0: none) to the reward lists of an extra monster hunted: FUN_006a2fac, "
+            "from the rewards FUN_00ab8c70", pointers=True),
+    IdTable("failure_hints", 0xE0719C, 8, (0x6B0CDC,),
+            "two s32, the lines of EnemyHint about a monster fought in a failed quest (-1: none): FUN_006b05c0 draws "
+            "one, by the quest's five species (quest + 0xAC94)"),
     IdTable("target_kind", 0xE0FE8C, 1, (0xC56F30,),
             "the size of a set trap's effect on the monster it holds: 0 small and low, 1 large and high (B750); "
             "FUN_00c564ec, the trap's update, copies it to the stack twice and reads the table "

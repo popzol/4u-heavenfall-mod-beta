@@ -2,7 +2,7 @@
 (install/self_update.py) starts once the new program is in place.
 
 It looks at the emulators' mod folders (and the one the player chose in the program). A folder holding our marker with
-another version is rebuilt like the Install page does, with the options its marker saved over today's defaults (an
+an older version or an incomplete install is rebuilt with the options its marker saved over today's defaults (an
 option the program no longer offers is dropped), from the game the program remembers or, failing that, the one found
 in the emulators' and the player's folders, of the region of that folder. Anything else is left as it is and the player
 is told to open the program: a folder with no marker (empty, or another mod), a randomized game, a game that cannot be
@@ -12,18 +12,20 @@ found. Nothing from the Qt GUI is imported: the command-line bundle has none.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from core import __version__
 from core.app.edition import edition
-from core.install.self_update import LANGUAGES, MOD_REBUILT, language
+from core.install.self_update import LANGUAGES, MOD_REBUILT, is_newer, language
 
 MESSAGES: dict[str, tuple[str, str]] = {
     "nothing": ("No {name} mod is installed in the emulator folders found. Open {app} to install it.",
                 "No hay ningún mod de {name} instalado en las carpetas de emulador encontradas. Abre {app} para "
                 "instalarlo."),
     "current": ("{folder}: already version {version}.", "{folder}: ya está en la versión {version}."),
+    "newer": ("{folder}: kept the newer version {version}.",
+              "{folder}: se conserva la versión más reciente, {version}."),
     "empty": ("{folder}: no {name} mod is installed there; it was left as it is. Open {app} to install it.",
               "{folder}: no hay ningún mod de {name} instalado; se ha dejado como estaba. Abre {app} para instalarlo."),
     "foreign": ("{folder}: this is not a {name} mod; it was left as it is.",
@@ -35,6 +37,12 @@ MESSAGES: dict[str, tuple[str, str]] = {
     "no_game": ("{folder}: your game file was not found; the mod was left as it is. Open {app} to choose it.",
                 "{folder}: no se ha encontrado tu archivo del juego; el mod se ha dejado como estaba. Abre {app} para "
                 "elegirlo."),
+    "no_xx": ("{folder}: your Monster Hunter XX file was not found; the mod was left as it is. Open {app} to choose "
+              "it.",
+              "{folder}: no se ha encontrado tu archivo de Monster Hunter XX; el mod se ha dejado como estaba. Abre "
+              "{app} para elegirlo."),
+    "no_other": ("{folder}: unchanged. Open {app} and choose a decrypted copy of {game} for the exclusives.",
+                 "{folder}: sin cambios. Abre {app} y elige una copia descifrada de {game} para los exclusivos."),
     "rebuilding": ("{folder}: updating the mod ({old} to {new}). This can take a minute...",
                    "{folder}: actualizando el mod ({old} a {new}). Puede tardar un minuto..."),
     "saves_not_saved": ("{folder}: your saves could not be backed up first ({reason}); the update goes on.",
@@ -50,6 +58,17 @@ MESSAGES: dict[str, tuple[str, str]] = {
                         "{folder}: tus cazadores anteriores de Heavenfall no se pasaron a la partida nueva porque "
                         "{emulators} está abierto; se pasan en la próxima actualización, instalación o visita a "
                         "Partidas."),
+    "event_quests": ("{folder}: your downloaded event quests ({count}) are now in {name}'s save too.",
+                     "{folder}: tus misiones de evento descargadas ({count}) ya están también en la partida de "
+                     "{name}."),
+    "event_quests_waiting": ("{folder}: your downloaded event quests were not copied to {name}'s save because "
+                             "{emulators} is running; they are copied at the next update or install.",
+                             "{folder}: tus misiones de evento descargadas no se han copiado a la partida de {name} "
+                             "porque {emulators} está abierto; se copian en la próxima actualización o instalación."),
+    "event_quests_failed": ("{folder}: your downloaded event quests could not be copied to {name}'s save ({reason}); "
+                            "the update goes on.",
+                            "{folder}: tus misiones de evento descargadas no se han podido copiar a la partida de "
+                            "{name} ({reason}); la actualización sigue."),
     "hunters_moved": ("{folder}: your hunters were brought into {name}'s own save (slots {slots}). {game}'s save keeps "
                       "them too, clean; a copy of it as it was is on the Saves page.",
                       "{folder}: tus cazadores se han traído a la partida propia de {name} (ranuras {slots}). La "
@@ -118,7 +137,7 @@ def settings_from_marker(saved: object):
     ranges = presets.load_presets()["ranges"]
     chosen: dict = {}
     for key, value in (saved if isinstance(saved, dict) else {}).items():
-        if key not in offered:
+        if key not in offered or (isinstance(offered[key], bool) and not isinstance(value, bool)):
             continue
         try:
             Settings.from_dict({key: value})
@@ -128,10 +147,22 @@ def settings_from_marker(saved: object):
             continue
         chosen[key] = value
     settings = presets.install_settings({**offered, **chosen})
+    settings.exclusives = isinstance(saved, dict) and saved.get("exclusives") is True
     language = saved.get("mh4g_language") if isinstance(saved, dict) else None
     if language in MH4G_LANGUAGES:
         settings.mh4g_language = language
     return settings
+
+
+def _newer_install(marker: dict, version: str) -> bool:
+    # A test build may have a suffix. Still protect its numbered version from a stale release.
+    def number(tag):
+        return str(tag).split("-", 1)[0].split("+", 1)[0]
+
+    try:
+        return is_newer(number(marker.get("version")), number(version))
+    except ValueError:
+        return False  # unversioned legacy marker
 
 
 def mod_folders(targets: Iterable | None = None, chosen: str = "auto") -> list[Path]:
@@ -151,6 +182,18 @@ def mod_folders(targets: Iterable | None = None, chosen: str = "auto") -> list[P
     return found
 
 
+def _remembered_title(path: str) -> str | None:
+    """Apply the search's decryption check to remembered paths too."""
+    from core.game.executable.extract import ExtractError, ncch_identity
+    if not path:
+        return None
+    try:
+        title, decrypted = ncch_identity(Path(path))
+    except (ExtractError, OSError):
+        return None
+    return title if decrypted else None
+
+
 def find_games(title: str, preferences, search: Callable | None, want_xx: bool) -> tuple[Path | None, Path | None]:
     """The player's MH4U file of the region of the mod folder `title` and, when `want_xx` (the saved options need it,
     or the edition offers it), MH XX's:
@@ -164,17 +207,43 @@ def find_games(title: str, preferences, search: Callable | None, want_xx: bool) 
             searched.append((search or finder.find)())
         return searched[0]
 
-    def remembered(path: str, game: str) -> Path | None:
-        kind = titles.file_kind(path) if path and Path(path).is_file() else None
-        return Path(path) if kind and kind[0] == game else None
-
-    rom = remembered(preferences.rom_path, titles.MH4U)
-    if rom is None or titles.mod_title_of_file(rom) != title:
+    # Each title can have its own installation. The last one chosen may have the two files reversed.
+    rom = next((Path(p) for p in (preferences.rom_path, preferences.other_rom_path)
+                if _remembered_title(p) == title.lower()), None)
+    if rom is None:
         rom = next((c.path for c in found().mh4u if titles.mod_title(c.region) == title), None)
     xx = None
     if want_xx:
-        xx = remembered(preferences.xx_rom_path, titles.MHXX) or next((c.path for c in found().xx), None)
+        xx = (Path(preferences.xx_rom_path) if _remembered_title(preferences.xx_rom_path) in titles.MHXX_REGIONS
+              else next((c.path for c in found().xx), None))
     return rom, xx
+
+
+def _second_game(title, preferences, search):
+    from core.game.executable import titles
+    from core.install import find_games as finder
+    from core.install.build import InputsError, other_problems
+
+    japanese = titles.mh4u_region(title) == titles.JPN
+    checked = {}
+
+    def accepted(path):
+        # A matching title alone cannot distinguish MH4G 1.2 from earlier revisions.
+        if path not in checked:
+            checked[path] = other_problems(path, japanese)
+        return not checked[path]
+
+    for path in (preferences.other_rom_path, preferences.rom_path):
+        region = titles.MH4U_REGIONS.get(_remembered_title(path))
+        if region and (region == titles.JPN) != japanese and accepted(Path(path)):
+            return Path(path)
+    if not preferences.other_left_out:
+        for candidate in finder.other_candidates((search or finder.find)().mh4u, japanese=japanese):
+            if accepted(candidate.path):
+                return candidate.path
+    if checked:
+        raise InputsError(next(iter(checked.values())))
+    return None
 
 
 def _every_tenth(show: Callable[[int], None]) -> Callable[[int, int], None]:
@@ -207,6 +276,21 @@ def _move_earlier_hunters(mod_folder: Path, backups=None) -> list[str]:
     return []
 
 
+def _bring_event_quests(mod_folder: Path, backups=None) -> tuple[list[str], int]:
+    """The event quests downloaded in MH4U's save that the edition's own one lacks (core/save/downloads.py), as an
+    install brings them (gui/qt/jobs.py): (the emulators running, which make them wait; how many came)."""
+    from core.save.backup import BackupStore, default_root
+    from core.save.downloads import bring_downloads, missing
+    from core.save.store import installed_store, running_emulators
+    found = installed_store(mod_folder)
+    if found is None or not missing(found):
+        return [], 0
+    running = running_emulators()
+    if running:
+        return running, 0
+    return [], bring_downloads(found, backups if backups is not None else BackupStore(default_root()))
+
+
 def _move_into_own_save(mod_folder: Path, backups=None):
     """The update of an edition whose earlier versions played on MH4U's own save (`moves_hunters`): every hunter of
     MH4U's save brought into the own save, MH4U's save left as their clean export (core/save/move_in.py), when the own
@@ -229,7 +313,7 @@ def update_installed(targets: Iterable | None = None, preferences=None, search: 
                      build_dir: Path | None = None, lang: str | None = None, say: Callable[[str], None] = print,
                      version: str = __version__, snapshot: Callable[[Path], object] | None = None,
                      move_patch: Callable[[Path], list] | None = None) -> Report:
-    """Rebuild every emulator mod folder that holds our marker with a version other than `version`; see the module.
+    """Rebuild every emulator mod folder that holds our marker with an older or incomplete version; see the module.
     The arguments are the tests': `targets` (default the emulators found), `preferences` (default the program's saved
     ones), `search` (default install/find_games.find), `build_dir` (default the program's build folder), `snapshot`
     (default: the update backup of the emulator's saves, taken before each rebuild; a failure of it is only told),
@@ -237,7 +321,9 @@ def update_installed(targets: Iterable | None = None, preferences=None, search: 
     is only told)."""
     if move_patch is None:
         from core.interface.mh4g_english.installed_patch import move_english_patch as move_patch
+    from core.gui.strings import describe_problem
     from core.install.build import InputsError, build, discard_mod_files
+    from core.game.executable import titles
     from core.game.executable.romfs import RomFS
     from core.install.deploy import ForeignContent, State, UnsafeTarget, inspect_target, install, read_marker
     from core.install.hd_textures import adapt_pack, clear_generated
@@ -257,6 +343,9 @@ def update_installed(targets: Iterable | None = None, preferences=None, search: 
     def tell(key: str, **params) -> None:
         say(text(key, lang, **params, **names))
 
+    def reason(error: Exception) -> str:
+        return "; ".join(describe_problem(problem, lang) for problem in getattr(error, "problems", (str(error),)))
+
     folders = mod_folders(targets, preferences.install_target)
     if not folders:
         tell("nothing")
@@ -272,15 +361,32 @@ def update_installed(targets: Iterable | None = None, preferences=None, search: 
         elif marker.get("kind") != "install":
             tell("randomizer", folder=folder)
             report.left.append(folder)
+        elif _newer_install(marker, version):
+            tell("newer", folder=folder, version=marker["version"])
+            report.left.append(folder)
         elif marker.get("version") == version and not marker.get("incomplete"):
             tell("current", folder=folder, version=version)
         else:
             settings = settings_from_marker(marker.get("settings"))
-            needs_xx = settings.needs_xx    # MH XX's file: needed by the saved options, or offered by the edition and
-            offers_xx = current.xx_offered and not preferences.xx_left_out      # not taken out by the player
+            if not current.both_games:      # a mod made with both games by a version that offered it
+                settings = replace(settings, exclusives=False)
+            japanese = titles.mh4u_region(folder.name) == titles.JPN
+            needs_xx = settings.for_base(mh4g=japanese).needs_xx
+            offers_xx = current.xx_offered and not preferences.xx_left_out
             rom, xx = find_games(folder.name.upper(), preferences, search, needs_xx or offers_xx)
-            if rom is None or (needs_xx and xx is None):
-                tell("no_game", folder=folder)
+            try:
+                other = _second_game(folder.name, preferences, search) if settings.exclusives else None
+            except InputsError as error:
+                tell("failed", folder=folder, reason=reason(error))
+                report.failed.append(folder)
+                continue
+            if rom is None or (needs_xx and xx is None) or (settings.exclusives and other is None):
+                if rom is None:
+                    tell("no_game", folder=folder)
+                elif settings.exclusives and other is None:
+                    tell("no_other", folder=folder, game="MH4U (EUR / USA)" if japanese else "MH4G 1.2 (Rev 1)")
+                else:
+                    tell("no_xx", folder=folder)
                 report.left.append(folder)
                 continue
             tell("rebuilding", folder=folder, old=marker.get("version") or "?", new=version)
@@ -314,7 +420,7 @@ def update_installed(targets: Iterable | None = None, preferences=None, search: 
                 for slot, reason in move.kept if move is not None else ():
                     tell("hunter_kept", folder=folder, slot=slot, reason=reason, game=game)
             try:
-                result = build(rom, settings, build_dir=build_dir, kind="install", xx_rom=xx,
+                result = build(rom, settings, build_dir=build_dir, kind="install", xx_rom=xx, other_rom=other,
                                progress=_every_tenth(lambda percent: tell("progress", percent=percent)))
                 code = result.checksum.code if result.checksum else ""
                 songs = install(result.output_dir, folder, "install", seed=result.seed, checksum=code,
@@ -326,9 +432,18 @@ def update_installed(targets: Iterable | None = None, preferences=None, search: 
                 discard_mod_files(result.output_dir)
             except (InputsError, UnsafeTarget, ForeignContent, OSError, ValueError, RuntimeError) as error:
                 # ValueError: a game the mod cannot be built for (UnsupportedVersion, RebaseError)
-                tell("failed", folder=folder, reason=error)
+                tell("failed", folder=folder, reason=reason(error))
                 report.failed.append(folder)
                 continue
+            if current.own_save:
+                try:
+                    running, count = _bring_event_quests(folder)
+                    if running:
+                        tell("event_quests_waiting", folder=folder, emulators=", ".join(running))
+                    elif count:
+                        tell("event_quests", folder=folder, count=count)
+                except Exception as error:  # noqa: BLE001 - the downloads never stop an update
+                    tell("event_quests_failed", folder=folder, reason=error)
             tell("rebuilt", folder=folder)
             report.rebuilt.append(folder)
             if songs:       # the player's own songs, which install() copies from the library

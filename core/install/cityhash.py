@@ -19,6 +19,8 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 
 import struct
 
+from core.native import kernels
+
 K0 = 0xC3A5C85C97CB3127
 K1 = 0xB492B66FBE98F273
 K2 = 0x9AE16A3B2F90404F
@@ -114,7 +116,12 @@ def _weak_hash32(data: bytes, at: int, a: int, b: int) -> tuple[int, int]:
 
 
 def city_hash64(data: bytes) -> int:
-    """The 64-bit hash of `data`."""
+    """The 64-bit hash of `data` (the native kernel's where it runs: it is the same number)."""
+    out = kernels.city_hash64(data)
+    return out if out is not None else _city_hash64(data)
+
+
+def _city_hash64(data: bytes) -> int:
     length = len(data)
     if length <= 16:
         return _hash_0_to_16(data, length)

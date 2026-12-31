@@ -210,13 +210,17 @@ class _Gear:
                 if recipe["equipment_id"]:
                     self._add(self.created, (key, recipe["equipment_id"]), recipe.materials)
         names = load_equipment_names()["weapons"]
+        from core.equipment.exclusives.models import active_base
+        from core.equipment.exclusives.pieces import pieces_for
+        imports = {(p.part, p.new_id) for p in pieces_for(active_base())
+                   if p.group == "weapon"} if active_base() else set()
         for cls in WEAPON_CLASSES:
             for index, upgrade in enumerate(tables.upgrades[cls.key]):
                 self._add(self.upgraded, (cls.key, index), upgrade.materials)
             models = self.weapons[cls.key] = {}
             for index, record in enumerate(tables.weapons[cls.key]):
                 # A weapon of the game without a real name is a placeholder; a ported one (past the game's) has its own.
-                named = index >= cls.count or is_real_name(names[cls.key][index])
+                named = index >= cls.count or (cls.key, index) in imports or is_real_name(names[cls.key][index])
                 if record is not None and named and record["model"] not in (0, FALLBACK_MODEL):
                     models.setdefault(record["model"], []).append(index)
         # The game's armor and Felyne pieces are the looks' own (Look.pieces, FelyneRow.pieces); the ported monsters'

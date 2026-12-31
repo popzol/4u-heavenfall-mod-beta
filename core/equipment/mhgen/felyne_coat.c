@@ -63,7 +63,7 @@ typedef unsigned char u8;
 
 #define AT(base, offset, type) (*(type *)((base) + (offset)))
 
-static const char coat_path[] = "otomo\\mod\\common\\o_skin00";   /* then the coat's digit and coat_end */
+static const char coat_path[] __attribute__((aligned(4))) = "otomo\\mod\\common\\o_skin00";   /* then the coat's digit and coat_end */
 static const char coat_end[] = "_BM";
 
 u32 material_texture(const u8 *material, u32 name);                 /* FUN_00cfb540 */
@@ -78,7 +78,13 @@ static int coat_of(const char *path)
 {
     u32 i, n;
 
-    for (i = 0; i < sizeof coat_path - 1; i++)
+    /* Each path starts at +12 in a word-aligned, 76-byte texture record.
+     * Compare whole words first, then the remaining bytes, digit and suffix. */
+    typedef u32 path_word __attribute__((may_alias));
+    for (i = 0; i + 4 <= sizeof coat_path - 1; i += 4)
+        if (AT(path, i, const path_word) != AT(coat_path, i, const path_word))
+            return -1;
+    for (; i < sizeof coat_path - 1; i++)
         if (path[i] != coat_path[i])
             return -1;
     if (path[i] < '0' || path[i] >= '0' + COATS)
@@ -99,6 +105,8 @@ static int coat_textures(const u8 *model, u32 *coats)
             || !(image = AT(list, MATERIALS_IMAGE, const u8 *)) || !(records = AT(image, IMAGE_TEXTURES, const u8 *)))
         return 0;
     count = AT(image, IMAGE_TEXTURE_COUNT, u32);
+    if (count < COATS)
+        return 0;
     for (i = 0; i < count; i++) {
         const u8 *record = records + i * TEXTURE_RECORD;
         const u8 *texture = AT(record, RECORD_TEXTURE, const u8 *);

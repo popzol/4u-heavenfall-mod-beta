@@ -17,6 +17,7 @@ from collections.abc import Collection, Mapping
 from functools import partial
 from typing import TYPE_CHECKING
 
+from core.equipment.exclusives.dyes import placed_dyes
 from core.equipment.layered.felyne_looks import MESSAGES, NO_LOOKS, FelyneLooks, felyne_data
 from core.equipment.layered.layered_rules import Relics, layered_rules, relic_trim
 from core.equipment.layered.layered_sets_save import ensure_layered_sets_save
@@ -239,10 +240,9 @@ ONLINE_FRAME = 0x9D9430
 # cat from a compact (FUN_00c35ec4 when it is made, FUN_00a47160 when its owner changed its gear or a look arrived)
 ONLINE_FELYNE_GEAR = 0x2455E4
 ONLINE_HALL_CATS = (0xC35F88, 0xA47194)
-# The Guild Card (equipment/layered/layered_card.c): FUN_009fbd08's `bl FUN_009b9f30(screen, card, info)`, its 3D hunter
-# built from the card shown, which the stub notes.
+# The Guild Card (layered_card.c): FUN_009fbd08 builds the hunter's info and FUN_009ed648 each Palico's record.
 CARD_INFO = 0x9FBD80
-CARD_CALLS = {CARD_INFO: ("layered_card_info", 0x9B9F30)}
+CARD_CALLS = {CARD_INFO: ("layered_card_info", 0x9B9F30), 0x9ED6E0: ("layered_card_felyne", 0x9B205C)}
 # The item box's Layered Gear line (equipment/layered/layered_box.c). Calls: FUN_009ec82c's `bl FUN_00589bf0` after the
 # line count's store (the line added), FUN_009fd87c's
 # `bl FUN_00a55a20` (the box menu's commands, then the line's panes and help).
@@ -330,6 +330,10 @@ ABSENT_CALLS = {0x30C6E0: ("jpn_base",), 0xBC23B4: ("jpn_base",), 0xBC23D4: ("jp
 # layered_preload_player): FUN_00bc14cc's `ldrb r1, [r4, #0x45c]`, MH4G's FUN_00b9cf48 `ldrb r1, [r4, #0x45b]`.
 PRELOAD_PLAYER = "layered_preload_player"
 PRELOAD_PLAYER_BY_VERSION = {"jpn_base": 0x45B}
+# The game control's keyboard, whose state tells a blank search from a cancelled one (layered_forge.c M_KEYBOARD):
+# FUN_002b58e8's own offset, by version (B1005)
+KEYBOARD_AT = "layered_keyboard_at"
+KEYBOARD_BY_VERSION = {"jpn_base": 0x2F18}
 
 
 def _version_site(code: bytes, at: int, table: Mapping[int, object]) -> bool:
@@ -533,14 +537,18 @@ class Colours:
         return b"".join(bytes((c >> 16, c >> 8 & 0xFF, c & 0xFF)) for c in self.palette) + b"".join(self.records)
 
 
-def _mh4u_colours(code: bytes, looks: Looks, palette: Colours) -> list[tuple[int, ...]]:
+def _mh4u_colours(code: bytes, looks: Looks, palette: Colours,
+                  own: Mapping[tuple[str, int, int], int]) -> list[tuple[int, ...]]:
     """The colour records of MH4U's sets: a look's piece of each part and gender (ArmorLook.pieces: one, or the male's
     and the female's) gives its default dye. `code`: the run's executable, whose tables keep every piece's dye where it
-    was (the model shuffle moves models, not colours)."""
+    was (the model shuffle moves models, not colours). `own`: the dyes a record cannot hold, by (part, piece, 1 on a
+    woman): an exclusive piece that both genders wear in a colour each (exclusives/dyes.py)."""
     tables = EquipmentTables.read(code)
     dyes = code[DYE_TABLE - BASE_ADDRESS:DYE_TABLE - BASE_ADDRESS + 3 * COLOURS]
 
-    def colour(part: str, piece: int) -> int | None:
+    def colour(part: str, piece: int, female: int) -> int | None:
+        if (part, piece, female) in own:
+            return own[part, piece, female]
         records = tables.armor[part]
         index = records[piece].data[ARMOR_DYE] if piece < len(records) else COLOURS
         return int.from_bytes(dyes[3 * index:3 * index + 3], "big") if index < COLOURS else None
@@ -550,7 +558,7 @@ def _mh4u_colours(code: bytes, looks: Looks, palette: Colours) -> list[tuple[int
         entries = []
         for part in STATE_PARTS:
             pieces = look.pieces.get(part, ()) if part in look.parts else ()
-            entries += [palette.entry(colour(part, pieces[female if len(pieces) == 2 else 0])) if pieces
+            entries += [palette.entry(colour(part, pieces[female if len(pieces) == 2 else 0], female)) if pieces
                         else NO_COLOUR for female in (0, 1)]
         out.append(tuple(entries))
     return out
@@ -648,11 +656,12 @@ def _gen_records(looks: Looks, gen: "GenLooks", shown: Mapping[str, int]) -> tup
 
 def layered_data(code: bytes, looks: Looks | None = None, gen: "GenLooks | None" = None,
                  curated: Mapping | None = None, relics: Relics | None = None,
-                 prices: Mapping | None = None, single_screen: bool = False) -> bytes:
+                 prices: Mapping | None = None, single_screen: bool = False,
+                 dyes: Mapping[tuple[str, int, int], int] | None = None) -> bytes:
     """The block layered_data: header (with the game's per-menu tables extended to menu 18) and the screens' numbers,
     then MH4U's catalog (armor looks, the weapon looks of every class) and, with `gen`, XX's. `relics`: the free looks
     cut down (default: relic_trim of the price table); `prices`: the price table, whose records may move a look up a
-    rank (default: generated/layered_prices.json)."""
+    rank (default: generated/layered_prices.json); `dyes`: the run's by gender (exclusives.dyes.placed_dyes)."""
     looks = looks or load_looks()
     check_part_models(looks, gen)
     prices = prices if prices is not None else load_prices()
@@ -665,7 +674,7 @@ def layered_data(code: bytes, looks: Looks | None = None, gen: "GenLooks | None"
     start = SCREEN_AT + len(screen)
     colours = Colours()
     with_gen = gen is not None and not gen.empty
-    mh4u_colours = _mh4u_colours(code, looks, colours)
+    mh4u_colours = _mh4u_colours(code, looks, colours, dyes or {})
     gen_colours = _gen_colours(gen, colours) if with_gen else []    # every colour named before the first set's code
     sets, weapons = _mh4u_records(looks, relics, shown)
     mh4u, body = _catalog(start, sets, b"", weapons, colours.codes(mh4u_colours))
@@ -690,7 +699,8 @@ def patch_layered_equipment(code: bytes, layout: Layout | None = None, looks: Lo
                             item_ids: Mapping[str, int] | None = None, prices: Mapping | None = None,
                             ported: Collection[str] | None = None, by_rank: bool = True,
                             switch: int | None = None, launcher: bool = False,
-                            smithy_skip: int | None = None, single_screen: bool = False) -> bytes:
+                            smithy_skip: int | None = None, single_screen: bool = False,
+                            gifts: Collection[str] = ()) -> bytes:
     """`code` (the update's executable, with the ported monsters' gear if the run has it) with the Smithy's Layered Gear
     line and its screens; `gen`: XX's looks, when its pack is in the run; `felynes`: the Felynes' looks, when their
     models are; `item_ids`: the new items of the ported monsters in the run by English name, which a look's recipe may
@@ -702,7 +712,8 @@ def patch_layered_equipment(code: bytes, layout: Layout | None = None, looks: Lo
     also gives patch_mod_options `launcher`): the launcher's options file can turn Layered Gear off, and then every
     entry point acts as a build without it (layered_switch.c layered_gone; the Smithy's cursor calls are hooked only
     then, so every other build keeps the game's bytes there); `smithy_skip`: the place of Mod Settings' row Skip Forging
-    Scene, with which a purchase on the screens plays no smith's scene, None when the mod has no such row."""
+    Scene, with which a purchase on the screens plays no smith's scene, None when the mod has no such row; `gifts`: the
+    keys of the looks that cost nothing (a Debug option's)."""
     if not supports_layered_equipment(code):
         raise CodeSpaceError("unexpected code at the Smithy's menu: layered equipment needs the update's executable")
     for name, row in (("switch", switch), ("Skip Forging Scene", smithy_skip)):
@@ -712,7 +723,8 @@ def patch_layered_equipment(code: bytes, layout: Layout | None = None, looks: Lo
     resolved = looks or load_looks()
     prices = prices if prices is not None else load_prices()
     relics = relic_trim(resolved, gen, prices)
-    data = layered_data(code, resolved, gen, relics=relics, prices=prices, single_screen=single_screen)
+    data = layered_data(code, resolved, gen, relics=relics, prices=prices, single_screen=single_screen,
+                        dyes=placed_dyes(code, layout))
     size = len(layout.block("layered_data").data)
     if len(data) > size:
         raise CodeSpaceError(f"the look lists take {len(data)} bytes, more than the block layered_data ({size}): "
@@ -720,6 +732,7 @@ def patch_layered_equipment(code: bytes, layout: Layout | None = None, looks: Lo
     out = bytearray(code)
     save_base.place(out, layout)
     layout.place(out, "layered_selector")
+    layout.reserve(out, "layered_palette_cache")
     layout.place(out, "layered_town")
     out[layout.symbol("layered_selector", SWITCH_LABEL) - BASE_ADDRESS] = NO_SWITCH if switch is None else switch
     skip_at = layout.symbol("layered_selector", SKIP_LABEL) - BASE_ADDRESS
@@ -729,7 +742,7 @@ def patch_layered_equipment(code: bytes, layout: Layout | None = None, looks: Lo
     layout.place(out, "layered_data", data + bytes(size - len(data)))
     layout.place(out, "felyne_looks_data", felyne_data(felynes, FELYNE_MESSAGES))
     rules = layered_rules(resolved, gen, felynes, tables=EquipmentTables.read(code), item_ids=item_ids, prices=prices,
-                          relics=relics, ported=ported, by_rank=by_rank)
+                          relics=relics, ported=ported, by_rank=by_rank, gifts=gifts)
     room = len(layout.block("layered_rules").data)
     if len(rules) > room:
         raise CodeSpaceError(f"the look rules take {len(rules)} bytes, more than the block layered_rules ({room}): "
@@ -753,6 +766,7 @@ def patch_layered_equipment(code: bytes, layout: Layout | None = None, looks: Lo
             layout.hook(out, at, symbol(stub), calls=callee)
 
     session.note_version_data(symbol(PRELOAD_PLAYER), PRELOAD_PLAYER_BY_VERSION)
+    session.note_version_data(layout.symbol("layered_town", KEYBOARD_AT), KEYBOARD_BY_VERSION)
     # The facility menu: menu 18's lines and count, common message files of ours, and the cats' names.
     layout.hook(out, COUNT_LOAD, symbol("layered_menu_count"), original=struct.pack("<I", ORIGINAL_WORDS[COUNT_LOAD]))
     layout.hook(out, LINES_LOAD, symbol("layered_menu_lines"), original=struct.pack("<I", ORIGINAL_WORDS[LINES_LOAD]))
@@ -785,7 +799,7 @@ def patch_layered_equipment(code: bytes, layout: Layout | None = None, looks: Lo
     # The looks message: the game's sends, and the dispatcher's way out for the types it does not know.
     for at, (stub, callee) in ONLINE_CALLS.items():
         layout.hook(out, at, symbol(stub), calls=callee)
-    # The Guild Card's hunter: the card it is built from.
+    # The Guild Card's hunter and Palicoes.
     for at, (stub, callee) in CARD_CALLS.items():
         layout.hook(out, at, symbol(stub), calls=callee)
     layout.hook(out, ONLINE_RECEIVE, symbol("layered_net_receive_hook"), link=False,

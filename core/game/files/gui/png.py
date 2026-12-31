@@ -8,6 +8,8 @@ import zlib
 from collections.abc import Iterable, Iterator
 from typing import BinaryIO
 
+from core.native import kernels
+
 SIGNATURE = b"\x89PNG\r\n\x1a\n"
 # Colour type -> (channels, allowed bit depths): grey, RGB, palette, grey + alpha, RGBA.
 COLOUR_TYPES = {0: (1, (1, 2, 4, 8, 16)), 2: (3, (8, 16)), 3: (1, (1, 2, 4, 8)), 4: (2, (8, 16)), 6: (4, (8, 16))}
@@ -83,8 +85,56 @@ def _samples(row: bytes, depth: int, count: int) -> list[int]:
 def read_png(data: bytes) -> tuple[int, int, bytes]:
     """(width, height, RGBA bytes) of a PNG: greyscale, RGB, palette, with or without alpha or tRNS, 1 to 16
     bits per sample, not interlaced (what image editors write by default)."""
+    whole = _read_whole(data)
+    if whole is not None:
+        return whole
     width, height, rows = png_rows(data, whole=True)
     return width, height, b"".join(rows)
+
+
+def _read_whole(data: bytes) -> tuple[int, int, bytes] | None:
+    """`read_png` of a plain 8-bit RGB or RGBA picture by the native kernel, all rows at once; None for any other, a
+    damaged one or without the kernel: the rows are then read one at a time, which raises what is wrong."""
+    header = _header(data)
+    if header is None:
+        return None
+    width, height, depth, colour, interlace, idat, trns = header
+    if depth != 8 or colour not in (2, 6) or interlace or (colour == 2 and trns):
+        return None
+    channels = 4 if colour == 6 else 3
+    size = height * (width * channels + 1)
+    try:
+        stream = zlib.decompressobj()
+        raw = stream.decompress(b"".join(idat), size + 1)       # never more than the header says
+    except zlib.error:
+        return None
+    if not stream.eof or len(raw) != size:
+        return None
+    rgba = kernels.png_unfilter(raw, width, height, channels)
+    return None if rgba is None else (width, height, rgba)
+
+
+def _header(data: bytes) -> tuple[int, int, int, int, int, list[bytes], bytes] | None:
+    """(width, height, depth, colour type, interlace, the IDAT chunks, tRNS) of a PNG; None for what is not one."""
+    if not data.startswith(SIGNATURE):
+        return None
+    pos, header, idat, trns = len(SIGNATURE), None, [], b""
+    while pos + 8 <= len(data):
+        length, kind = struct.unpack_from(">I4s", data, pos)
+        body = data[pos + 8:pos + 8 + length]
+        if kind == b"IHDR" and len(body) == 13:
+            header = struct.unpack(">IIBBBBB", body)
+        elif kind == b"tRNS":
+            trns = body
+        elif kind == b"IDAT":
+            idat.append(body)
+        elif kind == b"IEND":
+            break
+        pos += 12 + length
+    if header is None:
+        return None
+    width, height, depth, colour, _, _, interlace = header
+    return width, height, depth, colour, interlace, idat, trns
 
 
 # The most bytes inflated at once while reading row by row: a run of transparent rows compresses a thousandfold.

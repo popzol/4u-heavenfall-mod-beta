@@ -785,15 +785,6 @@ void sound_queue_on_joint(void *control, int kind, void *bank, s32 id, void *a, 
  * MH4U's leaves at -2: the control's next number). MH4U's 0x31218C, which sound_queue_plain names, queues on one
  * unit's joint (way 2) */
 void sound_queue_unplaced(void *control, int kind, void *bank, s32 id, void *unit);
-/* MH4U's queue itself: sSoundControl +0xD0, 64 requests of 0x24 bytes, each taken and freed by its move (0x2FB3DC)
- * once a frame; a request: +0 in use, +2 the kind, +0x10 the request, +0x20 the bank */
-#define SOUND_QUEUE        0xD0
-#define SOUND_QUEUE_COUNT  64
-#define SOUND_QUEUE_SIZE   0x24
-#define SQ_USED            0x00
-#define SQ_KIND            0x02
-#define SQ_REQUEST         0x10
-#define SQ_BANK            0x20
 #endif
 /* MH Generations only: the adapter's in MH4U. A shell's owner
  * is the shells' getter, proof_shell_owner (0xAFCAA8, proof.h) */
@@ -929,7 +920,11 @@ constructor builds, 0x46F84C at 0x8A2630, and its
 #define SIDE_TIMER_EFFECT  0x3C4                     /* f32 */
 #define SIDE_NEXT          0x3C8                     /* the next side of proof_sides' list, 0 for the last */
 #define SIDE_ENTRY         0x3CC                     /* his images' entry (entry_4u.c), a reference; 0: none */
-#define SIDE_SIZE          0x3D0
+#define SIDE_PIECE         0x3D0                     /* his cut tail's piece whose landing asks 905 (hook_4u.c), or 0 */
+#define SIDE_SNORE         0x3D4                     /* f32: XX's +0xA4AC, the frames to his next voice in a pitfall */
+#define SIDE_SNORE_TURN    0x3D8                     /* u8: XX's +0xA4B0, 1 after the first of the two voices */
+#define SIDE_PIECE_DONE    0x3D9                     /* u8: SIDE_PIECE's landing has asked its effect */
+#define SIDE_SIZE          0x3E0
 #define SIDE_ALIGN         0x10
 /* The proxy: MH Generations' layout of what 0x2D2F44 reads of its 12th argument, copied from the monster before each
 placement */
@@ -1065,6 +1060,7 @@ void proof_4u_bomb(void *monster);                   /* 0x917998, 0x827798: bl 0
 void *proof_4u_mode_up(void *component, u32 id, s32 kind);     /* 0x91B1F8: bl 0x390F9C (MEF 1000) */
 void *proof_4u_mode_down(void *component, u32 id, s32 kind);   /* 0x91B228: bl 0x390F9C (MEF 1001) */
 void proof_4u_step(void *monster);                   /* 0x955E6C: bl 0xB07D60 */
+u8 *proof_4u_exhaust(void *monster);                 /* 0x926D1C: bl 0x93863C */
 void proof_4u_area_changed(void *monster);           /* his slot 55 */
 void proof_4u_break(void *monster, u32 part, u32 x);   /* 0x9207EC, 0x9211AC, 0x93C30C: bl 0x944E80 */
 void proof_4u_cut(void *monster, u32 n, u32 flags);  /* after 0x94E39C (sdk/enemy_4u.h) */
@@ -1131,6 +1127,8 @@ int sunit_add_like(void *sunit, u32 line, void *unit, void *like);
 #define ENGINE_FX_5978     0x452                     /* em+0x5978 above 0 (1106) */
 #define ENGINE_FX_5978_B   0x453                     /* the same for MH Generations' small monsters 7 and 8 (1107) */
 #define ENGINE_FX_58E4     0x454                     /* em+0x58E4 above 0 (1108) */
+#define ENGINE_FX_EXHAUST  0x455                     /* exhausted: 10/0x1B and 0x1C begin (1109; its tied sound is
+                                                      * em_energy_down) */
 #define ENGINE_FX_BOMB     0x46A                     /* a bomb's hit: + the bomb table's entry (1130-1137) */
 #define ENGINE_FX_MODE_UP  0x4B0                     /* mMode 0 -> 2 (1200) */
 #define ENGINE_FX_MODE_DOWN 0x4B1                    /* mMode 2 -> 0 (1201) */
@@ -1138,6 +1136,7 @@ int sunit_add_like(void *sunit, u32 line, void *unit, void *like);
 #define ENGINE_FX_TIRED    0x450                     /* the tired breath (1104: Mizutsune's drool, cm200_006) */
 #define ENGINE_FX_ANGRY    0x461                     /* the angry breath, of the shells' PEL (0x460 by slot 161) */
 #define ENGINE_FX_ANGRY_ALT 0x460
+#define ENGINE_FX_PIECE    0x389                     /* his cut tail lands (905, of the shells' PEL; XX 0x8905B0) */
 #define ENGINE_BREATH_ANGRY 30.0f                    /* frames between two breaths */
 #define ENGINE_BREATH_TIRED 48.0f
 #define ENGINE_HOLD_COLOR  0xFF0000FF                /* the held effect's color for MH Generations' monster 3 */

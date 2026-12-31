@@ -32,6 +32,10 @@ FAILED = T("Error durante la randomización.", "Randomization failed.")
 LOG_WARNING = T("AVISO", "WARNING")
 LOG_PRESET_LOADED = T("Preset cargado: {path}", "Preset loaded: {path}")
 LOG_PRESET_SAVED = T("Preset guardado: {path}", "Preset saved: {path}")
+LOG_EXCLUSIVES = {
+    True: T("Esta semilla necesita el otro juego. Añádelo en Instalar.",
+            "This seed needs the other game. Add it on Install."),
+    False: T("Esta semilla no usa el otro juego.", "This seed does not use the other game.")}
 
 ERROR_PRESET = T("No se pudo cargar el preset:\n{error}", "Could not load the preset:\n{error}")
 
@@ -102,6 +106,12 @@ EQUIPMENT_GROUPS = {"weapons": T("armas", "weapons"), "weapon upgrades": T("mejo
                     "armor": T("armaduras", "armor"), "recipes": T("recetas", "recipes"),
                     "sharpness": T("filos", "sharpness"), "felyne": T("Felyne", "Felyne")}
 FIX_WARNINGS = {
+    "missing_letters": T("Los archivos de idioma o del teclado han cambiado o están incompletos. "
+                         "El arreglo los volverá a crear.",
+                         "The font or keyboard files have changed or are incomplete. "
+                         "Applying the fix rebuilds them."),
+    "missing_online": T("Esta instalación no tiene la compatibilidad de equipo en línea. El arreglo la añadirá.",
+                        "This build lacks online gear compatibility. Applying the fix will add it."),
     "no_checksum": T("La partida de la carpeta se hizo antes de que existieran los códigos de comprobación: no se "
                      "puede garantizar que solo cambie el arreglo. Si jugáis varios, aplicad todos el mismo "
                      "settings_<semilla>.json arreglado: desde entonces lleva su código.",
@@ -163,7 +173,7 @@ FIX_LOADING = T("Cargando…", "Loading…")
 FIX_INSTALLED_NONE = T("No hay ninguna partida de Randomizer instalada en el destino.",
                        "No Randomizer game is installed at the destination.")
 FIX_NO_RESULT = T("Pulsa «Previsualizar» para ver qué cambia.", "Press \"Preview\" to see what changes.")
-FIX_NEED_FILES = T("Elige la ROM de MH4U en la página Instalar.", "Choose the MH4U ROM on the Install page.")
+FIX_NEED_FILES = T("Elige el juego base (MH4U o MH4G) en Instalar.", "Choose the base game (MH4U or MH4G) on Install.")
 FIX_NEED_XX = T("Tus opciones necesitan Monster Hunter XX (japonés): elige su archivo en la página Instalar.",
                 "Your options need Monster Hunter XX (Japanese): choose its file on the Install page.")
 FIX_NEED_TARGET = T("No hay destino: elige el emulador o la tarjeta SD en la página Instalar.",
@@ -260,6 +270,9 @@ INSTALL_ERRORS = [
        "de Heavenfall; Desinstalar quita solo el mod",
        "nothing was removed: MH4U's save for {folder} was not found, so Heavenfall's data could not be kept; "
        "Uninstall removes the mod alone")),
+    (r"another install is using (?P<path>.+)\. Try again when it finishes\.",
+     T("otra instalación usa {path}. Vuelve a intentarlo cuando termine.",
+       "another install is using {path}. Try again when it finishes.")),
     (r"(?P<path>.+) holds files this installer did not put there",
      T("{path} contiene archivos que este instalador no puso ahí",
        "{path} holds files this installer did not put there")),
@@ -340,6 +353,12 @@ INSTALL_ERRORS = [
      r"finds",
      T("{folder} ya tiene otro archivo de juego ({name}): quítalo, el port usa el primero que encuentra",
        "{folder} already holds another game file ({name}): remove it, the port takes the first one it finds")),
+    (r"could not move (?P<path>.+)\. Close any program using it and try again\.",
+     T("no se pudo mover {path}. Cierra los programas que lo usen y vuelve a intentarlo.",
+       "could not move {path}. Close any program using it and try again.")),
+    (r"could not restore the previous installation\. Check the backup in (?P<folder>.+)\.",
+     T("no se pudo restaurar la instalación anterior. Revisa la copia en {folder}.",
+       "could not restore the previous installation. Check the backup in {folder}.")),
     (r"(?P<folder>.+) already holds a file named (?P<name>.+) that this installer did not put there: move it "
      r"elsewhere, or choose that file",
      T("{folder} ya tiene un archivo llamado {name} que este instalador no puso: muévelo a otro sitio, o elige ese "
@@ -360,6 +379,11 @@ INSTALL_ERRORS = [
        "space")),
     (r"(?P<name>[^:]+) could not be copied to (?P<folder>.+) \((?P<reason>.+)\)",
      T("no se pudo copiar {name} a {folder} ({reason})", "{name} could not be copied to {folder} ({reason})")),
+    (r"MH4G needs PC port 1\.4\.0 or later\. Open the port once so it updates itself, "
+     r"then close it and install again\.",
+     T("MH4G necesita el port de PC 1.4.0 o posterior. Abre el port una vez para que se actualice, "
+       "ciérralo y vuelve a instalar.",
+       "MH4G needs PC port 1.4.0 or later. Open the port once so it updates itself, then close it and install again.")),
     (r"the PC program is running: close it first",
      T("el programa del port está abierto: ciérralo primero", "the PC program is running: close it first")),
     (r"the PC program stopped: (?P<reason>.+)",
@@ -388,6 +412,18 @@ HUNTER_MOVED = T("Tu cazador se ha traído a la partida propia de {name} (ranura
 HUNTER_KEPT = T("La ranura {slot} se ha quedado como estaba en la partida de {game} ({reason}).",
                 "Slot {slot} stayed as it was in {game}'s save ({reason}).")
 
+# The event quests downloaded in MH4U's save, at an install (gui/qt/jobs.py bring_event_quests)
+EVENT_QUESTS_BROUGHT = T("Tus misiones de evento descargadas ({count}) ya están también en la partida de {name}.",
+                         "Your downloaded event quests ({count}) are now in {name}'s save too.")
+EVENT_QUESTS_WAIT = T("Tus misiones de evento descargadas no se han copiado a la partida de {name} porque {emulators} "
+                      "está abierto. Se copiarán la próxima vez que instales con el emulador cerrado.",
+                      "Your downloaded event quests were not copied to {name}'s save because {emulators} is running. "
+                      "They are copied the next time you install with the emulator closed.")
+EVENT_QUESTS_FAILED = T("Tus misiones de evento descargadas no se han podido copiar a la partida de {name} ({reason}). "
+                        "El mod se ha instalado igual.",
+                        "Your downloaded event quests could not be copied to {name}'s save ({reason}). The mod was "
+                        "installed all the same.")
+
 # The install after Remove Heavenfall for now (gui/qt/jobs.py put_back_kept; core/save/kept.py)
 KEPT_BACK = T("Los datos de {name} que se guardaron al quitarlo (equipo superpuesto comprado, materiales nuevos, "
               "ajustes, caja de música) están otra vez junto a tu partida: el juego los junta al cargar a tu cazador.",
@@ -406,6 +442,30 @@ KEPT_FAILED = T("Los datos de {name} que se guardaron al quitarlo no se pudieron
 
 
 PROBLEM_WORDS = {
+    "MH4G 1.2 (Japan, Rev 1)": T("MH4G 1.2 (Japón, Rev 1)", "MH4G 1.2 (Japan, Rev 1)"),
+    "MH4U (Europe or USA)": T("MH4U (Europa o América)", "MH4U (Europe or USA)"),
+    "this is Monster Hunter XX": T("este archivo es Monster Hunter XX", "this is Monster Hunter XX"),
+    "this is Monster Hunter Generations": T("este archivo es Monster Hunter Generations",
+                                           "this is Monster Hunter Generations"),
+    "This executable cannot display and type Japanese in MH4U.": T(
+        "Este ejecutable no permite mostrar y escribir japonés en MH4U.",
+        "This executable cannot display and type Japanese in MH4U."),
+    "Remove the other game to free memory.": T(
+        "Quita el otro juego para liberar memoria.",
+        "Remove the other game to free memory."),
+    "this is MH4U": T("este archivo es MH4U", "this is MH4U"),
+    "this is MH4G": T("este archivo es MH4G", "this is MH4G"),
+    "wrong game (title ": T("juego incorrecto (título ", "wrong game (title "),
+    "this file is encrypted": T("este archivo está cifrado", "this file is encrypted"),
+    "this is an update. Choose the base game. No separate update is needed": T(
+        "es una actualización. Elige el juego base. No hace falta la actualización aparte",
+        "this is an update. Choose the base game. No separate update is needed"),
+    "unrecognized MH4G version. Versions 1.0 and 1.1 cannot be used": T(
+        "versión de MH4G desconocida. Las versiones 1.0 y 1.1 no sirven",
+        "unrecognized MH4G version. Versions 1.0 and 1.1 cannot be used"),
+    "choose the other base game": T(
+        "elige el otro juego base",
+        "choose the other base game"),
     "the file was not found": T("no se encontró el archivo", "the file was not found"),
     "(title ": T("(título ", "(title "),     # after the refusal of a game the mod does not know
 }
@@ -437,7 +497,9 @@ def describe_problem(problem: str, language: str) -> str:
     from core.install.build import GAME_PROBLEMS as ENGLISH
     words = {**PROBLEM_WORDS, **{MESSAGES[kind]: text for kind, text in EXTRACT_ERRORS.items()},
              **{ENGLISH[kind]: text for kind, text in GAME_PROBLEMS.items()}}
-    for english, text in words.items():
+    # A shorter refusal can also be the start of a more specific one.
+    for english in sorted(words, key=len, reverse=True):
+        text = words[english]
         problem = problem.replace(english, text(language))
     return problem
 

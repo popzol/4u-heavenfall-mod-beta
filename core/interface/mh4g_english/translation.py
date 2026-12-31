@@ -42,6 +42,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from core.game.files.arc import ArcEntry, parse_arc, write_arc
+from core.interface.mh4g_english import keyboard_labels
 
 FORMAT = 1
 FOLDER = Path(__file__).parent
@@ -238,7 +239,8 @@ def load() -> Translation:
 class Overlay:
     """A translation over one game file for RomFS's registry (core/game/executable/romfs.py, `register_overlay`): its
     `paths` and `read(path, read_base)` (the base archive's bytes, read only when
-    needed), with the archives it translated kept (CACHE_BUDGET)."""
+    needed), with the archives it translated kept (CACHE_BUDGET). The keyboard's has its labels whole
+    (keyboard_labels.py)."""
 
     def __init__(self, translation: Translation):
         self.translation = translation
@@ -253,6 +255,8 @@ class Overlay:
                 self._cache.move_to_end(path)
                 return kept
         data = self.translation.apply(path, read_base())
+        if path == keyboard_labels.ARCHIVE:
+            data = keyboard_labels.whole_labels(data)
         with self._lock:
             self._cache[path] = data
             while len(self._cache) > 1 and sum(map(len, self._cache.values())) > CACHE_BUDGET:

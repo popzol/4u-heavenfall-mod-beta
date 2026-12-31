@@ -1,6 +1,15 @@
 {
   "_doc": "The hooks of a version whose function differs from the update's (core/game/executable/version_hooks.py). Each site gives the canonical address of the word a patcher hooks (the update's executable), what it is, and for each version that has the function elsewhere and changed (a hole of its map: the word there is the trap word) its own address and its original word there; the rebase checks that word and writes the branch to the version's own stub. \"names\" are the coverage names of the site's constants, \"variant\" in the version's map instead of \"hole\": the feature does not need the update's word there.",
   "sites": [
+    {"site": "0x6BB820", "what": "FUN_006bb458, the quest's frame: bl FUN_0069e258, the waves' step, r0 the quest manager (MH4G's calls FUN_0067aa18)",
+     "names": ["gameplay.wave_intruders.wave_intruders.WAVE_CALL"],
+     "versions": {"jpn_base": ["0x6981C4", "0xEBFF8A13"]}},
+    {"site": "0x6A6D4C", "what": "FUN_006a6d2c, the intruders' step: ldrb r0, [r0, r5], the waves' step in a quest with waves (MH4G's FUN_006834e8, the same instruction)",
+     "names": ["gameplay.wave_intruders.wave_intruders.STATE_LOAD"],
+     "versions": {"jpn_base": ["0x683508", "0xE7D00005"]}},
+    {"site": "0x6A6FD8", "what": "FUN_006a6d2c: bl FUN_0069eb3c, an intruder's arrival, r0 the quest manager (MH4G's calls FUN_0067b330)",
+     "names": ["gameplay.wave_intruders.wave_intruders.INTRUDER_CALL"],
+     "versions": {"jpn_base": ["0x683794", "0xEBFFDEE5"]}},
     {"site": "0xB0E73C", "what": "FUN_00b0d784, extra condition 0x3D, stamina for Demon Dodge (MH4G's FUN_00ae9798 calls FUN_00afb520)",
      "names": ["gameplay.ultimate.dual_blades.dual_blades.DODGE_STAMINA_SITE"],
      "versions": {"jpn_base": ["0xAEA750", "0xEB004372"]}},

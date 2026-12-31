@@ -123,6 +123,10 @@ GAME u32 deco_count(u32 equipment, const u8 *ref);                     /* FUN_00
 GAME void deco_ids(u32 equipment, const u8 *ref, u16 *out, u32 one);   /* FUN_002f2260 */
 GAME const u16 *deco_record(u32 equipment, u32 decoration);            /* FUN_002f0ebc: the item at + 0 */
 GAME void item_give(u32 save, u32 item, u32 quantity, void *out);      /* FUN_00c1ea50 */
+GAME u32 box_room(u32 save, const u8 *data);                           /* FUN_00c1daf0: the item box's slots */
+GAME int stacks_free(u32 save, const u8 *stacks, u32 room);            /* FUN_00c23b24: the empty ones */
+GAME int box_fits(u32 save, u32 item, const u8 *stacks, u32 room);     /* FUN_00c20590: how many more fit in them */
+GAME u32 equip_is_ranged(u32 equipment, u32 type);                     /* FUN_002f2150: a Gunner's weapon */
 GAME u32 item_seen(u32 save, const u8 *data, u32 item);                /* FUN_00c1bef8: obtained once */
 GAME int pager_step(int value, int count, u32 input, u32 back, u32 next, int sound, u32 *way);   /* FUN_005ed674 */
 GAME void pager_left(void);                                            /* FUN_0026f3f4 */
@@ -162,6 +166,7 @@ extern const u32 materials_groups[];   /* ui402's groups: the materials box */
 #define GEAR_HAD 0               /* FUN_00c1fe40's arrays */
 #define GEAR_NEW 2
 #define SAVE_MONEY SAVE_OBJ(0x90)    /* zenny, */
+#define SAVE_BOX_ITEMS SAVE_OBJ(0x1BA)   /* the item box's stacks */
 #define SAVE_WORN SAVE_OBJ(0x9C)     /* the weapon worn's reference (as FUN_00a38488 reads it) */
 #define BOX_AT 0x173E            /* the save data: the equipment box, a reference a slot */
 #define REF_SIZE 0x1C            /* a reference: + 0 type, + 2 id */
@@ -261,11 +266,16 @@ extern const u32 materials_groups[];   /* ui402's groups: the materials box */
 /* the help line's messages, as the game's state 4 (FUN_009e5734) and state 8 (FUN_009d8614) choose them */
 /* the help lines and the price questions are our copies of the game's (weapon_tree.h CAPS_*, from WD->msg_caps) */
 #define MSG_FORGE_EQUIP 0x10     /* FILE_FORGE: "Equip now?" */
+#define MSG_FORGE_EQUIP_ARMOR 0x11   /* the same, "Changing your weapon may cause armor to be removed" */
 #define MSG_FORGE_BOX 0x12       /* FILE_FORGE: the box after it */
 #define MSG_UPGRADE_EQUIP 0x2C
+#define MSG_UPGRADE_EQUIP_ARMOR 0x59
+#define MSG_UPGRADE_NO_ROOM 0x5F /* FILE_SMITHY: the item box cannot hold the decorations */
 #define BUYING 1                 /* A buys (0: A only buzzes) */
 #define RECIPE_MONEY 0x04
 #define RECIPE_FULL 0x02
+#define RECIPE_NO_ROOM 0x100     /* an upgrade: no room for the copy's decorations (FUN_00a4b488) */
+#define STACK 99
 #define DECOS 3
 
 /* A cell of the window (struct view): what it holds, as bits. */
@@ -394,6 +404,18 @@ static const u8 *class_recipe(u32 *index)
     return 0;
 }
 
+/* Also exclude upgrade-only children and already obtained roots. */
+extern const u8 exclusive_tree_ids[48][2];
+
+static int hidden_weapon(u32 id)
+{
+    if (!mod_options_state[124]) /* mod_options.py value_offset(69) */
+        for (u32 n = 0; n < 48 && exclusive_tree_ids[n][0]; n++)
+            if (exclusive_tree_ids[n][0] == S->type && exclusive_tree_ids[n][1] == id)
+                return 1;
+    return 0;
+}
+
 /* Each id: real, its rarity, had once, new. */
 static void read_weapons(void)
 {
@@ -409,7 +431,7 @@ static void read_weapons(void)
         w->row = NO_ROW;
         w->column = 0;
         w->info = rarity < RARITIES ? rarity : RARITIES - 1;
-        w->flags = flags == 1 || flags == 2 ? W_REAL : 0;
+        w->flags = (flags == 1 || flags == 2) && !hidden_weapon(id) ? W_REAL : 0;
         if (!w->flags)
             continue;
         if (gear_flag(save_control, S->type, id, GEAR_HAD))
@@ -1126,6 +1148,32 @@ static void draw_price(const u8 *st)
     }
 }
 
+/* The item box takes back every decoration of a copy, as FUN_00a4b488 counts them: a free slot for each kind that does
+   not fit on its own stacks. What does not fit would be lost (FUN_00c1ea50 answers nobody). */
+static int decorations_fit(const u8 *copy)
+{
+    u16 decos[DECOS + 1];
+    u32 save = save_control, n = deco_count(equipment_control, copy);
+    if (!n)
+        return 1;
+    const u8 *stacks = (const u8 *)save + SAVE_BOX_ITEMS;
+    u32 room = box_room(save, (const u8 *)save + SAVE_DATA);
+    int left = stacks_free(save, stacks, room), empty = left * STACK;
+    deco_ids(equipment_control, copy, decos, 1);
+    for (u32 i = 0; i < n && i < DECOS; i++) {
+        u32 item = *deco_record(equipment_control, decos[i]);
+        int count = 0, first = 1;
+        for (u32 k = 0; k < n && k < DECOS; k++)
+            if (*deco_record(equipment_control, decos[k]) == item) {
+                count++;
+                first &= k >= i;
+            }
+        if (first && box_fits(save, item, stacks, room) - empty < count)
+            left--;
+    }
+    return left >= 0;
+}
+
 /* The forge list's row 0 (what FUN_00a38488 shows: the stats panel and the materials box) filled with the cursor's
    weapon as S->buy gets it: its create recipe, else its upgrade record's materials, copied to the state's own recipe.
    The row's bits say what is missing, as FUN_009be7bc's: with no copy to upgrade, the materials. The price beside the
@@ -1154,6 +1202,8 @@ static void row_fill(u32 obj, u8 *st)
             flags |= RECIPE_SHORT;
         if (*(const u32 *)((const u8 *)save_control + SAVE_MONEY) < price)
             flags |= RECIPE_MONEY;
+        if (copy_of(id) != NO_ID && !decorations_fit(box_slot(copy_of(id))))
+            flags |= RECIPE_NO_ROOM;
     }
     u8 *row = st + ST_LIST;
     row[0] = S->type;
@@ -1217,6 +1267,10 @@ static void list_help(const u8 *st)
                   : money ? CAPS_FORGE_MONEY : short_of ? CAPS_FORGE_SHORT : CAPS_FORGE_OK;
     } else {
         u32 slot = copy_of(S->cursor);
+        if (flags & RECIPE_NO_ROOM && !short_of && !money) {
+            facility_help(1, FILE_SMITHY, MSG_UPGRADE_NO_ROOM);
+            return;
+        }
         message = short_of && money ? CAPS_UPGRADE_BOTH : money ? CAPS_UPGRADE_MONEY : short_of ? CAPS_UPGRADE_SHORT
                   : slot != NO_ID && deco_count(equipment_control, box_slot(slot)) ? CAPS_UPGRADE_DECOS
                   : CAPS_UPGRADE_OK;
@@ -1262,7 +1316,7 @@ static void buy_ask(u32 obj, u8 *st)
         *(u16 *)(st + ST_CHOSEN) = 0;
     } else {
         u32 slot = copy_of(id);
-        if (slot == NO_ID || !upgrade_paid(id)) {
+        if (slot == NO_ID || !upgrade_paid(id) || !decorations_fit(box_slot(slot))) {
             play(SOUND_ERROR);
             return;
         }
@@ -1273,8 +1327,7 @@ static void buy_ask(u32 obj, u8 *st)
     windows_open();
     *(s16 *)((u8 *)obj + OBJ_PAGE) = 0;
     view_kind(obj, st + ST_VIEW, VIEW_COMPARE);
-    if (S->buy == BUY_FORGE)
-        forge_tabs(obj, st, 0);
+    forge_tabs(obj, st, 0);          /* both ways: the model tried on goes (the upgrade's own is FUN_00a94ee4) */
     forge_row_show(obj, st);
     play(SOUND_DECIDE);
     lobby_anim_step((u32)lobby_gui_anim, 1);
@@ -1381,15 +1434,12 @@ static void ask(u32 obj, u8 *st)
         buy_ask(obj, st);
 }
 
-/* No: the tab's own view again, as the forge's No (after the window "upgrade or craft", with the model it put away). */
+/* No: the tab's own view again, with try on's model, as the forge's No. */
 static void buy_refused(u32 obj, u8 *st)
 {
     windows_close();
     trade_buttons(obj, BUTTONS_LIST, BUTTONS_FLAGS);
-    if (S->buy == BUY_FORGE || S->chosen)
-        view_back(obj, st);
-    else
-        view_kind(obj, st + ST_VIEW, tab_kind(obj));
+    view_back(obj, st);
     forge_row_show(obj, st);
     play(SOUND_CANCEL);
     lobby_anim_step((u32)lobby_gui_anim, 0);
@@ -1548,15 +1598,22 @@ static void scene_end(u32 obj, u8 *st)
     play(SOUND_DONE);
 }
 
+/* The weapon bought and the one worn are not both a Blademaster's or both a Gunner's: the armor may come off. */
+static int armor_at_risk(void)
+{
+    u32 worn = *((const u8 *)save_control + SAVE_WORN);
+    return equip_is_ranged(equipment_control, worn) != equip_is_ranged(equipment_control, S->type);
+}
+
 /* Yes wears it (FUN_009ff3ec, the slot at obj + 0xB958); No: the forge shows the box at the new piece, the upgrade goes
    back to the list. */
 static void equip(u32 obj, u8 *st)
 {
     if (S->buy == BUY_FORGE) {
         scene_hide(obj);
-        facility_help(1, FILE_FORGE, MSG_FORGE_EQUIP);
+        facility_help(1, FILE_FORGE, armor_at_risk() ? MSG_FORGE_EQUIP_ARMOR : MSG_FORGE_EQUIP);
     } else {
-        facility_help(1, FILE_SMITHY, MSG_UPGRADE_EQUIP);
+        facility_help(1, FILE_SMITHY, armor_at_risk() ? MSG_UPGRADE_EQUIP_ARMOR : MSG_UPGRADE_EQUIP);
         window_update();
     }
     u32 said = answer(obj, st);

@@ -23,6 +23,7 @@ from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from functools import cache
 
+from core.equipment.exclusives.models import active_base
 from core.game.files import game_layout
 from core.game.files.text import japanese
 from core.game.data.paths import CURATED_DIR, GENERATED_DIR
@@ -554,8 +555,20 @@ def _read(path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def load_generated() -> dict:
+    """MH4U's looks as tools/build/build_layered_looks.py wrote them."""
+    return _read(GENERATED_PATH)
+
+
 def load_curated() -> dict:
     return _read(CURATED_PATH)
+
+
+def alike_on_mh4u() -> dict:
+    """generated/layered_alike.json with the curated decisions on top, for the looks of MH4U (load_alike)."""
+    from core.equipment.layered.repeats import apply_decisions        # it imports this module
+    generated = _read(ALIKE_PATH) if ALIKE_PATH.is_file() else {"hidden": {}, "close": [], "weapons": {}, "felyne": {}}
+    return apply_decisions(generated, load_curated().get("alike", {}).get("decisions", {}))
 
 
 def load_alike() -> dict:
@@ -563,10 +576,10 @@ def load_alike() -> dict:
     hidden from a sex, `hidden`: look key -> "male" / "female" -> {"kept": the look kept for it, ...}; the weapon looks
     hidden, `weapons`: class -> {"hidden": look key -> {"kept", ...}}; the Felyne rows, `felyne` {"hidden": felyne_key
     -> {"kept", ...}}. With the curated decisions on top (curated `alike.decisions`, repeats.apply_decisions)."""
-    from core.equipment.layered import mh4g_looks                     # they import this module
-    from core.equipment.layered.repeats import apply_decisions
-    generated = _read(ALIKE_PATH) if ALIKE_PATH.is_file() else {"hidden": {}, "close": [], "weapons": {}, "felyne": {}}
-    alike = apply_decisions(generated, load_curated().get("alike", {}).get("decisions", {}))
+    from core.equipment.layered import mh4g_looks                     # it imports this module
+    alike = alike_on_mh4u()
+    if active_base() == "mh4g":
+        return mh4g_looks.alike(alike, {**mh4g_looks.load_mh4g(), "gone": {}})
     return mh4g_looks.alike(alike) if mh4g_looks.on_mh4g() else alike
 
 
@@ -578,7 +591,10 @@ def felyne_key(number: int) -> str:
 def generated_felyne_rows() -> list[dict]:
     """The records of build_felyne_rows, from the generated file; on MH4G its own (mh4g_looks.felyne_rows)."""
     from core.equipment.layered import mh4g_looks                     # it imports this module
-    rows = _read(GENERATED_PATH)["felyne"]
+    rows = load_generated()["felyne"]
+    if active_base():
+        from core.equipment.layered import exclusive_looks
+        return exclusive_looks.felyne_rows(rows)
     return mh4g_looks.felyne_rows(rows) if mh4g_looks.on_mh4g() else rows
 
 
@@ -592,7 +608,7 @@ def load_looks(curated: bool = True) -> Looks:
     """The look lists: the generated file, with the curated names, groups and extra looks; on MH4G without the looks
     whose models it lacks and with those of its own equipment (mh4g_looks.py)."""
     from core.equipment.layered import mh4g_looks                     # it imports this module
-    raw = _read(GENERATED_PATH)
+    raw = load_generated()
     extra = load_curated() if curated else {}
     groups = extra.get("groups", {})
     armor = [_armor_from_json(record) for record in raw["armor"]]
@@ -601,9 +617,12 @@ def load_looks(curated: bool = True) -> Looks:
     armor = [replace(look, group=groups[look.key]) if look.key in groups else look for look in armor]
     weapons = {key: [_weapon_from_json(key, r, groups) for r in raw["weapons"][key]] for key in STATE_WEAPONS}
     mh4g = mh4g_looks.on_mh4g()
-    if mh4g:
+    if active_base():
+        from core.equipment.layered import exclusive_looks
+        armor, weapons = exclusive_looks.catalog(armor, weapons)
+    elif mh4g:
         armor, weapons = mh4g_looks.catalog(armor, weapons)
-    if groups or extra.get("extra_armor") or mh4g:
+    if groups or extra.get("extra_armor") or mh4g or active_base():
         armor = order_armor(armor)
     for key, records in extra.get("extra_weapons", {}).items():
         weapons[key] += [WeaponLook(r["key"], r["model"], -1, r["rank"], r.get("group", r["key"]), names=r["names"])

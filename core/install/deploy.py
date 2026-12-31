@@ -15,8 +15,10 @@ the library has them all.
 import json
 import os
 import shutil
+import tempfile
 import time
 from collections.abc import Callable
+from contextlib import contextmanager
 from enum import Enum
 from pathlib import Path
 
@@ -25,6 +27,7 @@ from core.app.edition import edition
 from core.game.executable import titles
 from core.install.hd_textures import clear_generated
 from core.install.luma import mod_titles
+from core.install.self_update import UpdateError, update_lock
 from core.install.songs import export_songs, font_of, is_song, song_files, songs_to_remove, take_in_songs
 from core.music.custom.library import Library
 
@@ -65,16 +68,21 @@ def assert_safe(mods_dir: Path, title: str | None = None) -> None:
         raise UnsafeTarget(f"{path} is inside an emulator's SD card, NAND or save folder")
 
 
-def read_marker(folder: Path) -> dict | None:
-    """The marker of an install of ours in `folder`: the new file, else one of the old names; None if neither."""
+def _marker(folder: Path) -> tuple[Path, dict] | None:
     for name in (MARKER, *LEGACY_MARKERS):
         try:
             data = json.loads((Path(folder) / name).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         if isinstance(data, dict) and isinstance(data.get("files"), list):
-            return data
+            return Path(folder) / name, data
     return None
+
+
+def read_marker(folder: Path) -> dict | None:
+    """The marker of an install of ours in `folder`: the new file, else one of the old names; None if neither."""
+    found = _marker(folder)
+    return found[1] if found else None
 
 
 def inspect_target(folder: Path) -> State:
@@ -159,15 +167,15 @@ def _move(source: Path, target: Path, rels: list[str]) -> None:
             retrying(lambda rel=rel: os.replace(source / rel, target / rel))
 
 
-def _put_back(target: Path, aside: Path, moved: list[str], placed: list[str]) -> None:
-    """Undo an install that failed while files moved: the new files go, the old ones come back from `aside`."""
+def _put_back(target: Path, moved: list[tuple[Path, Path]], placed: list[str]) -> None:
+    """Undo an install that failed while files moved, including files displaced at new paths."""
     for rel in placed:
         if (target / rel).is_file():
             (target / rel).unlink()
         _prune((target / rel).parent, target)
-    for rel in moved:
-        (target / rel).parent.mkdir(parents=True, exist_ok=True)
-        os.replace(aside / rel, target / rel)
+    for saved, dest in moved:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        retrying(lambda saved=saved, dest=dest: os.replace(saved, dest))
 
 
 def tree_files(root: Path, *subpaths: str) -> list[tuple[Path, str]]:
@@ -194,10 +202,33 @@ def deploy_files(plan: list[tuple[Path, str]], target: Path, kind: str, seed: st
     stage = stage or (lambda text: None)
     target = Path(target)
     assert_safe(target, title)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with _target_lock(target):
+        _deploy(plan, target, kind, seed, checksum, settings, replace_unknown, progress, stage)
+
+
+@contextmanager
+def _target_lock(target: Path):
+    try:
+        with update_lock(target.parent, target.name + ".heavenfall_lock"):
+            yield
+    except UpdateError as error:
+        if error.key == "disk":
+            raise error.params["reason"] from None
+        raise UnsafeTarget(f"another install is using {target}. Try again when it finishes.") from None
+
+
+def _keep_backup(folder: Path) -> None:
+    """Set aside interrupted work when the player's files cannot safely be put back."""
+    backup = tempfile.mkdtemp(prefix=folder.name + ".recovered-", dir=folder.parent)
+    os.replace(folder, Path(backup) / "files")
+
+
+def _deploy(plan, target, kind, seed, checksum, settings, replace_unknown, progress, stage):
     state = inspect_target(target)
     if state is State.UNKNOWN and not replace_unknown:
         raise ForeignContent(f"{target} holds files this installer did not put there")
-    old = read_marker(target) if state is State.OURS else None
+    previous, old = _marker(target) if state is State.OURS else (None, None)
     old_files = [str(rel) for rel in old["files"]] if old else []
     rels = [rel for _, rel in plan]
     # every path checked before anything moves: into our folder, a link inside it (a player's, a tool's) would make the
@@ -208,10 +239,23 @@ def deploy_files(plan: list[tuple[Path, str]], target: Path, kind: str, seed: st
     temp = target.parent / (target.name + ".heavenfall_new")
     aside = target.parent / (target.name + ".heavenfall_old")
     if temp.exists():
-        shutil.rmtree(temp)
+        # A hard exit just before the first rename can leave the only copies of manual songs here.
+        for rel in song_files(temp):
+            dest = _member(target, rel)
+            if not dest.exists() and not dest.is_symlink():
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                os.replace(temp / rel, dest)
+        if song_files(temp):
+            _keep_backup(temp)
+        else:
+            shutil.rmtree(temp)
     if aside.exists():
-        shutil.rmtree(aside)
+        if not old or old.get("incomplete") or (aside / MARKER).exists():
+            _keep_backup(aside)
+        else:
+            shutil.rmtree(aside)
     temp.mkdir(parents=True)
+    discard_aside = False
     try:
         stage("Copying files")
         for done, (source, rel) in enumerate(plan, 1):
@@ -233,38 +277,53 @@ def deploy_files(plan: list[tuple[Path, str]], target: Path, kind: str, seed: st
                 _move(temp, target, songs)
                 raise
         else:
-            old_marker = (old.get("kind", kind), old_files, old.get("seed", ""), old.get("checksum", ""),
-                          old.get("settings"))
-            old_version = str(old.get("version", ""))
-            write_marker(target, old_marker[0], old_files + rels, *old_marker[2:], version=old_version,
-                         incomplete=True)  # the union, until the new marker
+            # Rollback must not need space for a new marker on a full disk.
+            aside.mkdir()
+            discard_aside = True
+            shutil.copyfile(previous, aside / MARKER)
+            discard_aside = False
             moved, placed = [], []
+            personal = None
             listed = set(old_files)
             try:
+                write_marker(target, old.get("kind", kind), old_files + rels, old.get("seed", ""),
+                             old.get("checksum", ""), old.get("settings"), version=str(old.get("version", "")),
+                             incomplete=True)
                 # the old files, and a file the player left at a new file's path, go aside: a failure puts them back
                 for rel in old_files + [rel for rel in rels if rel not in listed]:
                     path = target / rel
                     if path.is_file() or path.is_symlink():
-                        (aside / rel).parent.mkdir(parents=True, exist_ok=True)
-                        retrying(lambda source=path, to=aside / rel: os.replace(source, to))
-                        moved.append(rel)
+                        saved = aside / rel
+                        if rel not in listed:  # even on success keep the player's displaced file
+                            if personal is None:
+                                personal = Path(tempfile.mkdtemp(prefix=target.name + ".replaced-", dir=target.parent))
+                            saved = personal / rel
+                        saved.parent.mkdir(parents=True, exist_ok=True)
+                        retrying(lambda source=path, to=saved: os.replace(source, to))
+                        moved.append((saved, path))
                 for done, rel in enumerate(rels, len(plan) + 1):
                     (target / rel).parent.mkdir(parents=True, exist_ok=True)
                     retrying(lambda source=temp / rel, to=target / rel: os.replace(source, to))
                     placed.append(rel)
                     progress(done, total)
+                for rel in old_files:
+                    _prune((target / rel).parent, target)
+                write_marker(target, kind, rels, seed, checksum, settings)
             except BaseException:
-                _put_back(target, aside, moved, placed)
-                write_marker(target, *old_marker, version=old_version, incomplete=bool(old.get("incomplete")))
+                _put_back(target, moved, placed)
+                if personal is not None:
+                    shutil.rmtree(personal, ignore_errors=True)
+                retrying(lambda: os.replace(aside / MARKER, target / MARKER))
+                discard_aside = True
+                (target / (MARKER + ".tmp")).unlink(missing_ok=True)
                 raise
-            for rel in old_files:
-                _prune((target / rel).parent, target)
-            write_marker(target, kind, rels, seed, checksum, settings)
+            discard_aside = True
         progress(total, total)
     finally:
-        for folder in (temp, aside):
-            if folder.exists():
-                shutil.rmtree(folder, ignore_errors=True)
+        if temp.exists() and not song_files(temp):
+            shutil.rmtree(temp, ignore_errors=True)
+        if discard_aside:
+            shutil.rmtree(aside, ignore_errors=True)
 
 
 def top_files(build_dir: Path, kind: str) -> list[tuple[Path, str]]:
@@ -318,6 +377,13 @@ def uninstall(mods_dir: Path, library: Library | None = None) -> None:
     has them all (and then the empty folders); foreign files stay."""
     mods_dir = Path(mods_dir)
     assert_safe(mods_dir)
+    if not mods_dir.parent.exists():
+        return
+    with _target_lock(mods_dir):
+        _uninstall(mods_dir, library)
+
+
+def _uninstall(mods_dir: Path, library: Library | None) -> None:
     state = inspect_target(mods_dir)
     if state is State.UNKNOWN:
         raise ForeignContent(f"{mods_dir} was not installed by this installer")

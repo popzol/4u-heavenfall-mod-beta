@@ -17,8 +17,8 @@ CREATION_CAMERA_SIZE = 6 * 8     # the character creation's six camera modes: {t
 # none} (each mask two words: 64 group names), 22 sets x 29 scenes of parameters {cx, cy, scale, way}, 160 names {hash,
 # rule, set, null hash} with a 0 hash after them, then the wide points' count and 32 wide points {set << 16 | scene,
 # way, cx, cy, scale}, then the prompt's rule bit, the chat mask and pane hashes and the first
-# overlay's number
-SINGLE_SCREEN_FRAME_TABLE_SIZE = 4 + 24 * 29 + 16 * 22 * 29 + 16 * (160 + 1) + 4 + 20 * 32 + 4 + 16 * 4 + 4
+# overlay's number, then the first name for each nine-bit hash prefix (one byte each)
+SINGLE_SCREEN_FRAME_TABLE_SIZE = 4 + 24 * 29 + 16 * 22 * 29 + 16 * (160 + 1) + 4 + 20 * 32 + 4 + 16 * 4 + 4 + 512
 # The minimap's place name (interface/single_screen/executable/single_screen_frames.py,
 # interface/single_screen/executable/single_screen_label.c): its group's name hash, its frame null's name hash and the
 # null's {cx, cy, scale, scale - 1} on the top screen
@@ -105,21 +105,21 @@ ASPECT_APP = "aspect_app"
 # data block (settings_data) holds the curated table, the list's (aspect_list_data) its texts, mod_options_data the
 # options (their values, defaults and what each writes), mod_raw_table the true attack's table of 100s.
 MOD_SETTINGS = "mod_settings"
-MOD_SETTINGS_DATA_SIZE = 1388
-MOD_SETTINGS_PANE_HASHES = (1260, 1376)   # where struct mod_settings_data holds ui020's pane name hashes (ten_rows.py)
+MOD_SETTINGS_DATA_SIZE = 1416
+MOD_SETTINGS_PANE_HASHES = (1260, 1404)   # where struct mod_settings_data holds ui020's pane name hashes (ten_rows.py)
 ASPECT_LIST_DATA_SIZE = 28
 # The page's rows for the touch screen's buttons (interface/mod_settings/touch_rows.py): touch_rows.c struct
 # touch_rows_data (the rows' texts, the wait, the switch's button, the Jukebox's row) and struct touch_rows_state
 TOUCH_ROWS_DATA_SIZE = 32
 TOUCH_ROWS_STATE_SIZE = 62
-# mod_options.c: the header, 68 options (52 of half a byte, a bit option, the card zone's), a pool of 256 values, the
+# mod_options.c: the header, 70 options (52 of half a byte, a bit option, the card zone's), a pool of 256 values, the
 # Cheats group's gate (struct cheats_gate, with the launcher's module), the six wide options' second halves (struct
 # wide_option: two of the save zone's, four of the card zone's) and the card zone's place (struct card_zone)
-MOD_OPTIONS_DATA_SIZE = 16 + 68 * 4 + 256 * (2 + 8) + 28 + 6 * 2 + 12
+MOD_OPTIONS_DATA_SIZE = 16 + 70 * 4 + 256 * (2 + 8) + 28 + 6 * 2 + 12
 # HUD Layout (interface/hud_elements/): struct hud_data (the 32 wrappers' hashes, the
-# visible pixels, the sizes and moves, eight elements of 32 bytes) and struct hud_state (the owner, the editor, the
-# choices)
-HUD_ELEMENTS_DATA_SIZE = 424
+# visible pixels, the sizes and moves, eight elements of 32 bytes and the wrapper index) and struct hud_state
+# (the owner, the editor, the choices)
+HUD_ELEMENTS_DATA_SIZE = 296 + 64 * 4 + 64  # HUD fields, wrapper hashes and wrapper numbers
 HUD_ELEMENTS_STATE_SIZE = 116
 MOD_RAW_TABLE_SIZE = 64
 # The villages' stage lists with ui413 (gameplay/caravan_hall/village_lists.py): its path strings, up to three lists'
@@ -246,6 +246,17 @@ BUTTON_ICONS = "button_icons"
 BUTTON_ICONS_DATA_SIZE = 240
 BUTTON_ICONS_STYLES = 9         # art.py STYLES: the game's and each pad's two
 BUTTON_ICONS_STATE_SIZE = 4
+# Screen Shake (gameplay/screen_shake/screen_shake.py): the camera clips' calls and the
+# window they are averaged by (struct screen_shake_data)
+SCREEN_SHAKE = "screen_shake"
+SCREEN_SHAKE_DATA_SIZE = 80
+# The Japanese keyboard beside MH4U's own (interface/japanese_text/keyboard.py): its state is keyboard.c struct
+# japanese_keyboard_state
+JAPANESE_TEXT = "japanese_text"
+JAPANESE_KEYBOARD_STATE_SIZE = 960
+# MH4G's letters in MH4U's memory (interface/japanese_text/letters.py): letters.c struct letters_data, letters_state
+LETTERS_DATA_SIZE = 92
+LETTERS_STATE_SIZE = 28
 # The Cheats group's damage multipliers (cheats/damage_multipliers/damage_multipliers.py): with
 # the other cheats, after the item wheel
 DAMAGE_MULTIPLIERS = "cheat_damage"

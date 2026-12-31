@@ -99,7 +99,8 @@ our code). New code needs room in the executable:
   small heaps (`memory.boot_heaps` in `tuning.json`) and a margin are kept. The build stops if that would leave the
   resource heap under its minimum. A console that keeps part of its memory back (a 3GX plugin's block) gets its
   console's sizes with that part taken from the resource heap, down to its minimum; any other memory size keeps the
-  game's.
+  game's. The builds for the Android app and the PC port have 96 MB instead of an Old 3DS's 80, for their wider picture:
+  their header asks for it, and the game's own limit and a row of sizes of their own go with it.
 
 ## Single-screen mode
 
@@ -212,6 +213,19 @@ and the circle pad aims. Only the hunter this console plays is turned. Max Speed
 whose values carry a float (`floats` in `curated/mod_settings.json`); the block reads the one in use through
 `mod_option_payload`. The tuning is `curated/modern_camera.json`. With Better Camera disabled, every gate makes the game's own call or instruction.
 
+## No screen shake
+
+The option `screen_shake` (Mod Settings, Camera; Yes, the game's own, by default) takes two kinds of shake off at No, both
+through Mod Settings' gates (patch in `gameplay/screen_shake/screen_shake.py`).
+
+Every shake of the engine (a hit, a monster's step, a cannon) starts with one function, FUN_00bfe9dc: its first
+instruction goes to a gate, which at No answers "not started". The cutscenes, the mounts and the kill cameras play camera
+clips instead, whose shakes are drawn in their keys. Only FUN_00c03d70 (a quest's event cameras) and FUN_0032f3f8 (the
+scenes' camera) play one: the last call each makes for a frame goes to block `screen_shake` (`screen_shake.c`), which
+writes the eye, the point it looks at, its turn and its field of view again, each averaged over the 16 frames before and
+after it. The clip's first and last frames stay exact, and a cut inside a clip is never averaged across. The numbers are
+in `curated/screen_shake.json`.
+
 ## Skipping a monster's intro
 
 The touch screen's menu bar turns its third button into Skip while the game lets the player skip something: an event
@@ -292,6 +306,30 @@ The menu's Battle entry writes what the fights play into the hunter's battle blo
 of maps and monsters are made by the run (`music/battle/build.py` `menu_rows`); the names are the game's, with those of
 `curated/battle_names.json` where the game gives one name to several. The player's own songs are listed at run time from the
 index their tool writes (`music/custom/custom_songs.c`); a song's file is checked once, before it first plays.
+
+## Japanese text
+
+Every MH4U build reads Japanese names, chat and Guild Cards. A small page of kana stays in memory.
+The kanji in `loc/letters.arc` can leave memory before a scene change or a film on an Old 3DS.
+The book key opens 日本語 for kana and romaji.
+The keyboard uses the dictionary from Monster Hunter XX if available.
+The dictionary replaces the usual one only while Japanese is selected and there is room for it.
+Without that game, a small index based on SudachiDict Small adds up to six suggestions for an exact reading.
+The original kana choices follow them. Conversion needs the extra font in memory.
+MH4G keeps its own keyboard. With Monster Hunter 4G as the base, `--mh4g-language jpn` keeps Japanese and
+`--mh4g-language eng` selects Klark231's English translation (the default).
+
+To reproduce the two files in `core/interface/japanese_text/`, first run
+`python tools/build/build_japanese_glyphs.py BIZUDGothic-Bold.ttf` with the font and rendering
+versions listed in that script. Then run `python tools/build/build_kanji.py`. The latter reads
+`tools/build/kanji_hunting.txt` and downloads the pinned Small archive. You can also pass a local
+`small_lex.zip` and use `--check` to compare the result with `kanji.bin`. Neither tool needs a game.
+
+## Equipment another game lacks
+
+`equipment/new_gear/felyne_wire.py` and `equipment/exclusives/online.py` give each player equipment numbers his own
+game has, so a piece one console lacks never keeps the others waiting. `save/c/shared.h` and `cheats/exclusive_view.py`
+keep such pieces in a save without showing them. A save without them is unaffected.
 
 ## Layered Gear and the Wyporium
 
@@ -381,7 +419,7 @@ emulator, draw it as pictures, check an arrangement and build probes to try it. 
 | `core/interface/single_screen/` | Single-screen mode: `layout/` (its layout changes), `executable/` (its patches and their C and assembly) |
 | `core/interface/hud/` | The smaller HUD and the lock-on code |
 | `core/interface/game_gui/` | The arrangement, the engine's table, the recorder, the pictures and the checker |
-| `core/gameplay/select_kick/`, `core/gameplay/hold_a/`, `core/gameplay/death_camera_skip/`, `core/gameplay/intro_skip/`, `core/gameplay/modern_camera/` | Select and Start; holding A; skipping the death camera; skipping a monster's intro; the modern camera |
+| `core/gameplay/select_kick/`, `core/gameplay/hold_a/`, `core/gameplay/death_camera_skip/`, `core/gameplay/intro_skip/`, `core/gameplay/modern_camera/`, `core/gameplay/screen_shake/` | Select and Start; holding A; skipping the death camera; skipping a monster's intro; the modern camera; no screen shake |
 | `core/save/` | The save's sidecars (`beta_sidecar.*`, `c/extras.*`) and the saves' backup before an install |
 | `core/interface/mod_settings/` | The START menu's page, its options and their values |
 | `core/equipment/layered/`, `core/equipment/mhgen/`, `core/gameplay/wyporium/` | Layered Gear, the models of MH XX's looks, the Wyporium's trades and exchange |

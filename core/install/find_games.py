@@ -286,6 +286,11 @@ class _Search:
         self.candidates.append((rank, Candidate(path, kind[0], kind[1], source, place)))
 
 
+def other_candidates(rows: Iterable[Candidate], *, japanese: bool) -> list[Candidate]:
+    """The opposite base, in the search's existing preference order."""
+    return [row for row in rows if (row.region == titles.JPN) != japanese]
+
+
 def find(emulators: Iterable | None = None, folders: Iterable[Path] | None = None,
          limits: Limits | None = None, stop: threading.Event | None = None, updates: bool = False) -> Found:
     """The games found in the emulators (`Target`s: default `targets.emulator_targets()`) and in the player's folders

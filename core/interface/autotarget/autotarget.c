@@ -82,14 +82,16 @@ typedef short s16;
 #define BOW_CONTROLS      0x78      /* u8: the game's Bow Controls (settings byte 0x14): 1 when R draws */
 #define BOW_R             1
 
-/* The pad (*pad_control): the raw buttons held */
+/* The pad (*pad_control): the game's buttons held (its own layout, where ZR is already R), and in the raw word the
+   circle pad's directions (the C-stick's are 0xF00000) */
+#define PAD_GAME_HELD     0x30C     /* u16 */
 #define PAD_HELD          0x8C
-#define BUTTON_R          0x200
-#define BUTTON_X          0x1000
-#define BUTTON_A          0x2000
-#define BUTTON_B          0x4000
-#define BUTTON_Y          0x8000
-#define CIRCLE_PAD        0xFF0000  /* the circle pad's directions */
+#define BUTTON_A          0x20
+#define BUTTON_B          0x40
+#define BUTTON_R          0x80
+#define BUTTON_X          0x100
+#define BUTTON_Y          0x200
+#define CIRCLE_PAD        0xF0000
 #define FIRE              BUTTON_A
 #define OTHERS            (BUTTON_X | BUTTON_B | BUTTON_Y | BUTTON_R)
 
@@ -519,7 +521,7 @@ __attribute__((used)) void autotarget_hunter(u8 *hunter, u32 one, u32 two, u32 t
     u8 *camera = camera_control, *pad = pad_control;
 
     if (hunter != 0 && hunter_is_local(hunter) && pad != 0) {
-        u32 held = U32(pad, PAD_HELD), pressed = held & ~state->was;
+        u32 held = U16(pad, PAD_GAME_HELD) | (U32(pad, PAD_HELD) & CIRCLE_PAD), pressed = held & ~state->was;
         float frame = frame_of(F32(hunter, HUNTER_TIME), &autotarget_data);
 
         state->was = held;

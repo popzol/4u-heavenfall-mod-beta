@@ -35,7 +35,7 @@ EXT_START = 0x111E000
 # code. When the blocks outgrow it,
 # tools/build/build_code_space.py names the size to write and what to rebuild (the version maps' identity runs end
 # at the extension's variables' end). Its history:
-EXT_SIZE = 0xB3000
+EXT_SIZE = 0xD4000
 PAGE = 0x1000                   # the extension grows by whole pages (the exheader counts .data in pages)
 # The extension's variables: pages after the extension, in
 # the file as zeros (zero at boot) and left read-write, since the bootstrap's range stops before them. A build that
@@ -56,8 +56,11 @@ PAGE = 0x1000                   # the extension grows by whole pages (the exhead
 # records (792 bytes): the probe log's ring, last of all, had 224 bytes after it.
 # One more for the player's own songs' index and battle music's state (7,344 bytes). One more for the Jukebox's menu,
 # whose rows hold the names of the player's own songs (756 bytes, 388 before): the RAM manager's log, last of all, had
-# 64 bytes after it.
-EXT_VARS_SIZE = 310 * PAGE
+# 64 bytes after it. One more for the shiny
+# monsters (the Dex's file and screen, the marks, the Guild Quests' rows): 1,044 bytes
+# were left after that log.
+# One additional page for unknown Palico codes and the Beta item flags.
+EXT_VARS_SIZE = 312 * PAGE
 EXTENDED_SIZE = EXT_START + EXT_SIZE + EXT_VARS_SIZE - BASE_ADDRESS     # the most an extended code.bin takes
 # The executable's entry starts with `bl clear_bss`; the extension's bootstrap takes its place.
 ENTRY_HOOK = 0x100000

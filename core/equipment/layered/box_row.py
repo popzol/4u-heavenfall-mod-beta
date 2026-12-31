@@ -15,7 +15,8 @@ Change Appearance's list (line 6's choices, the group subwaku03: the house's box
 gets a sixth row, Remove Layered Gear (layered_box.c, layered_menu.c): a copy of its last row one row below it, its
 frame one row taller, and the list's nulls one row higher so that its bottom stays where the game's was (a six-row
 list of the box, subwaku02's, sits so). It is shown with the list: only its text is the code's (the list's own texts
-are the game's).
+are the game's). The lines Edit Character and Edit Palico (gameplay/edit_character/rows.py) go under it, whichever of
+the two steps runs first.
 
 The Equipment Sets line's choices (line 5, the group subwaku00, four rows) show three rows while they are the type
 column of Layered Sets and Combined Sets (layered_sets.c): a copy of its frame one row shorter, its top where the
@@ -52,6 +53,9 @@ CHOICES_PLATES, CHOICES_TEXTS = "ui406_list04", "ui406_mozi04"
 CHOICES_LAST = ("ui406_list04_08", "ui406_list04_09", "ui406_m_04_04")
 CHOICES_BEFORE_LAST = ("ui406_list04_06", "ui406_list04_07", "ui406_m_04_03")
 REMOVE_ROW = ("ui406_lg_rm_list0", "ui406_lg_rm_list1", "ui406_lg_rm_m")
+# The rows of Edit Character and Edit Palico, under Remove Layered Gear (gameplay/edit_character/rows.py)
+EDIT_ROWS = (("ui406_ed_list0_0", "ui406_ed_list0_1", "ui406_ed_m_0"),
+             ("ui406_ed_list1_0", "ui406_ed_list1_1", "ui406_ed_m_1"))
 # Line 5's choices: its group, its frame's pieces (the null holding them), its fourth row and its rows' texts
 SETS_COLUMN = "ui406_subwaku00"
 SETS_FRAME = ("ui406_waku01", ("ui406_waku01_00", "ui406_waku01_01", "ui406_naka01"))
@@ -143,25 +147,40 @@ def _choices_step(layout: Layout) -> float:
     return next(iter(pitches))
 
 
-def _add_remove_row(layout: Layout, room: int) -> None:
-    """Change Appearance's sixth row (Remove Layered Gear), its frame a row taller and the list a row higher."""
+def add_choice_rows(layout: Layout, rows, after: tuple[str, str, str], room: int) -> None:
+    """`rows` (each the names of its plate pair and its text) under the row `after` of Change Appearance's list: copies
+    of its last row, the frame a row taller for each and the list as many rows higher, so that its bottom stays where
+    the game's was."""
     step = _choices_step(layout)
+    extra = step * len(rows)
     for name in CHOICES_NULLS:
         null = layout.find(name)
         x, y = null.position
-        null.position = (x, y + step)
+        null.position = (x, y + extra)
     for name in CHOICES_FRAME:
         pane = layout.find(name)
         (x, y), (width, height) = pane.position, pane.size
-        pane.position = (x, y - _lower(pane, step))
-        pane.size = (width, height + step)
-    for name, source in zip(REMOVE_ROW[:2], CHOICES_LAST[:2]):
-        pane = layout.find(source)
-        x, y = pane.position
-        layout.insert_sprite(layout.find(CHOICES_PLATES), pane, name, (x, y - step))
+        pane.position = (x, y - _lower(pane, extra))
+        pane.size = (width, height + extra)
     text = layout.find(CHOICES_LAST[2])
-    x, y = text.position
-    layout.insert_text(layout.find(CHOICES_TEXTS), text, REMOVE_ROW[2], (x, y - step), text.size, " " * room)
+    lowest = layout.find(after[2]).position[1]
+    for number, row in enumerate(rows, 1):
+        for name, source, above in zip(row[:2], CHOICES_LAST[:2], after[:2]):
+            x, y = layout.find(above).position
+            layout.insert_sprite(layout.find(CHOICES_PLATES), layout.find(source), name, (x, y - step * number))
+        layout.insert_text(layout.find(CHOICES_TEXTS), text, row[2], (text.position[0], lowest - step * number),
+                           text.size, " " * room)
+
+
+def _add_remove_row(layout: Layout, room: int) -> None:
+    """Change Appearance's sixth row (Remove Layered Gear). The Edit rows, if already there, go down one."""
+    step = _choices_step(layout)
+    present = {pane.name for pane in layout.panes}
+    for name in (name for row in EDIT_ROWS for name in row if name in present):
+        pane = layout.find(name)
+        x, y = pane.position
+        pane.position = (x, y - step)
+    add_choice_rows(layout, (REMOVE_ROW,), CHOICES_LAST, room)
 
 
 def add_box_row_panes(data: bytes, room: int, remove_room: int | None = None) -> bytes:

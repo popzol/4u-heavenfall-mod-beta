@@ -114,6 +114,7 @@ extern struct rect aspect_state;
 extern float aspect_way;        /* what game_gui_engine.c adds to a place at the side: the way past the installer's */
 extern float aspect_rise;       /* the same at the top and the bottom; with aspect_way, HUD Layout's bound (B366) */
 extern float aspect_side_way;   /* what aspect_group_x moves a group to a side: the single-screen frames' way (B450) */
+extern u32 aspect_view_centred; /* a screen's word while it places a view that keeps to the middle of the picture */
 extern float aspect_side_rise;  /* absolute counterpart on the vertical axis, for the touch overlay */
 extern u32 save_control;        /* the variable holding the save object */
 extern u32 camera_control;
@@ -590,8 +591,8 @@ static int moved(float at, int centre, float factor)
 const struct rect *aspect_rect(const struct rect *rect)
 {
     const struct ratio *ratio = in_use();
-    int left = (float)rect->left <= aspect_data.sub_view_margin;
-    int right = (float)rect->right >= FRAME_WIDTH - aspect_data.sub_view_margin;
+    int left = !aspect_view_centred && (float)rect->left <= aspect_data.sub_view_margin;
+    int right = !aspect_view_centred && (float)rect->right >= FRAME_WIDTH - aspect_data.sub_view_margin;
     float shift = (float)(right - left) * CENTRE_X * (ratio->gui_width - 1.0f);
 
     aspect_state.left = moved((float)rect->left + shift, CENTRE_X, ratio->gui_width);

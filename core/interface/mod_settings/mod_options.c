@@ -44,7 +44,7 @@ typedef int s32;
 #include "mod_mailbox.h"
 #include "../radial_menu/radial_choices.h"
 
-#define MOD_OPTIONS 68          /* mod_options.py MAX_OPTIONS */
+#define MOD_OPTIONS 70          /* mod_options.py MAX_OPTIONS */
 #define MASK_WORDS ((MOD_OPTIONS + 31) / 32)
 #define ZONE_OPTIONS 52         /* mod_options.py ZONE_OPTIONS: the options that keep half a byte of the zone; the next
                                    ones are bit options, whose value is in mod_options_state.bit_values */
@@ -100,7 +100,9 @@ enum {
     OPT_MAP_ALWAYS_ON = 61,         /* the card zone's: read by cheats/map_skills/ through mod_option_value */
     OPT_ANTI_FLINCH = 65,           /* card byte 14, low half. Slots 63 and 64 remain reserved. */
     OPT_RING_STYLE = 66,            /* card byte 14, high half */
-    OPT_BUTTON_ICONS = 67           /* card byte 15, low half */
+    OPT_BUTTON_ICONS = 67,          /* card byte 15, low half */
+    OPT_EXCLUSIVE_GEAR = 69,
+    OPT_SCREEN_SHAKE = 68           /* card byte 15, high half: read by mod_options_stub.s gate_shake_* (card_values[15]) */
 };
 #define LOCK_ON_YES 1               /* Lock-On's values: 0 No, 1 Yes (L + D-pad up, the face, the hint), 2 Icon Only */
 
@@ -223,7 +225,7 @@ _Static_assert(__builtin_offsetof(struct mod_options_state, camera_state) == 100
 _Static_assert(__builtin_offsetof(struct mod_options_state, bit_values) == 104, "mod_options.py BIT_VALUES_AT");
 _Static_assert(__builtin_offsetof(struct mod_options_state, card_values) == 108, "mod_options.py CARD_VALUES_AT");
 _Static_assert(CARD_FIRST - ZONE_OPTIONS <= 4, "mod_options_state.bit_values");
-_Static_assert(sizeof(struct mod_options_state) <= 124, "blocks.py: the variable mod_options_state");
+_Static_assert(sizeof(struct mod_options_state) <= 128, "blocks.py: the variable mod_options_state");
 
 extern const struct mod_options_data mod_options_data;
 extern struct mod_options_state mod_options_state;
@@ -269,16 +271,16 @@ static int zone_ours(const u8 *zone)
 
 /* The card zone of the character in play: in the own Guild Card of the game control's slot (0-2), 0 without a save,
  * a game control or a slot in play (the title's first frames, no hunter loaded) */
-static u8 *card_zone(void)
+static u8 *slot_card(int slot)
 {
-    int slot;
-
-    if (save_control == 0 || game_control == 0)
-        return 0;
-    slot = (signed char)((const u8 *)game_control)[LOADED_SLOT];
-    if (slot < 0 || slot >= CARD_SLOTS)
+    if (!save_control || slot < 0 || slot >= CARD_SLOTS)
         return 0;
     return (u8 *)save_control + SAVE_OWN_CARDS + slot * CARD_SIZE + mod_options_data.card.at;
+}
+
+static u8 *card_zone(void)
+{
+    return game_control ? slot_card(((const signed char *)game_control)[LOADED_SLOT]) : 0;
 }
 
 /* The card zone holds the mod's choices: its magic, the mod's version and its bytes adding up to 0 (every save made
@@ -339,16 +341,21 @@ int mod_launcher_off(unsigned int bits)
 
 /* The value option `id` is held at whatever the character chose, -1 for none: a gated cheat's default while the cheats
  * are not allowed (a cheat's default is the game's own); in an Android build whose launcher has the quality-of-life
- * module off, the game's own value (the first choice except for the original honing glow) */
-static int forced_value(int id)
+ * module off, the game's own value (the first choice except for the original honing glow and the camera's shakes) */
+static int forced_value(int id, int module_off, int cheats_off)
 {
     const struct cheats_gate *gate = &mod_options_data.gate;
 
-    if (gate->launcher && (gate->module[id >> 5] >> (id & 31) & 1) != 0 && launcher_turned_off(LAUNCHER_OFF_QOL))
-        return id == OPT_HONING_GLOW;
-    if ((gate->options[id >> 5] >> (id & 31) & 1) != 0 && !mod_cheats_allowed())
+    if (module_off && (gate->module[id >> 5] >> (id & 31) & 1) != 0)
+        return id == OPT_HONING_GLOW || id == OPT_SCREEN_SHAKE;
+    if (cheats_off && (gate->options[id >> 5] >> (id & 31) & 1) != 0)
         return mod_options_data.options[id].default_value;
     return -1;
+}
+
+static int module_disabled(void)
+{
+    return mod_options_data.gate.launcher && launcher_turned_off(LAUNCHER_OFF_QOL);
 }
 
 /* The zone's half `half`: byte half / 2, the high half when odd */
@@ -402,7 +409,8 @@ static int choice_of(const u8 *zone, int id)
     if (half == NO_HALF)
         return zone[BIT_BYTE] >> BIT_SHIFT & 1 ? 2 : 0;
     chosen = half_of(zone, half & ~CARD_HALF);
-    high = high_half(id);
+    /* Only lists longer than 15 entries have a second half (mod_options.py wide_options). */
+    high = mod_options_data.options[id].count > 0xF ? high_half(id) : -1;
     if (high >= 0)
         chosen |= half_of(zone, high & ~CARD_HALF) << 4;
     return chosen;
@@ -410,18 +418,18 @@ static int choice_of(const u8 *zone, int id)
 
 /* The value of an option: the character's choice, else the default; the forced value while there is one, then On for
  * the option hidden_on while hide_by is On (the choice stays in the zone). `zone`, `card`: this frame's zones, each 0
- * when it holds no choice */
-static int value_of(int id, const u8 *zone, const u8 *card)
+ * when it holds no choice. Inline the reader to keep its arguments in the loop over all 70 slots. */
+static inline __attribute__((always_inline)) int value_of(int id, const u8 *zone, const u8 *card,
+                                                         int forced, int hidden_on)
 {
     const struct mod_option *option = &mod_options_data.options[id];
     const u8 *mine = in_card(id) ? card : zone;
-    int forced = forced_value(id), by = mod_options_data.hide_by;
 
     if (option->count == 0)
         return 0;
     if (forced >= 0)
         return forced;
-    if (id == mod_options_data.hidden_on && by < MOD_OPTIONS && by != id && value_of(by, zone, card) != 0)
+    if (id == hidden_on)
         return 1;
     if (mine != 0) {
         int chosen = choice_of(mine, id);
@@ -430,6 +438,24 @@ static int value_of(int id, const u8 *zone, const u8 *card)
             return chosen - 1;
     }
     return option->default_value;
+}
+
+/* The installer names at most one hidden_on row. Its controller cannot itself
+ * be that row, so read it directly from this frame's zones before filling the
+ * slots. Keep forced values ahead of the hidden row and publish each slot once. */
+static void read_values(const u8 *zone, const u8 *card)
+{
+    int module_off = module_disabled();
+    int cheats_off = cheats_gated() && !mod_cheats_allowed();
+    int by = mod_options_data.hide_by, on = mod_options_data.hidden_on;
+    if (on >= MOD_OPTIONS || by >= MOD_OPTIONS || by == on ||
+        !value_of(by, zone, card, forced_value(by, module_off, cheats_off), -1))
+        on = -1;
+
+    for (int id = 0; id < MOD_OPTIONS; id++) {
+        int forced = (module_off || cheats_off) ? forced_value(id, module_off, cheats_off) : -1;
+        *value_slot(id) = value_of(id, zone, card, forced, on);
+    }
 }
 
 int mod_option_value(int id)
@@ -502,7 +528,7 @@ void mod_option_choose(int id, int value)
     }
     if (card)
         card_seal(zone);
-    forced = forced_value(id);
+    forced = forced_value(id, module_disabled(), !mod_cheats_allowed());
     *value_slot(id) = forced >= 0 ? forced : value;    /* the cheats' gate and the launcher's module */
 }
 
@@ -614,6 +640,21 @@ static void cheats_frame(void)
     }
     gate->allowed = answer == 1;
     gate->answered = 1;
+}
+
+/* At the end of hunter selection the slot is known, but the live options
+ * can still be those of the previous frame. Read this hunter's own choice. */
+int exclusive_at_title(int slot)
+{
+    const u8 *zone = slot < 0 ? card_zone() : slot_card(slot);
+    if (slot < 0 && cheats_gated() && !cheats_allowed.answered) {
+        /* Extdata has just become available after an early title retry. */
+        cheats_allowed.wait = 0;
+        cheats_frame();
+    }
+    return mod_options_data.options[OPT_EXCLUSIVE_GEAR].count &&
+           (!cheats_gated() || mod_cheats_allowed()) && card_ours(zone) &&
+           choice_of(zone, OPT_EXCLUSIVE_GEAR) == 2;
 }
 
 /* The launcher's options file read, the same way as the flag (cheats_frame): until a final answer (the options it
@@ -756,12 +797,16 @@ struct hud_request *mod_hud_request(void)
     return mod_options_data.gate.launcher ? &hud_request : 0;
 }
 
+/* One more function of each frame, for a feature that must run in every scene, loading screens included: its patch
+ * writes the address here (gameplay/bestiary/view.py). 0: none */
+__attribute__((used)) const u32 mod_frame_more = 0;
+
 /* FUN_00644320's caller, once per frame in every scene, before the engine's timing update */
 void mod_frame(void)
 {
     struct mod_options_state *state = &mod_options_state;
     const u8 *zone, *card;
-    int id;
+    u32 more = *(const volatile u32 *)&mod_frame_more;      /* written in the mod's file: never folded */
 
     cheats_frame();
     launcher_frame();
@@ -770,8 +815,7 @@ void mod_frame(void)
     card = card_zone();
     zone = zone_ours(zone) ? zone : 0;
     card = card_ours(card) ? card : 0;
-    for (id = 0; id < MOD_OPTIONS; id++)
-        *value_slot(id) = value_of(id, zone, card);
+    read_values(zone, card);
     write_word(gx_main, DISPLAY_MODE, state->values[OPT_3D] != 0, payload_of(OPT_3D)[0], SLOT_3D, 0);
     write_word(game_main, FRAME_RATE, state->values[OPT_FPS] != 0,
                frame_rate_word(payload_of(OPT_FPS)[0], state->values[OPT_FPS] != 0), SLOT_FPS, 0);
@@ -795,6 +839,8 @@ void mod_frame(void)
         button_icons_frame(mod_option_value(OPT_BUTTON_ICONS));
     appearance_peek_frame();
     touch_rows_frame();
+    if (more != 0)
+        ((void (*)(void))more)();
 }
 
 /* The hunter's edit screen (Change Appearance) binds ui415's root groups, which only some areas load (the rooms', and

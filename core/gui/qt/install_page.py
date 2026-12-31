@@ -1,4 +1,4 @@
-"""The Install page: pick the two game files, see where the mod goes and what is there, install / update / remove it.
+"""The Install page: pick the game files, see where the mod goes and what is there, install / update / remove it.
 
 Install is the mod without the randomizer (presets "install": the player's own options from the Options page, the new
 monsters always). The pieces other pages reuse live here: `Discovery` and `Jobs` (the seams tests inject),
@@ -65,6 +65,12 @@ from core.gui.qt.install_texts import (  # noqa: F401
     T_LOG,
     T_MB,
     T_MH4G,
+    T_OTHER_BAD,
+    T_OTHER_ADD,
+    T_OTHER_FOUND,
+    T_OTHER_HELP,
+    T_OTHER_MH4U,
+    T_OTHER_REMOVE_MORE,
     T_MH4G_LANGUAGE,
     T_MH4G_LANGUAGE_HELP,
     T_MH4U,
@@ -86,6 +92,9 @@ from core.gui.qt.install_texts import (  # noqa: F401
     T_PC_FILES_MORE,
     T_PC_FOLDER,
     T_PC_GAME,
+    T_PC_GAME_STEP,
+    T_PC_PAIR,
+    T_PC_UPDATE_ANY,
     T_PC_HD,
     T_PC_HD_NONE,
     T_PC_HELP,
@@ -106,7 +115,6 @@ from core.gui.qt.install_texts import (  # noqa: F401
     T_PC_SAVE_USA,
     T_PC_STEP,
     T_PC_UPDATE,
-    T_PC_UPDATE_MORE,
     T_REMOVE_FOR_NOW,
     T_SD,
     T_SD_HELP,
@@ -142,6 +150,7 @@ from core.gui.qt.install_texts import (  # noqa: F401
 )
 from core.gui.qt.install_widgets import (  # noqa: F401
     ProgressPanel,
+    RowTitle,
     button,
     card,
     fitting,
@@ -171,7 +180,7 @@ from core.gui.qt.install_workers import (  # noqa: F401
 from core.gui.qt.page import Page
 from core.gui.qt.state import AppState
 from core.gui.qt.translate import translator
-from core.gui.qt.widgets import PathField, Segments, StepCard, SwitchRow, muted, tooltip
+from core.gui.qt.widgets import PathField, Segments, StepCard, SwitchRow, tooltip
 from core.gui.qt.worker import Task
 
 
@@ -186,7 +195,8 @@ class InstallPage(PcPortMixin, Page):
         self.job = InstallJob(state, self.runner, self)
         self._tasks: list[Task] = []
         self._check_serial = 0
-        self._problems: dict[str, list[str] | None] = {"rom": None, "xx": [], "pc_game": None, "pc_update": None}
+        self._problems: dict[str, list[str] | None] = {
+            "rom": None, "other": [], "xx": [], "pc_game": None, "pc_update": None}
         #                                                                      (None: not checked yet)
         self._pc_checked: dict[str, tuple[str, int]] = {}   # the PC port's files: (path, serial) of the last check
         self._pc_file_regions: dict[str, tuple[str, str | None]] = {}   # their regions, as the last check read them
@@ -199,7 +209,11 @@ class InstallPage(PcPortMixin, Page):
         self._status_updaters: list[Callable[[], None]] = []
         self._targets: list = []
         self._action, self._request, self._dest = "install", None, None
-        self._found: dict[str, list[find_games.Candidate]] = {"rom": [], "xx": [], "pc_game": [], "pc_update": []}
+        self._found: dict[str, list[find_games.Candidate]] = {
+            "rom": [], "other": [], "xx": [], "pc_game": [], "pc_update": []}
+        self._other_check = None
+        self._mh4_files = []
+        self._previous_rom = state.rom_path
         self._rows: dict[str, QWidget] = {}         # each picker's widgets (the XX one shows only when needed)
         self._row_titles: dict[str, QLabel] = {}
         self._found_labels: dict[str, QLabel] = {}
@@ -217,15 +231,21 @@ class InstallPage(PcPortMixin, Page):
         body.setObjectName("page")
         scroll.setWidget(body)
         layout = QVBoxLayout(body)
-        layout.setContentsMargins(32, 28, 32, 28)
-        layout.setSpacing(14)
+        layout.setContentsMargins(24, 16, 24, 16)
+        layout.setSpacing(10)
         heading = label(TITLE, "title")
         layout.addWidget(heading)
 
         self._build_files(layout)
         self._build_destination(layout)
-        self._build_run(layout)
         layout.addStretch(1)
+        footer = QWidget()                      # under the cards, always in view: Install, why not, the progress
+        footer.setObjectName("page")
+        run = QVBoxLayout(footer)
+        run.setContentsMargins(24, 8, 24, 12)
+        run.setSpacing(8)
+        self._build_run(run)
+        root.addWidget(footer)
 
         self.job.stage.connect(self.progress.on_stage)
         self.job.progress.connect(self.progress.on_progress)
@@ -235,10 +255,9 @@ class InstallPage(PcPortMixin, Page):
         self._validate()
         self._find_games()
 
-    # -- construction: one card per step: 1 the game, 2 where it goes (the emulator,
-    # the SD card or the PC port's folder), 3 the PC port's extras
+    # -- construction: the three games, destination and PC extras
     def _build_files(self, layout: QVBoxLayout) -> None:
-        self.files_card = StepCard(1, T_FILES)
+        self.files_card = StepCard(1, self._base_title)
         box = self.files_card.box
         self.files_help = self.files_card.help
         self.pc_region_row = QWidget()              # "Game version: European | American", only with both games found
@@ -251,44 +270,70 @@ class InstallPage(PcPortMixin, Page):
         region.addWidget(self.pc_region_label)
         region.addWidget(self.pc_region_choice)
         box.addWidget(self.pc_region_row)
-        self.rom_edit, self.rom_status = self._file_row(box, T_MH4U, "rom")
+        self.rom_edit, self.rom_status = self._file_row(self.files_card, self._base_title, "rom")
         self.pc_game_edit, self.pc_game_status = self._file_row(
-            box, lambda language: T_PC_GAME[self._pc_region()](language), "pc_game")
+            self.files_card, self._pc_game_title, "pc_game")
         self.pc_update_edit, self.pc_update_status = self._file_row(
-            box, lambda language: T_PC_UPDATE[self._pc_region()](language), "pc_update")
+            self.files_card, self._pc_update_title, "pc_update")
         self.pc_game_title, self.pc_update_title = self._row_titles["pc_game"], self._row_titles["pc_update"]
-        tooltip(self.pc_update_title, lambda language: T_PC_UPDATE_MORE[self._pc_region()](language))
         for which in ("pc_game", "pc_update"):          # the PC port's: shown by set_target
             self._rows[which].hide()
         self.pc_region_row.hide()
         self._build_mh4g_language(box)
-        self.xx_edit, self.xx_status = self._file_row(box, T_MHXX, "xx")
-        xx_optional = edition().xx_optional
-        self.xx_help = muted(T_XX_OPTIONAL if xx_optional else T_XX_HELP)
-        tooltip(self.xx_help, T_XX_OPTIONAL_MORE if xx_optional else T_XX_HELP_MORE)
-        self._rows["xx"].layout().insertWidget(1, self.xx_help)        # under MH XX's title
-        self._status_updaters.append(self._show_files_help)
         layout.addWidget(self.files_card)
+
+        optional = edition().xx_optional
+        self.xx_card = StepCard(2, T_MHXX, T_XX_OPTIONAL if optional else T_XX_HELP,
+                                T_XX_OPTIONAL_MORE if optional else T_XX_HELP_MORE)
+        self.xx_edit, self.xx_status = self._file_row(self.xx_card, T_MHXX, "xx")
+        layout.addWidget(self.xx_card)
+        self.other_card = StepCard(3, self._other_title, T_OTHER_HELP)
+        self.other_edit, self.other_status = self._file_row(self.other_card, self._other_title, "other")
+        layout.addWidget(self.other_card)
+        self.other_card.setVisible(edition().both_games)
+        for step in (self.files_card, self.xx_card, self.other_card):
+            step.box.setContentsMargins(16, 10, 16, 10)
+            step.box.setSpacing(5)
+            step.heading.setWordWrap(True)
+        self._status_updaters.append(self._show_files_help)
 
     def _files_help_text(self, language: str) -> str:
         """The Game card's line: the port's (naming the region of its game) or the emulator's."""
-        return (T_PC_FILES_HELP[self._pc_region()] if self.platform == "pc_port" else T_FILES_HELP)(language)
+        if self.platform != "pc_port":
+            return T_FILES_HELP(language)
+        return (T_PC_FILES_HELP[self._pc_region()] if self._pc_has_files() else T_PC_PAIR)(language)
+
+    def _pc_has_files(self):
+        return bool(self.state.pc_port_game or self.state.pc_port_update)
+
+    def _pc_game_title(self, language):
+        return (T_PC_GAME[self._pc_region()] if self._pc_has_files() else T_MH4U)(language)
+
+    def _pc_update_title(self, language):
+        return (T_PC_UPDATE[self._pc_region()] if self._pc_has_files() else T_PC_UPDATE_ANY)(language)
 
     def _show_files_help(self) -> None:
         language = translator.language
         more = (T_PC_FILES_MORE if self.platform == "pc_port" else T_FILES_MORE)(language)
         self.files_card.set_help(self._files_help_text(language), more)
 
-    def _file_row(self, box: QVBoxLayout, title: T | Callable[[str], str], which: str) -> tuple[PathField, QLabel]:
+    def _file_row(self, step: StepCard, title: T | Callable[[str], str], which: str) -> tuple[PathField, QLabel]:
         """A game file's row: its title, the file (its name, then its folder) and Choose, one line with its state and
         where the search found it, and the list of the other files found when there are some."""
         holder = QWidget()                            # the picker's widgets together, to show or hide them
         inner = QVBoxLayout(holder)
-        inner.setContentsMargins(0, 4, 0, 0)
-        inner.setSpacing(6)
-        heading = label(title)
-        inner.addWidget(heading)
-        self._row_titles[which] = heading
+        inner.setContentsMargins(0, 0, 0, 0)
+        inner.setSpacing(4)
+        status = label(lambda _lang: "")
+        if which in ("pc_game", "pc_update"):
+            heading = QHBoxLayout()
+            self._row_titles[which] = RowTitle(title)
+            heading.setSpacing(10)
+            heading.addWidget(self._row_titles[which])
+            heading.addWidget(status, 1)
+            inner.addLayout(heading)
+        else:
+            self._row_titles[which] = step.heading
         row = QHBoxLayout()
         row.setSpacing(8)
         edit = PathField(T_NOT_CHOSEN)
@@ -296,6 +341,14 @@ class InstallPage(PcPortMixin, Page):
         pick.clicked.connect(lambda: self._pick_file(which, title))
         row.addWidget(edit, 1)
         row.addWidget(pick, 0, Qt.AlignmentFlag.AlignVCenter)
+        if which == "other":
+            self.other_add = button(T_OTHER_ADD)
+            self.other_add.clicked.connect(lambda: self._set_path("other", self.other_edit.text()))
+            row.insertWidget(1, self.other_add, 0, Qt.AlignmentFlag.AlignVCenter)
+            self.other_remove = button(T_XX_REMOVE)
+            self.other_remove.clicked.connect(self.state.leave_other_out)
+            tooltip(self.other_remove, T_OTHER_REMOVE_MORE)
+            row.addWidget(self.other_remove, 0, Qt.AlignmentFlag.AlignVCenter)
         if which == "xx":
             self.xx_remove = button(T_XX_REMOVE)      # shown while there is a file and it is optional (`_validate`)
             tooltip(self.xx_remove, T_XX_REMOVE_MORE)
@@ -304,9 +357,9 @@ class InstallPage(PcPortMixin, Page):
         inner.addLayout(row)
         line = QHBoxLayout()                          # "✓ Valid · Europe" and where it was found, on one line
         line.setSpacing(10)
-        status = label(lambda _lang: "")
         found = label(lambda _lang: "", "muted")
-        line.addWidget(status, 0, Qt.AlignmentFlag.AlignTop)
+        if which not in ("pc_game", "pc_update"):
+            line.addWidget(status, 0, Qt.AlignmentFlag.AlignTop)
         line.addWidget(found, 1, Qt.AlignmentFlag.AlignTop)
         inner.addLayout(line)
         others = fitting(QComboBox())                 # the other files it found, when there are some
@@ -314,7 +367,7 @@ class InstallPage(PcPortMixin, Page):
         others.activated.connect(lambda index: self._other_picked(which, index))
         others.hide()
         inner.addWidget(others)
-        box.addWidget(holder)
+        step.box.addWidget(holder)
         self._rows[which] = holder
         self._found_labels[which], self._found_combos[which] = found, others
         self._status_updaters.append(lambda: self._show_file_status(which, status))
@@ -364,7 +417,7 @@ class InstallPage(PcPortMixin, Page):
         return self.wants_xx or (self.state.offers_xx and bool(self.state.xx_rom_path))
 
     def _build_destination(self, layout: QVBoxLayout) -> None:
-        self.dest_card = StepCard(2, T_DEST)
+        self.dest_card = StepCard(4 if edition().both_games else 3, T_DEST)
         box = self.dest_card.box
         self.dest_stack = QStackedWidget()
         # emulator
@@ -375,14 +428,13 @@ class InstallPage(PcPortMixin, Page):
         row = QHBoxLayout()
         row.setSpacing(8)
         self.emulator_combo = fitting(QComboBox())
+        translator.bind(self.emulator_combo, self.emulator_combo.setPlaceholderText, T_NOT_CHOSEN)
         self.emulator_combo.activated.connect(self._emulator_picked)
         self.emulator_pick = button(T_EMU_FOLDER)
         self.emulator_pick.clicked.connect(self._pick_emulator_folder)
         row.addWidget(self.emulator_combo, 1)
         row.addWidget(self.emulator_pick)
         e_box.addLayout(row)
-        self.emulator_note = label(lambda _lang: "", "muted")
-        e_box.addWidget(self.emulator_note)
         self.dest_stack.addWidget(emulator)
         # 3DS
         console = QWidget()
@@ -409,15 +461,16 @@ class InstallPage(PcPortMixin, Page):
         self.dest_stack.addWidget(console)
         self.dest_stack.addWidget(self._build_pc())
         box.addWidget(self.dest_stack)
+        self.emulator_note = label(lambda _lang: "", "muted")
+        box.addWidget(self.emulator_note)
         self.contents = label(lambda _lang: "")
         box.addWidget(self.contents)
         layout.addWidget(self.dest_card)
         self._build_extras(layout)
 
-
     def _build_extras(self, layout: QVBoxLayout) -> None:
-        """The PC port's step 3: the HD pack and the save, a switch each."""
-        self.extras_card = StepCard(3, T_PC_EXTRAS, T_PC_EXTRAS_HELP)
+        """The PC port's last step: the HD pack and the save, a switch each."""
+        self.extras_card = StepCard(self.dest_card.number + 1, T_PC_EXTRAS, T_PC_EXTRAS_HELP)
         box = self.extras_card.box
         self.pc_hd_check = SwitchRow()
         self.pc_hd_check.toggled.connect(lambda on: setattr(self.state, "pc_port_hd", on))
@@ -455,6 +508,7 @@ class InstallPage(PcPortMixin, Page):
         self.run_hint.hide()
         layout.addWidget(self.run_hint)
         self.progress = ProgressPanel()
+        self.progress.hide()
         layout.addWidget(self.progress)
 
     # -- Page hooks
@@ -480,6 +534,7 @@ class InstallPage(PcPortMixin, Page):
         if port:
             self._show_destination(2)
         self._show_files_help()                                                  # (B500)
+        self._validate()
         self._rows["rom"].setVisible(not port)
         self._rows["pc_game"].setVisible(port)
         self._rows["pc_update"].setVisible(port)
@@ -499,12 +554,22 @@ class InstallPage(PcPortMixin, Page):
 
     # -- finding the games (a worker: the window never waits for the disks)
     def _path(self, which: str) -> str:
-        return {"rom": self.state.rom_path, "xx": self.state.xx_rom_path, "pc_game": self.state.pc_port_game,
+        return {"rom": self.state.rom_path, "xx": self.state.xx_rom_path,
+                "other": self.state.other_rom_path, "pc_game": self.state.pc_port_game,
                 "pc_update": self.state.pc_port_update}[which]
 
     def _set_path(self, which: str, path: str) -> None:
         if which == "rom":
             self.state.rom_path = path
+        elif which == "other":
+            if path == self.state.other_rom_path:
+                # Picking a repaired file at the same path emits no state change.
+                self._other_check = None
+                self._validate_other()
+                self._update_texts()
+                self._update_buttons()
+            else:
+                self.state.other_rom_path = path
         elif which == "pc_game":
             self.state.pc_port_game = path
         elif which == "pc_update":
@@ -517,6 +582,8 @@ class InstallPage(PcPortMixin, Page):
         player's folders (install/find_games.py): the best one of each, the others in the picker's list. A picker the
         player fills meanwhile is left alone, and so is MH XX's once he took its file out."""
         started = {"rom": self.state.rom_path}
+        if edition().both_games:
+            started["other"] = self.state.preferences.other_rom_path
         if not self.state.xx_left_out:
             started["xx"] = self.state.xx_rom_path
         finder, stop = self.finder, self._stop_search
@@ -538,36 +605,43 @@ class InstallPage(PcPortMixin, Page):
             self._tasks.remove(task)
         self._searching = False
         gone, found = result
+        if found is not None:
+            self._remember_candidates(found.mh4u)
         for which in gone if found is not None else []:
+            if which == "other":
+                continue  # The search only suggests this file. Add is the player's choice.
             if which == "xx" and self.state.xx_left_out:
                 continue                          # chosen and taken out while the search ran
             candidates = list(found.mh4u if which == "rom" else found.xx)
             self._found[which] = candidates
+            if which == "rom" and edition().both_games and self.state.preferences.other_rom_path:
+                # The saved base moved. Keep both choices in the menu but never fill both rows with MH4U.
+                from core.game.executable import titles
+                other = titles.file_kind(self.state.preferences.other_rom_path)
+                if other and other[0] == titles.MH4U:
+                    candidates = find_games.other_candidates(candidates, japanese=other[1] == titles.JPN)
             if candidates and self._path(which) == started[which]:
                 self._set_path(which, str(candidates[0].path))
         self._update_texts()
         self._update_buttons()
 
-
-
-
-
-
-
-
-
-
-
-
-
-
+    def _remember_candidates(self, games) -> None:
+        known = {row.path for row in self._mh4_files}
+        self._mh4_files.extend(game for game in games if game.path not in known)
+        self._found["other"] = self._other_candidates()
 
     def _show_found(self, which: str) -> None:
         """Beside a picker: where its file was found, and the list of the other files found."""
         language, path = translator.language, self._path(which)
         candidates = self._found[which]
         chosen = next((i for i, c in enumerate(candidates) if path and same_path(c.path, path)), -1)
-        if chosen >= 0:
+        if which == "other":
+            suggested = bool(candidates and not path)
+            self.other_add.setVisible(suggested)
+            self.other_edit.setText(str(candidates[0].path) if suggested else path)
+        if which == "other" and not path and candidates:
+            text = T_OTHER_FOUND(language)
+        elif chosen >= 0:
             text = T_FOUND[candidates[chosen].source].format(language, place=candidates[chosen].place)
         else:
             looked_for = not path and not (which == "xx" and self.state.xx_left_out)
@@ -609,6 +683,7 @@ class InstallPage(PcPortMixin, Page):
             if which == "xx" and not self.uses_xx:
                 continue
             reasons += [reason for reason in self._file_blockers(which, missing, bad) if reason not in reasons]
+        reasons += self._other_blockers()
         if not has_target:
             reasons.append(T_WHY_NO_SD if self.state.console else T_WHY_NO_EMU)
         return reasons
@@ -633,7 +708,15 @@ class InstallPage(PcPortMixin, Page):
     def _state_changed(self, key: str) -> None:
         if key in ("rom_path", "mh4g_language"):
             self._show_mh4g_language()
-        if key in ("rom_path", "xx_rom_path", "personal"):
+        if key == "rom_path":
+            previous, self._previous_rom = self._previous_rom, self.state.rom_path
+            if previous and self.state.other_rom_path and not self.state.pc_port:
+                from core.game.executable import titles
+                old = titles.file_kind(previous)
+                new = titles.file_kind(self.state.rom_path) if self.state.rom_path else None
+                if old and new and old[0] == new[0] == titles.MH4U and (old[1] == titles.JPN) != (new[1] == titles.JPN):
+                    self.state.other_rom_path = previous
+        if key in ("rom_path", "xx_rom_path", "other_rom_path", "personal"):
             self._validate()
             self._update_buttons()
         elif key == "busy":
@@ -727,13 +810,62 @@ class InstallPage(PcPortMixin, Page):
             self._set_path(which, path)
 
     # -- validation of the game files (a worker: opening a .3ds takes a moment)
+    def _base_title(self, language):
+        if not self.state.rom_path:
+            return T_FILES(language)
+        return (T_MH4G if self.state.is_mh4g else T_MH4U)(language)
+
+    def _other_title(self, language):
+        return (T_OTHER_MH4U if not self.state.pc_port and self.state.is_mh4g else T_MH4G)(language)
+
+    def _other_candidates(self):
+        return find_games.other_candidates(self._mh4_files, japanese=not self.state.pc_port and self.state.is_mh4g)
+
+    def _other_blockers(self):
+        problems = self._problems["other"]
+        if problems is None:
+            return [T_WHY_CHECKING]
+        return [T_OTHER_BAD] if problems else []
+
+    def _validate_other(self):
+        from core.install.build import other_problems
+        path = self.state.other_rom_path
+        japanese = not self.state.pc_port and self.state.is_mh4g
+        self.other_card.set_title(self._other_title)
+        self.other_remove.setVisible(bool(path))
+        self._found["other"] = self._other_candidates()
+        key = (path, japanese)
+        if key == self._other_check:
+            return
+        self._other_check = key
+        if not path:
+            self._problems["other"] = []
+            return
+        self._problems["other"] = None
+        task = Task(lambda report: other_problems(Path(path), japanese), self)
+
+        def finish(problems):
+            if task in self._tasks:
+                self._tasks.remove(task)
+            if self._other_check is key:  # A newer check can have the same path and options.
+                self._problems["other"] = problems
+                self._update_texts()
+                self._update_buttons()
+
+        self._tasks.append(task)
+        task.done.connect(finish)
+        task.failed.connect(lambda text: finish([text.strip().splitlines()[-1]]))
+        task.start()
+
     def _validate(self) -> None:
+        self._validate_other()
         rom, xx = self.state.rom_path, self.state.xx_rom_path
         need_xx = self.uses_xx
+        self.files_card.set_title(T_PC_GAME_STEP if self.platform == "pc_port" else self._base_title)
         self.rom_edit.setText(rom)
         self.xx_edit.setText(xx)
         self.xx_remove.setVisible(bool(xx) and not self.wants_xx)
-        self._rows["xx"].setVisible(self.shows_xx)
+        self.xx_card.setVisible(self.shows_xx)
         self._check_serial += 1
         serial = self._check_serial
         if not rom and not (xx and need_xx):
@@ -765,7 +897,7 @@ class InstallPage(PcPortMixin, Page):
     @property
     def files_ok(self) -> bool:
         needed = ("rom", "xx") if self.uses_xx else ("rom",)
-        return all(self._problems[k] == [] for k in needed) and all(self._path(k) for k in needed)
+        return not self._other_blockers() and all(self._problems[k] == [] and self._path(k) for k in needed)
 
     def _show_file_status(self, which: str, widget: QLabel) -> None:
         language = translator.language
@@ -785,7 +917,8 @@ class InstallPage(PcPortMixin, Page):
             if region:
                 text = T_OK_REGION.format(language, region=region(language))
         widget.setText(text)
-        widget.setWordWrap(text.startswith("✗"))      # a short state stays on one line beside where it was found
+        widget.setVisible(bool(text))
+        widget.setWordWrap(text.startswith("✗"))
 
     def _update_texts(self) -> None:
         if self.state.pc_port:
@@ -793,7 +926,7 @@ class InstallPage(PcPortMixin, Page):
         for update in self._status_updaters:
             update()
         language = translator.language
-        if not self._targets and not self.console and self.state.target == "auto":
+        if not self._targets and not self.console and not self.state.pc_port and self.state.target == "auto":
             self.emulator_note.setText(T_NO_EMU(language))
         else:
             self.emulator_note.setText("")
@@ -849,6 +982,7 @@ class InstallPage(PcPortMixin, Page):
         try:
             request = resolve_request(self.state, self.finder)
         except jobs.NoTarget:
+            self.progress.show()
             self.progress.show_message(T_NO_TARGET, error=True)
             return
         request = confirm_request(self, request)
@@ -861,6 +995,7 @@ class InstallPage(PcPortMixin, Page):
         try:
             request = resolve_request(self.state, self.finder)
         except jobs.NoTarget:
+            self.progress.show()
             self.progress.show_message(T_NO_TARGET, error=True)
             return
         if ask(self, translator.text(T_ASK_UNINSTALL)):
@@ -875,6 +1010,7 @@ class InstallPage(PcPortMixin, Page):
         try:
             request = resolve_request(self.state, self.finder)
         except jobs.NoTarget:
+            self.progress.show()
             self.progress.show_message(T_NO_TARGET, error=True)
             return
         if ask(self, translator.text(T_ASK_REMOVE), translator.text(T_ASK_REMOVE_MORE)):
@@ -891,7 +1027,8 @@ class InstallPage(PcPortMixin, Page):
             settings = self.state.run_settings(install_settings(self.state.personal, self.state.debug))
             xx = self.state.xx_rom_for(settings)
             request = jobs.InstallRequest(Path(self.state.rom_path), settings, "install", True, Path(folder),
-                                          rom_title(self.state), xx_rom=Path(xx) if xx else None)
+                                          rom_title(self.state), xx_rom=Path(xx) if xx else None,
+                                          other_rom=self.state.other_rom_for(settings))
         self._start("export", request, Path(folder))
 
     def _start(self, action: str, request: jobs.InstallRequest, dest: Path | None = None) -> None:
@@ -899,6 +1036,7 @@ class InstallPage(PcPortMixin, Page):
         self._request = request
         self._dest = dest
         self.progress.stage_labels = PC_STAGE_NAMES if action == "pc_install" else {}
+        self.progress.show()
         self.progress.begin()
         if not self.job.start(action, request, dest):
             self.progress.stop()

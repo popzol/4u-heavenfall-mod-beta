@@ -13,7 +13,8 @@ expedition, and the
  *   arrival's handshake: its step 1 clearing the members' answers, its step 6 waiting for them),
  *   FUN_0069f2f8, FUN_006a162c, FUN_006a92d0, FUN_006a9f74, FUN_006a9ff4, FUN_006ab1c8, FUN_006aba40 (the quest
  *   failed: the board post withdrawn; not the quest over, which each hunter's console reaches alone: B712), FUN_006ac148, FUN_006ad61c, FUN_006ad6a0, FUN_006b04e4,
- *   FUN_006b1c48, FUN_006b2830, FUN_006b5f44, FUN_006b7028, FUN_006bc3f0, FUN_006bc764; FUN_002466f8 and
+ *   FUN_006b1c48, FUN_006b2830, FUN_006b5f44, FUN_006b7028, FUN_006bc3f0, FUN_006bc764, FUN_006bcb70 (story quest
+ *   give-up withdrawing the board post: B1022); FUN_002466f8 and
  *   FUN_00244b10 (the quest messages' broadcast), FUN_006832c8, FUN_0068907c, FUN_0068545c (the room's members),
  *   FUN_0097e060, FUN_00661a30, FUN_006638d8, FUN_00696bc0, the quest scene's steps (0x65B9FC, 0x65BFF4; its end
  *   0x65C624: the board post withdrawn), FUN_00b670c0 and FUN_00610658 (the communication menu's Shoutouts).
@@ -51,11 +52,12 @@ extern void quest_arrivals(u8 *manager);                    /* FUN_006ae9bc: the
 #define GAME_HUNTER 0x2F            /* + 0x2F: this console's hunter's (s8): the same on the host (FUN_00244754) */
 #define NOTICE_TEAMMATE_CART 4      /* FUN_005aa0f0's kind 4: hunter `value` fainted (FUN_006a1c30, 0x6A1CD8) */
 
-/* 1 while this quest is a posted expedition set off from the board (expedition_start, at every quest's start) and a
-   room is up: the room plays it together */
+/* 1 while this quest is a posted expedition (45000-45002 or co-op story expedition 1250/1251) set off from the board
+   (expedition_start, at every quest's start) and a room is up: the room plays it together */
 int expedition_networked(void)
 {
-    return expedition_post_state.valid && game_control != 0 && game_online(game_control) != 0;
+    return (expedition_post_state.valid || expedition_post_state.story) &&
+           game_control != 0 && game_online(game_control) != 0;
 }
 
 /* The calls of FUN_0069aef8 at the gates: the bit, unless the quest is a posted expedition the room plays */

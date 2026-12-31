@@ -5,8 +5,11 @@
  * * a slot: MH4U's `userN` (the original game's save archive) and `cardN` (MH4U's extdata) become Heavenfall's, byte
  *   for byte; when MH4U's extdata holds Heavenfall Beta's sidecars of the slot (hf_save_files.h's names) the files
  *   are decrypted, joined with them (bring_join.c, over core/save/c/extras.c) and encrypted again; the slot's Layered
- *   Sets files of that hunter come with him (hf_bring_set_changes);
- * * the shared files (`system`, `cardbox`, `quest1-5`, `otomo1`) only when asked.
+ *   Sets, Quest Pool and Shiny Dex files of that hunter come with him (hf_bring_set_changes);
+ * * the shared files (`system`, `cardbox`, `quest1-5`, `otomo1`) only when asked, the inbox (`cardbox`) with the Guild
+ *   Quests an export set apart from it (`hfheav0`);
+ * * Guild Quests set apart that find no room in the card's 50 slots go into the hunter's Quest Pool file; what finds
+ *   none there either waits in the own extdata's `hfheavN` and is tried again at every Bring.
  *
  * Heavenfall's extdata is never made here (the game makes it at its first start); MH4U's files are never written; a
  * slot holding a Heavenfall hunter is replaced only with HF_BRING_REPLACE (the player's yes); every file replaced is
@@ -77,7 +80,8 @@ enum {
     HF_BRING_E_BACKUP = -9,      /* the backup failed: nothing was written */
     HF_BRING_E_WRITE = -10,      /* a write failed: rolled_back says whether the old files are back */
     HF_BRING_E_MEMORY = -11,
-    HF_BRING_E_NOTHING = -12     /* shared files: MH4U has none to bring */
+    HF_BRING_E_NOTHING = -12,    /* shared files: MH4U has none to bring */
+    HF_BRING_E_WAITING = -13     /* pieces of the hunter wait for room in the Beta save: nothing was written */
 };
 
 #define HF_BRING_REPLACE 1u      /* the player said yes to replacing the slot's hunter */
@@ -85,11 +89,12 @@ enum {
 typedef struct {
     int code;                    /* HF_BRING_OK or HF_BRING_E_* */
     int joined;                  /* Beta sidecars were found and joined (else the files were copied as they are) */
-    uint32_t left_over;          /* what found no room (it stays in the Beta save) */
+    uint32_t left_over;          /* what found no room (it stays in the Beta save, a Guild Quest in the own extdata) */
     int backed_up;               /* the files copied into the backup */
     int written;                 /* the files written into Heavenfall's extdata */
     int rolled_back;             /* after HF_BRING_E_WRITE: 1 every old file is back, 0 not (the backup holds them) */
     char failed[HF_BRING_NAME];  /* the file whose step failed, "" none */
+    uint32_t waiting;            /* of left_over, the hunter's own pieces (gear, Palico gear, items) */
 } HfBringResult;
 
 /* What a slot holds on one side, for the page that chooses it. */
@@ -137,10 +142,17 @@ typedef struct {
     uint8_t *bytes;
     uint32_t size;
     int existed;                 /* Heavenfall's extdata held the file before: it is in the backup */
-    int remove;                  /* the file deleted instead (a Layered Sets file the hunter's source lacks) */
+    int remove;                  /* the file deleted instead (a Layered Sets, Quest Pool or Shiny Dex file the hunter's
+                                  * source lacks) */
 } HfBringChange;
-/* the move: three hunters' two files and two Layered Sets files, the eight shared ones, the cheats file */
-#define HF_BRING_MAX_CHANGES 24
+/* The most files one Bring writes: the move's, three hunters' two files and their pairs, `system`, the
+ * seven other shared files and the cheats' switch. The journal's lines and the arrays follow it, so a new pair needs
+ * only HF_BRING_PAIRS. */
+#define HF_BRING_PAIRS 3         /* the pairs: the Layered Sets', the Quest Pool's, the Shiny Dex's */
+/* the most files that go with a hunter's two: hf_bring_set_changes gives the pairs', a Bring adds the quests that wait */
+#define HF_BRING_SETS (2 * HF_BRING_PAIRS + 1)
+#define HF_BRING_SHARED 9        /* the shared files hf_move_bring adds to the hunters' */
+#define HF_BRING_MAX_CHANGES (HF_SAVE_SLOTS * (2 + 2 * HF_BRING_PAIRS) + HF_BRING_SHARED)
 /* The changes into Heavenfall's extdata, backed up, journaled and rolled back as a Bring's; their buffers freed. */
 int hf_bring_apply(const HfSaveIo *io, HfBringChange *changes, int n, HfBringResult *out);
 
@@ -195,11 +207,13 @@ int hf_bring_join_available(void);
  * images are changed: pass copies), as core/save/bring.py's join: core/save/extras.py join_files (each kind's image
  * picked by the hunter's identity, the slot and the file's tag), then what an older Heavenfall left, `heav`
  * (hfheavN, may be NULL; not changed: core/save/heav.py join, the file's hunter only; one of another size is not
- * read). *left_over gets the entries that found no room. 0, or HF_BRING_E_JOIN, HF_BRING_E_NO_JOIN without the
- * core. */
+ * read). *left_over gets the entries that found no room, *waiting (may be NULL) the hunter's own pieces among them. 0, or
+ * HF_BRING_E_JOIN, HF_BRING_E_WAITING (it cannot be told whether the file holds them already), HF_BRING_E_NO_JOIN
+ * without the core. */
 int hf_bring_join(uint8_t *user, uint32_t user_size, uint8_t *card, uint32_t card_size, int slot,
                   uint8_t *const user_images[2], const uint32_t user_sizes[2], uint8_t *const card_images[2],
-                  const uint32_t card_sizes[2], const uint8_t *heav, uint32_t heav_size, uint32_t *left_over);
+                  const uint32_t card_sizes[2], const uint8_t *heav, uint32_t heav_size, uint32_t *left_over,
+                  uint32_t *waiting);
 
 /* The sidecars' names (hf_save_files.h): user extras of `slot`, generation 0 (a) or 1 (b), card extras, and what an
  * older Heavenfall left (one per slot). */
@@ -207,13 +221,16 @@ void hf_bring_user_extras(int slot, int generation, char out[HF_BRING_NAME]);
 void hf_bring_card_extras(int slot, int generation, char out[HF_BRING_NAME]);
 void hf_bring_heav_extras(int slot, char out[HF_BRING_NAME]);
 
-/* ---- the Layered Sets' files (bring.py set_changes): a pair per slot, `hfsetNa` / `hfsetNb`, in the extdata the game
-plays on; their header names the
- * hunter (his identity, the slot) ---- */
+/* ---- the files that travel with their hunter (bring.py set_changes): the Layered Sets' (docs/equipment/
+ * layered_equipment.md, "Layered Sets and Combined Sets", "Saving"), a pair per slot, `hfsetNa` / `hfsetNb`, and the
+ * Quest Pool's, `hfgqpNa` / `hfgqpNb`, and the Shiny Dex's, `hfdexNa` / `hfdexNb`, a pair per slot too, in the extdata
+ * the game plays
+ * on; their header names the hunter (his identity, the slot) ---- */
 
 #define HF_BRING_IDENTITY 8      /* a hunter's identity bytes */
 
-/* One Layered Sets file a Bring or an export carries: written (`bytes`, `size`), or deleted (`remove`). */
+/* One Layered Sets, Quest Pool or Shiny Dex file a Bring or an export carries: written (`bytes`, `size`), or deleted
+ * (`remove`). */
 typedef struct {
     char name[HF_BRING_NAME];
     uint8_t *bytes;
@@ -221,16 +238,21 @@ typedef struct {
     int remove;
 } HfBringSet;
 
-/* The Layered Sets file of `slot`, generation 0 (a) or 1 (b) (core/save/files.py layered_sets). */
+/* The Layered Sets file of `slot`, generation 0 (a) or 1 (b) (core/save/files.py layered_sets), the Quest Pool file
+ * (files.py guild_pool) and the Shiny Dex file (files.py shiny_dex). */
 void hf_bring_set_name(int slot, int generation, char out[HF_BRING_NAME]);
+void hf_bring_pool_name(int slot, int generation, char out[HF_BRING_NAME]);
+void hf_bring_dex_name(int slot, int generation, char out[HF_BRING_NAME]);
 /* The hunter's identity in an encrypted `userN` (bring.py hunter_identity: the plain file's, where the hunter's own
  * Guild Card keeps it): 0, or -1 when it does not decrypt or is too short. */
 int hf_bring_identity(const HfBlowfish *bf, const uint8_t *user, uint32_t size, uint8_t identity[HF_BRING_IDENTITY]);
-/* What carries the hunter `identity`'s Layered Sets files of `slot` from container `from` into `to` (bring.py
- * set_changes): each generation `from` holds of him (its header's identity and slot; a torn one too) written, a
- * generation it lacks deleted where `to` has it; nothing when `from` holds none of his (`to`'s stay). `out` (two
- * entries, *n of them used) gets buffers of its own. 0, or HF_BRING_E_READ / HF_BRING_E_MEMORY (`failed` the file). */
+/* What carries the hunter `identity`'s Layered Sets, Quest Pool and Shiny Dex files of `slot` from container `from`
+ * into `to` (bring.py set_changes), each pair on its own: each generation `from` holds of him (its header's identity and
+ * slot; a torn one too) written, a generation it lacks deleted where `to` has it; nothing for a pair `from` holds none
+ * of his of (`to`'s stay). The files are carried as they are: the game closes the Quest Pool up with the card at its
+ * next load. `out` (HF_BRING_SETS entries, *n of them used) gets buffers of its own. 0, or HF_BRING_E_READ /
+ * HF_BRING_E_MEMORY (`failed` the file). */
 int hf_bring_set_changes(const HfSaveIo *io, int from, int to, int slot, const uint8_t identity[HF_BRING_IDENTITY],
-                         HfBringSet out[2], int *n, char failed[HF_BRING_NAME]);
+                         HfBringSet out[HF_BRING_SETS], int *n, char failed[HF_BRING_NAME]);
 
 #endif

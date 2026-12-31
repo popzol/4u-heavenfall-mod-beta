@@ -37,6 +37,8 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--mod", type=Path, help="a run's output folder")
     parser.add_argument("--edition", help="an edition (editions/<name>): make its mod for a console and its title")
+    parser.add_argument("--exclusives", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--other-rom", type=Path, help="add the other game's gear and events with --edition")
     parser.add_argument("--out", type=Path, required=True, help="the CIA to write")
     parser.add_argument("--rom", type=Path, help="the decrypted base game the run was made from (default: mh4u_rom)")
     parser.add_argument("--manifest", type=Path,
@@ -51,6 +53,8 @@ def main(argv=None) -> int:
         raise SystemExit("no game: pass --rom or set mh4u_rom in local.ini")
     if bool(args.mod) == bool(args.edition):
         raise SystemExit("pass --mod (a run's folder) or --edition (an edition to build)")
+    if (args.exclusives and not args.other_rom) or (args.other_rom and not args.edition):
+        parser.error("the other game needs --other-rom and --edition")
     if args.edition and (args.update or args.manifest):
         raise SystemExit("--edition builds the base title alone: no --update or --manifest")
     if args.split and (args.edition or args.update or args.manifest):
@@ -71,7 +75,7 @@ def main(argv=None) -> int:
         print(name, flush=True)
 
     if args.edition:
-        title = build_edition_cia(rom, args.out, args.edition, progress, stage)
+        title = build_edition_cia(rom, args.out, args.edition, progress, stage, other_rom=args.other_rom)
     elif args.split:
         game_out = args.out.with_name(args.out.stem + "_game.cia")
         game = build_game_cia(rom, game_out, progress, stage)

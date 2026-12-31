@@ -11,8 +11,7 @@ Players and Hunter Search, under Mod Settings on the third page,
  * the frames the menu is not busy).
  *
  * The page (touch_page, from mod_menu_page each frame FUN_005e8050 runs): after Mod Settings, the rows usable now and
- * nothing else, packed, each with its game's name; the placeholder fills the page's other lines. The game's own
- * conditions decide:
+ * nothing else, packed, each with its game's name. The game's own conditions decide:
  *   - Hunters for Hire: the town (the menu's context and the game control's scene), its free walk (+ 0x9788 0, + 0x97CC
  *     0: the hub set up again after the menu), the touch menu's buttons lit (FUN_00a40520, which FUN_009c79d8 and
  *     FUN_009f5388 test) and offline (the touch menu's first button opens it then: FUN_009f5388, `!FUN_002b5ac8 ||
@@ -32,7 +31,8 @@ Players and Hunter Search, under Mod Settings on the third page,
  * flag 8, FUN_0029df44, which FUN_002c5470 reads: the hunter's pad copy wiped), and the panel's own touch feedback is the
  * cursor: Up and Down step through the shown hunters and Move to Hall (unless greyed), the chosen one held as a finger
  * holds it (FUN_00ba1fe8's press, then its hold); A is a tap on it (a hunter's Guild Card, which the game opens itself:
- * + 0x9788 0x1F while it is up, the menu waits) or does what Move to Hall does; B closes the panel as the touch menu's
+ * + 0x9788 0x1F while it is up; the game tears the hub down for it and opens the panel again after it, + 0x97DB 10, and
+ * the menu waits for that) or does what Move to Hall does; B closes the panel as the touch menu's
  * first button does on it (FUN_009f5388). A real touch on the rows ends the menu and is the game's.
  *
  * Players: with its panel open when the menu opened, A opens a small list of what only a touch reached there
@@ -64,6 +64,7 @@ typedef unsigned char u8;
 
 #define NO_ACTION 0xFF          /* FUN_00600658: a line with no action */
 #define PAGE_LINES 8            /* the page's line table: 8 of (file, message) */
+#define NO_MESSAGE 0xFFFF       /* past every message of a file: the game writes no text for it (FUN_00cdfb80) */
 #define TOWN 2                  /* the menu's context (+5) and the game control's scene (+0x2B) in the town */
 #define M_CONTEXT 5
 #define GAME_SCENE 0x2B
@@ -85,6 +86,8 @@ enum { ROW_NAME, ROW_CLOSE };
 #define HUB_MAP 0xF             /* ... the World Map (FUN_009f5388's second button), back to + 0x172D6 after it */
 #define HUB_STAGE 0x17308       /* u8: the stage the touch menu's map was set up for */
 #define LOBBY_MODE 0x9788       /* u8: the interaction mode, 0 none (the free walk: the only one the hub runs in) */
+#define REOPEN 0x97DB           /* u8: what the hub opens again once it is set up after a screen (FUN_009c79d8) */
+#define REOPEN_HIRE 10          /* ... the hire panel, after a hired hunter's Guild Card (FUN_00a1115c writes it) */
 #define SETUP_LOCK 0x97CC       /* u8: not 0 keeps the hub from being set up (FUN_009c79d8) */
 #define INPUT_LOCK 0x97D6       /* u16: 0, no input lock */
 #define AREA_ASKED 0x979E       /* u8: not 0, a move to another place was asked for (FUN_00b7f0e4 starts it) */
@@ -289,6 +292,15 @@ static char *hub(void)
     return scene != 0 && scene[HUB_READY] != 0 ? scene : 0;
 }
 
+/* A hired hunter's Guild Card is up, or just gone: the hub is torn down (as for any screen), and FUN_009c79d8 opens the
+   hire panel again as it sets the hub up (B1018) */
+static int card_over_hire(void)
+{
+    const char *scene = town();
+
+    return scene != 0 && (u8)scene[REOPEN] == REOPEN_HIRE;
+}
+
 /* The panel the touch menu's first button opens now: TOUCH_HIRE offline, TOUCH_PLAYERS in a room, -1 for none */
 static int first_button(void)
 {
@@ -392,7 +404,7 @@ static void page_line(int line, int file, int message)
     touch_rows_state.lines[line][1] = (u16)message;
 }
 
-int touch_page(const char *menu, const u16 *first, int file, int placeholder)
+int touch_page(const char *menu, const u16 *first, int file)
 {
     struct touch_rows_state *state = &touch_rows_state;
     int kind, line, rows = 0;
@@ -411,12 +423,17 @@ int touch_page(const char *menu, const u16 *first, int file, int placeholder)
         page_line(rows, file, touch_rows_data.names[kind]);
     }
     for (line = rows + 1; line < PAGE_LINES; line++)
-        page_line(line, file, placeholder);
+        page_line(line, file, NO_MESSAGE);
     state->rows = (u8)rows;
-    return rows;
+    return rows + 1;
 }
 
-const void *touch_lines(void)
+int touch_rows_shown(void)
+{
+    return touch_rows_state.rows + 1;
+}
+
+u16 (*touch_lines(void))[2]
 {
     return touch_rows_state.lines;
 }
@@ -788,8 +805,11 @@ void touch_rows_frame(void)
 
     if (!busy)
         state->panel = scene != 0 ? (u8)scene[HUB_STATE] : 0;
-    if (state->menu && (scene == 0 || (scene[HUB_STATE] != HUB_HIRE_OPEN && scene[HUB_STATE] != HUB_HIRE &&
-                                       scene[HUB_STATE] != HUB_MAP)))
+    if (state->menu && scene == 0 && card_over_hire()) {
+        state->ready = 0;                       /* his card: the menu goes on when the game opens the panel again */
+        state->held = NO_ENTRY;
+    } else if (state->menu && (scene == 0 || (scene[HUB_STATE] != HUB_HIRE_OPEN && scene[HUB_STATE] != HUB_HIRE &&
+                                              scene[HUB_STATE] != HUB_MAP)))
         state->menu = 0;
     if (pending == PENDING_NONE)
         return;

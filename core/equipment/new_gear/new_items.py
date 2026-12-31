@@ -36,11 +36,14 @@ _MAX_PRICE = 0xFFFFFFFF
 
 @dataclass(frozen=True)
 class ItemRecord:
-    """A new ordinary item, a monster material. `rarity` as the game shows it (1-10); `shape` the cell of the item
-    sheet, `colour` one of the 17
+    """A new ordinary item, a monster material. `rarity` as the game shows it, from 4: the game lets a hunter give
+    another any item below that, whose console may lack this one. `shape` the cell of the item sheet, `colour` one of
+    the 17
     tints (0-13 MH4U's, 14-16 MH Generations'); `sort` the item box's default order (None: after the game's items, in
-    slot order); prices as MH Generations has them (buy is about ten times sell). `type` must be 0 (the game's scans for
-    ammo, decorations, coatings and nectars stop at id 0x790) and `flags` 0 for a material."""
+    slot order); `beside` (instead of `sort`) the game's item it is sorted right after: it shares that item's key, and
+    the game puts equal keys in id order (FUN_005eea3c), so a new id comes behind it and before the next; prices as MH
+    Generations has them (buy is about ten times sell). `type` must be 0 (the game's scans for ammo, decorations,
+    coatings and nectars stop at id 0x790) and `flags` 0 for a material."""
     rarity: int
     sell: int
     buy: int
@@ -50,9 +53,10 @@ class ItemRecord:
     sort: int | None = None
     type: int = 0
     flags: int = 0
+    beside: int | None = None
 
     def check(self) -> None:
-        for name, value, low, high in (("rarity", self.rarity, 1, 10), ("carry", self.carry, 1, 99),
+        for name, value, low, high in (("rarity", self.rarity, 4, 10), ("carry", self.carry, 1, 99),
                                        ("shape", self.shape, 0, data.MAX_SHAPE),
                                        ("colour", self.colour, 0, data.MAX_COLOUR),
                                        ("sell", self.sell, 0, _MAX_PRICE), ("buy", self.buy, 0, _MAX_PRICE),
@@ -61,6 +65,8 @@ class ItemRecord:
                 raise ValueError(f"item {name} {value} is not in {low}-{high}")
         if self.sort is not None and not 1 <= self.sort <= 0xFFFF:
             raise ValueError(f"item sort key {self.sort} is not in 1-65535")
+        if self.beside is not None and (self.sort is not None or not 1 <= self.beside < data.ITEM_COUNT):
+            raise ValueError(f"an item is sorted beside one of the game's ({self.beside}) or by a key, not both")
 
     def pack(self, sort: int) -> bytes:
         """The 20-byte record: type, rarity - 1, flags, carry limit, shape, colour, sort key, two unused u16, sell
@@ -146,6 +152,10 @@ def patch_items(code: bytes, records: Sequence[ItemRecord | None], layout: Layou
             packed += bytes(RECORD_SIZE)
             continue
         record.check()
+        if record.beside is not None:       # a tie on purpose: in id order behind the game's item
+            at = _TABLE_OFFSET + record.beside * RECORD_SIZE + _SORT_OFFSET
+            packed += record.pack(struct.unpack_from("<H", code, at)[0])
+            continue
         sort = _NEW_SORT_FIRST + slot if record.sort is None else record.sort
         if sort in taken or sort in sorts:
             raise ValueError(f"item sort key {sort} is already taken")

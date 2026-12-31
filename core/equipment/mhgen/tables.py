@@ -84,18 +84,18 @@ SOUND_HOOKS = ((0x30D324, bytes.fromhex("0501008a"), "_start"), (0x30D3D8, bytes
 
 # Armor movement sounds: a signed byte per armor model, N plays snd_pl_arm_N (0: none), in a table per gender and
 # part. Pointers at ARMOR_SOUND_POINTERS, ARMOR_SOUND_GENDER bytes per gender: body, arms, waist, legs (helms
-# none). Its readers (FUN_0030d08c, FUN_0030a174, FUN_002fb184) skip models from the bound in
-# their literals at ARMOR_SOUND_BOUNDS on.
+# none). Its readers (FUN_0030d08c, FUN_0030a174, FUN_002fb184 and, in a town, FUN_002fd2fc) skip models from the
+# bound in their literals at ARMOR_SOUND_BOUNDS on.
 ARMOR_SOUND_POINTERS = 0xFCD4D0
 ARMOR_SOUND_GENDER = 0x18
 ARMOR_SOUND_PARTS = ("body", "arm", "wst", "leg")
-ARMOR_SOUND_BOUNDS = (0x2FB1B0, 0x30A8DC, 0x30D938)
+ARMOR_SOUND_BOUNDS = (0x2FB1B0, 0x30A8DC, 0x30D938, 0x2FD610)
 ARMOR_SOUND_SIZE = 582  # models 0-581
 # The versions whose readers hold another bound, in a word of a function the map leaves in a hole: per literal, the
 # version's address of it and its bound. MH4G has 571 armor models (its tables, the update's first 571 bytes, are
 # version tables of the map: VersionMap.tables).
 VERSION_SOUND_BOUNDS = {0x2FB1B0: {"jpn_base": (0x2EDFA8, 571)}, 0x30A8DC: {"jpn_base": (0x2FAAB4, 571)},
-                        0x30D938: {"jpn_base": (0x2FD8E8, 571)}}
+                        0x30D938: {"jpn_base": (0x2FD8E8, 571)}, 0x2FD610: {"jpn_base": (0x2F0014, 571)}}
 ARMOR_SOUND_IDS = CLOTH_IDS
 # MHGen's in loc/arc/resident.arc: table\armorSeriesData, a record per armor series (all its parts and both
 # genders) with its model at SERIES_MODEL and per gender 3 bytes at SERIES_SOUND: its own sound, then whether

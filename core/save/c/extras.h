@@ -11,7 +11,7 @@
  * game splits before it computes the file's checksum. A hunter is its identity, the HF_EXTRAS_IDENTITY_SIZE bytes at
  * HF_EXTRAS_USER_IDENTITY_AT of the userN file (at HF_EXTRAS_CARD_IDENTITY_AT of the card file), and a slot (1-3).
  * Negative results are HF_EXTRAS_E_* (nothing changed), HF_EXTRAS_WHOLE / _WHOLE_NEWER (the file unchanged, the image
- * emptied) and HF_EXTRAS_NONE. */
+ * emptied), HF_EXTRAS_NONE and HF_EXTRAS_WAITS. */
 
 #ifndef HEAVENFALL_SAVE_EXTRAS_H
 #define HEAVENFALL_SAVE_EXTRAS_H
@@ -20,12 +20,45 @@
 
 #include "extras_tables.h"
 
+#define HF_SELECTOR 0x1377cu
+/* Work between the separate user and card operations. Never written to either retail file. */
+#define HF_SET_CRC 0xd60
+#define HF_SET_BOX_CRC 0xf60
+#define HF_SORT_COUNT 0x45e
+#define HF_SET_DIRECT 0x4000u
+#define HF_DEBT 0x8d58
+#define HF_DEBT_SIZE (298*2)
+#define HF_SET_PARTS (40*6+24*3)
+struct hf_links {
+    uint16_t count, weapon;
+    uint8_t hashes[2*64*4];
+    uint8_t rows[HF_SET_PARTS][10];
+    uint16_t dest[1500]; /* old slot -> new slot + 1, transient only */
+    uint16_t keys;
+    uint8_t sort[40*7][6], japan;
+    uint8_t honed[188]; /* retail honing stays with the upgraded slot */
+};
+void hf_clean_coil(uint8_t *user);
+/* Pass the joined user to restore, null to mask the outgoing sets. */
+void hf_clean_links(uint8_t *sets, struct hf_links *links, uint8_t *user);
+void hf_clean_mark(uint8_t *m, uint32_t mode, const uint8_t *id, uint32_t slot, uint32_t jp, const uint8_t *bank);
+int hf_clean_mode(const uint8_t *m, const uint8_t *id, uint32_t slot);
+int hf_clean_matches(const uint8_t *m, const uint8_t *bank, const uint8_t *id, uint32_t slot);
+int hf_clean_split(uint8_t *u, uint32_t slot, const uint8_t *carry, uint8_t *b, uint32_t gen, uint32_t id_at,
+                   const uint8_t *sets, struct hf_links *links, const uint8_t *previous);
+void hf_clean_suffix(uint8_t *b, const uint8_t *m);
+void hf_clean_balance(uint8_t *m, const uint8_t *b, const uint8_t *id, uint32_t slot);
+int hf_clean_load(uint8_t *u, uint8_t *b, uint32_t id_at, uint32_t slot, uint8_t *balance,
+                  struct hf_links *links);
+
 /* HF_EXTRAS_USER or HF_EXTRAS_CARD for a valid image (magic, version, CRC, entries, cats) of at least `size` bytes,
  * else 0. */
 int hf_extras_image_kind(const uint8_t *image, uint32_t size);
 /* A valid image's generation, and how many of its entries are left over (not in the file, waiting for room). */
 uint32_t hf_extras_generation(const uint8_t *image);
 uint32_t hf_extras_left_over(const uint8_t *image);
+/* A validated card image's waiting pairs, one bit per entry. Restore only onto the same revision. */
+void hf_extras_card_flags(uint8_t *image, uint8_t *flags, int restore);
 /* 1 if a valid image was split from the hunter `identity` (HF_EXTRAS_IDENTITY_SIZE bytes) in `slot`, else 0. */
 int hf_extras_owned_by(const uint8_t *image, const uint8_t *identity, uint32_t slot);
 
@@ -67,6 +100,8 @@ uint32_t hf_extras_user_tag(const uint8_t *user);
 uint32_t hf_extras_card_tag(const uint8_t *card);
 /* 1 if the file holds anything to set apart (a split would change it), 0 if clean, HF_EXTRAS_E_ARG / _E_SIZE. */
 int hf_extras_user_has(const uint8_t *user, uint32_t size);
+int hf_extras_card_has_at(const uint8_t *card, uint32_t size, uint32_t jp);
+void hf_extras_book_undo(uint8_t *card, uint8_t *image);
 int hf_extras_card_has(const uint8_t *card, uint32_t size);
 
 /* The whole mark: written into a user file the game writes whole (the sidecar could not be written), with the newest
@@ -112,6 +147,8 @@ int hf_extras_split_user(uint8_t *user, uint32_t size, uint32_t slot, const uint
  * version whose own Guild Card is laid out otherwise: MH4G's, 0x48 earlier). */
 int hf_extras_split_user_at(uint8_t *user, uint32_t size, uint32_t slot, const uint8_t *carry, uint32_t carry_size,
                             uint8_t *image, uint32_t image_size, uint32_t generation, uint32_t identity_at);
+int hf_extras_split_card_at(uint8_t *card, uint32_t size, uint32_t slot, const uint8_t *carry, uint32_t carry_size,
+                            uint8_t *image, uint32_t image_size, uint32_t generation, uint32_t jp);
 int hf_extras_split_card(uint8_t *card, uint32_t size, uint32_t slot, const uint8_t *carry, uint32_t carry_size,
                          uint8_t *image, uint32_t image_size, uint32_t generation);
 
@@ -128,9 +165,16 @@ int hf_extras_split_card(uint8_t *card, uint32_t size, uint32_t slot, const uint
  * entry goes only among its own rows (ammo or items); an OR zone with a format byte is never mixed across formats.
  * The userN file's own identity is its hunter's; a card file joins with the hunter's `identity` (the userN file's). */
 int hf_extras_join_user(uint8_t *user, uint32_t size, uint32_t slot, uint8_t *image, uint32_t image_size);
+/* The original user tag, before play or encoding. HF_EXTRAS_WAITS: the file is not the image's own and holds pieces like
+ * those of its stash (hf_extras_claims); nothing changed. */
+int hf_extras_join_source(uint8_t *user, uint32_t size, uint32_t slot, uint8_t *image, uint32_t image_size,
+                          uint32_t identity_at, const uint32_t *source);
 int hf_extras_join_user_at(uint8_t *user, uint32_t size, uint32_t slot, uint8_t *image, uint32_t image_size,
                            uint32_t identity_at);
 int hf_extras_join_card(uint8_t *card, uint32_t size, const uint8_t *identity, uint32_t slot, uint8_t *image,
                         uint32_t image_size);
+/* The real id of a Palico piece of a file (four bytes), written by its code or its id. */
+uint32_t hf_extras_palico(const uint8_t *piece);
+int hf_extras_claims(uint8_t *plain, const uint8_t *image);
 
 #endif /* HEAVENFALL_SAVE_EXTRAS_H */

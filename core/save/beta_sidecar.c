@@ -17,10 +17,8 @@
  *   copy of the item sets. The reader has already copied the book's Guild Cards into the save object there, so the
  *   looks the join puts back into the book go there too.
  *
- * Left-overs (what a join could not place: a full box) stay on disk: a join that left something over writes its
- * rewritten image at once as the newest generation + 1 (the flag update), and the next split carries that image's
- * flagged entries; a whole write then marks the file "keep flagged" naming that generation. A flag update that cannot
- * be written keeps its join and drops the left-overs: they are in no file and no image on disk flags them.
+ * A clean user names its committed bank. The outgoing whole fallback carries the
+ * balance or original evidence without a title write.
  *
  * The sidecars are read and written at once on the calling thread (an inline request: the manager's + 0x155 = 0, as
  * the game's own flush FUN_002af3fc does), the manager's status saved and restored around it. A user operation's
@@ -29,15 +27,9 @@
  * puts back). The card operations use beta_sidecar_card (two card images).
  *
  * A launch's first title reads the slots before the boot has given the file manager the extdata's id: the first
- * request sets it as the game's own look at an extdata file does (io_ready). A slot the title still could not join (a
- * sidecar unreadable then) is joined at each save of the session instead (LATE, beta_split_user), so its file goes
- * clean and nothing of the image is lost or doubled.
- *
- * What an older Heavenfall left in MH4U's files (gear past MH4U's counts, their marks, Heavenfall's quests, the new
- * monsters' records: core/save/c/heav.c) is set apart into hfheavN at each of the four sites (heav_strip: after the
- * joins, before the splits) and cleaned out of the file, so neither the game's memory nor MH4U's file holds it; it
- * stays in hfheavN, which this code never joins back (heav.c's hf_heav_join does, for a Bring). A slot the title read with anything MH4U lacks is written back clean at once,
- * once per launch (sweep).
+ * request sets it as the game's own look at an extdata file does (io_ready).
+ * Import tester overflow only against a verified legacy source. Preserve the
+ * older card reader and the independent card tag.
  *
  * Every step is noted in beta_sidecar_state's ring (beta_sidecar.py, read_state), readable from a save state.
  *
@@ -66,6 +58,9 @@ typedef int32_t s32;
 #define T_BUFFER       0x138    /* the file's buffer (FUN_002adb70: 0x78C00 bytes for every kind) */
 #define T_EXTDATA      0x150    /* the extdata's id (FUN_002af698), which FUN_00c195fc gives the manager */
 #define T_KIND         0x260    /* 0-2 user1-3, 4-6 card1-3 */
+#define T_STEP         0x2C     /* the write machine's step (FUN_002ae168) */
+#define T_MESSAGE      0x148    /* u8: 3 while a message is shown */
+#define STEP_MESSAGE   0x14     /* a message waits for a button, then the write ends as failed (-1) */
 #define FLAG_NO_EXTDATA 2u
 #define KIND_CARD      4
 
@@ -87,12 +82,17 @@ typedef int32_t s32;
 #define SAVE_IDENTITY  SAVE_OWN_IDS
 #define USER_IDENTITY_AT ((u32)HF_EXTRAS_USER_IDENTITY_AT + (u32)save_layout.card)
 #define SAVE_SLOT_SIZE 0x1200
+/* The slot whose hunter is in memory (title_save_adopt 0x5DD674 and title_save_start_game 0x5DD7BC write it, 0x5B9BF8
+ * and 0x5B9C98 in MH4G: the same offset, before the fields that MH4G shifts) */
+#define SAVE_LOADED    0x50
 
 #define USER_FILE      HF_EXTRAS_USER_SIZE          /* 0x13E00 */
 #define CARD_FILE      HF_EXTRAS_CARD_SIZE          /* 0x78C00 */
-#define USER_IMAGE     HF_EXTRAS_USER_IMAGE_SIZE    /* 0x6000 */
+#define USER_IMAGE     HF_EXTRAS_USER_IMAGE_SIZE    /* 0x9000 */
 #define CARD_IMAGE     HF_EXTRAS_CARD_IMAGE_SIZE    /* 0x5000 */
 #define KEPT_SIZE      (USER_IMAGE + CARD_IMAGE)    /* another hunter's user image, then its card image */
+#define OLD_USER       0x6000
+#define OLD_KEPT       (OLD_USER + CARD_IMAGE)
 #define SETS_AT        HF_EXTRAS_CARD_SETS_AT       /* the card's item and equipment sets (the game copies them) */
 #define SETS_SIZE      HF_EXTRAS_CARD_SETS_SIZE
 #define SLOTS          3
@@ -138,12 +138,23 @@ GAME void file_thread_wait(u8 *thread);
 GAME void file_extdata_set(u8 *manager, u32 id);
 GAME u32 save_sum_cipher(u8 *task, u8 *buffer, u32 size, u32 on);     /* the sum at + 4, then the XOR stream */
 GAME void save_blowfish(u8 *task, u8 *buffer, u32 size);              /* Blowfish on */
+GAME void save_file_message(u8 *task, u32 text, u32 kind);
+
+GAME void felyne_save_migrate(u8 *data);
+
+/* Resolve any records joined after the store hook. Never consult another slot's live unknown-code cache. */
+static void encode_gear(u8 *buf)
+{
+    u8 *data = buf + HF_EXTRAS_DATA_AT;
+    felyne_save_migrate(data);
+    hf_heav_raw_palicos(buf, save_layout.card != 0, 1);
+}
 
 /* ---- the state --------------------------------------------------------------------------------------------------- */
 
 #define STATE_MAGIC    0x53424648u  /* "HFBS" */
-#define STATE_VERSION  2u
-#define LOG_RING       64           /* beta_sidecar.py LOG_RING (a power of two) */
+#define STATE_VERSION  3u
+#define LOG_RING       32           /* beta_sidecar.py LOG_RING (a power of two) */
 #define NO_SLOT        0xFFu
 
 /* struct slot's flags */
@@ -156,12 +167,10 @@ GAME void save_blowfish(u8 *task, u8 *buffer, u32 size);              /* Blowfis
 #define CARD_ON_DISK   0x40u
 #define KEPT_OK        0x80u    /* this save's user split found every other hunter's image of the slot in kept */
 #define PLAN           0x100u   /* KEPT_OK is this save's (the card split after the userN split) */
-#define LATE           0x200u   /* the title could not join this hunter's image (user_late): each split joins it first */
 #define PENDING        0x400u   /* the last split wrote its image; whether the game's userN write landed is not known */
-#define LATE_LANDED    0x800u   /* LATE, and a split that joined the image late landed: userN no longer goes with it */
 #define TITLE_CONTENT  0x1000u  /* the title's userN held content to set apart (and no mark), whatever its join did */
+#define DEFER_FLAGS    0x8000u   /* the other card bank could not take the flag update */
 #define TITLE_MARKED   0x2000u  /* the title's userN carried a whole mark */
-#define SWEPT          0x4000u  /* the sweep ran for this slot in this launch (written clean or not) */
 
 struct slot {                   /* beta_sidecar.py Slot */
     u32 flags;
@@ -172,7 +181,7 @@ struct slot {                   /* beta_sidecar.py Slot */
     u32 user_late;                  /* LATE: the generation of the image the session's memory never had */
     u32 user_disk;                  /* CRC32 of userN as on disk (enciphered) when the last split read it, 0 unknown */
     u32 pending_tag, pending_tail;  /* PENDING: the tag of the file the last split wrote clean, and its plain tail's CRC */
-    u32 pending_flagged;            /* PENDING: user_flagged before that split (its carry's image, still on disk) */
+    u32 copy_from;                  /* source slot + 1 while this save copies a hunter whose rows wait, else 0 */
     u32 disk_tail;                  /* the plain tail's CRC (hf_extras_tail_crc) of the userN on disk, 0 unknown */
     u32 pending_gen;                /* PENDING: the generation that split wrote */
     u32 disk_gen;                   /* the generation of the image the userN on disk goes with (no split writes over
@@ -187,20 +196,30 @@ struct note {                   /* beta_sidecar.py Note */
     u32 generation;
 };
 
+struct waiting_items {
+    u8 owner[8], balance[28], pending[28];
+    u32 frozen, uncommitted;
+    u8 debt[HF_DEBT_SIZE];
+};
+
 struct state {                  /* beta_sidecar.py STATE_SIZE */
     u32 magic, version, notes, saves;
     struct slot slots[SLOTS];
     u32 card_slot, card_left, card_flagged;     /* the card's left-overs waiting on disk, as user_left: of the slot
                                                  * loaded (NO_SLOT: none) */
-    u32 pad;
+    u32 staged;
     struct entry entry;         /* the request */
     char name[16];
     struct note log[LOG_RING];
+    struct waiting_items items[SLOTS];
+    u32 card_source;
+    u8 waiting[HF_EXTRAS_CARD_CAPACITY / 8];
 };
 
 _Static_assert(__builtin_offsetof(struct state, slots) == 0x10 && sizeof(struct slot) == 0x40 &&
                __builtin_offsetof(struct state, card_slot) == 0xD0 && __builtin_offsetof(struct state, log) == 0x1FC &&
-               sizeof(struct state) == 0x1FC + 16 * LOG_RING,
+               sizeof(struct state) == 0x1FC + 16 * LOG_RING + SLOTS * (72+HF_DEBT_SIZE) +
+                                       4 + HF_EXTRAS_CARD_CAPACITY / 8,
                "struct state is beta_sidecar.py's (SLOTS_AT, SLOT_SIZE, CARD_LEFT_AT, LOG_AT) and fills blocks.py's "
                "BETA_SIDECAR_STATE_SIZE");
 
@@ -209,24 +228,33 @@ extern struct state beta_sidecar_state;                          /* the variable
 #define SENTINEL_BYTE  0xA5
 extern u8 beta_sidecar_card[2 * CARD_IMAGE + SENTINEL];
 
-/* hfheavN is read into the file buffer's tail past TAIL_END for a userN, into beta_sidecar_card for a cardN (free
- * then: before the card split reads its images, after the card join used them); the sweep keeps the title's view
- * there while it splits and writes the file (its split finds nothing of hfheavN's to read) */
+/* The same scratch holds either hfheavN or the two images of a slot being copied. */
 #define TAIL_HEAV      TAIL_END
-#define TAIL_SWEEP     TAIL_END
-#if TAIL_HEAV + HF_HEAV_SIZE + SENTINEL > 0x78C00 || TAIL_SWEEP + USER_FILE > 0x78C00
-#error "the userN operation's tail is too small for hfheavN or the sweep"
+#if TAIL_HEAV + HF_HEAV_SIZE + SENTINEL > 0x78C00 || TAIL_HEAV + 2 * (USER_IMAGE + SENTINEL) > 0x78C00
+#error "the userN operation's tail is too small for migration or slot copy"
 #endif
 _Static_assert(HF_HEAV_SIZE + SENTINEL <= sizeof beta_sidecar_card, "hfheavN is read into the card images' buffer");
 
 #define S (&beta_sidecar_state)
+
+/* Title reads the three hunters, then just the selected card. The card
+ * operation consumes its links before reusing this scratch for HFXC.
+ * A write likewise prepares links only for the immediately following card. */
+#define LINKS(slot) (((struct hf_links *)beta_sidecar_card)+(slot))
+_Static_assert(SLOTS*sizeof(struct hf_links)<=sizeof beta_sidecar_card,"title set links");
+
+static void card_links(u8 *buf, u32 slot, int restore)
+{
+    if (S->staged & (1u << (slot + (restore ? 0 : SLOTS))))
+        hf_clean_links(buf+SETS_AT,LINKS(slot),restore ? save_control+SAVE_DATA-HF_EXTRAS_DATA_AT : 0);
+    S->staged=0;
+}
 
 /* note sites and outcomes (beta_sidecar.py SITES, WHATS) */
 #define SITE_SPLIT_USER 1
 #define SITE_SPLIT_CARD 2
 #define SITE_JOIN_USER  3
 #define SITE_JOIN_CARD  4
-#define SITE_SWEEP      5
 
 #define DONE           1        /* split: the sidecar written and the file clean; join: put back */
 #define NOTHING        2        /* split: nothing to set apart and no sidecar: none written */
@@ -237,18 +265,16 @@ _Static_assert(HF_HEAV_SIZE + SENTINEL <= sizeof beta_sidecar_card, "hfheavN is 
 #define AS_IT_IS       7        /* join: a file written whole, taken as it is (HF_EXTRAS_WHOLE) */
 #define NEWER_IGNORED  8        /* join: an image newer than the whole file's mark, ignored (HF_EXTRAS_WHOLE_NEWER) */
 #define KEEP_JOINED    9        /* join: a file written whole "keep flagged": its image's left-overs back */
-#define FLAG_FAILED    10       /* join: the flag update could not be written: the join kept, its left-overs dropped */
+#define FLAG_FAILED    10       /* join: the flag update could not be written: the flags wait in memory */
 #define READ_FAILED    11       /* a sidecar could not be read */
 #define KEPT_FAILED    12       /* split: the kept file could not be written */
 #define ORIGINAL_FAILED 13      /* split: the original could not be kept */
 #define WRITE_FAILED   14       /* split: the sidecar could not be written */
 #define CORE_FAILED    15       /* the core refused (a split that does not fit, ...) */
 #define NOT_KNOWN      16       /* split: this hunter's sidecar is on disk but not in the view */
-#define LATE_JOINED    17       /* split: the image the title could not join joined into the file first, then done */
 #define OTHER_FILE     18       /* split card: its sidecar could not be written: written into the other one, done */
 #define OLDER_SET_APART 19      /* what an older Heavenfall left set apart into hfheavN, the file cleaned of it */
 #define OLDER_KEPT     20       /* hfheavN could not be read or written, or it is full: the file keeps it */
-#define NOT_CLEAN      21       /* sweep: the split did not leave the file clean (its own note says why): not written */
 
 /* note bits */
 #define BIT_CARRY      0x01     /* split: the left-overs carried; join: the flag update written */
@@ -339,7 +365,8 @@ static u32 put(char *out, u32 n, const char *text)
     return n;
 }
 
-/* The file's name (core/save/files.py) in S->name; slot 0-2, which 0 (a) or 1 (b) */
+/* Names in files.py. For the live image pair which is 0 (a) or 1 (b).
+ * For archives 0 is the first file, 1..64 add suffixes 00..63. */
 static const char *name_of(u32 what, u32 slot, u32 which)
 {
     static const char *const stems[] = {"hfxu", "hfxc", "hfold", "hfkeep", "user", "hfheav"};
@@ -348,6 +375,12 @@ static const char *name_of(u32 what, u32 slot, u32 which)
     out[n++] = (char)('1' + slot);
     if (what == NAME_USER_EXTRAS || what == NAME_CARD_EXTRAS)
         out[n++] = (char)('a' + which);
+    if (what == NAME_KEPT && which) {
+        u32 tens=0;
+        for (--which; which>=10; which-=10) ++tens;
+        out[n++] = (char)('0'+tens);
+        out[n++] = (char)('0'+which);
+    }
     out[n] = 0;
     return out;
 }
@@ -433,6 +466,7 @@ static s32 request(u32 op, u32 archive, const char *name, u8 *buffer, u32 size)
 #define MISSING   0
 #define PRESENT   1
 #define UNREADABLE 2
+#define LONGER     3                 /* recovery file extends past the requested layout */
 
 /* Whether the file exists: 0 (asked) or the error, `found` set */
 static s32 exists(u32 archive, const char *name, u8 *found)
@@ -446,9 +480,8 @@ static s32 exists(u32 archive, const char *name, u8 *found)
     return result;
 }
 
-/* The file into `buffer`: PRESENT, MISSING (it does not exist) or UNREADABLE. A file of another size reads as zeros
- * (no image validates them): a short read leaves the cleared buffer, and a longer file overwrites the SENTINEL bytes
- * past `size` (which the buffer has spare; a later read fills them) */
+/* A short read leaves the cleared tail. A longer file overwrites the
+ * sentinel and reads as zeros, except when probing the archive layout. */
 
 static u32 read_file(const char *name, u8 *buffer, u32 size, s32 *io)
 {
@@ -460,8 +493,11 @@ static u32 read_file(const char *name, u8 *buffer, u32 size, s32 *io)
     *io = request(OP_READ, ARCHIVE_EXTDATA, name, buffer, size + SENTINEL);
     if (*io == 0) {
         for (i = 0; i < SENTINEL; i++)
-            if (buffer[size + i] != SENTINEL_BYTE)
+            if (buffer[size + i] != SENTINEL_BYTE) {
+                if (size==OLD_KEPT || size==KEPT_SIZE) return LONGER;
                 zero(buffer, size);
+                break;
+            }
         return PRESENT;
     }
     zero(buffer, size);
@@ -547,6 +583,9 @@ static int pair_read(struct pair *p, u32 what, u32 slot)
     p->io = 0;
     for (g = 0; g < 2; g++) {
         p->state[g] = read_file(name_of(what, slot, g), p->image[g], p->size, &io);
+        if (what == NAME_USER_EXTRAS && (p->state[g] == UNREADABLE ||
+            (p->state[g] == PRESENT && hf_extras_image_kind(p->image[g],p->size) != HF_EXTRAS_USER)))
+            p->state[g] = read_file(name_of(what, slot, g), p->image[g], p->size, &io);
         if (p->state[g] == UNREADABLE)
             p->io = io;
     }
@@ -575,6 +614,29 @@ static int valid(const struct pair *p, int which)
     return hf_extras_image_kind(p->image[which], p->size) == (int)p->kind;
 }
 
+/* A bad image may be an interrupted write or a damaged committed bank.
+ * Only reuse it once the hunter's outstanding claim is accounted for. */
+static int torn_bank(const struct pair *p, int which) { return p->state[which] == PRESENT && !valid(p, which); }
+
+/* Do not rotate an unresolved legacy pair out of existence. The normal whole-file fallback
+ * keeps play and saving available. A matching successor supersedes its older generation. */
+static int unresolved(const struct pair *p, const u8 *identity, u32 slot, u32 tag)
+{
+    int g, exact = 0, legacy = 0;
+    for (g = 0; g < 2; ++g) {
+        const u8 *image = p->image[g];
+        if (p->state[g] == MISSING)
+            continue;
+        if (valid(p, g) && hf_extras_owned_by(image, identity, slot + 1)) {
+            if ((rd32(image + 0x2C8) & 0xFFFF) == 0x5046)
+                legacy = 1;
+            if (exact == 0 && rd32(image + HF_EXTRAS_TAG_AT) == tag)
+                exact = 1;
+        }
+    }
+    return legacy && exact != 1;
+}
+
 static int foreign(const struct pair *p, int which, const u8 *identity, u32 slot)
 {
     return valid(p, which) && !hf_extras_owned_by(p->image[which], identity, slot + 1);
@@ -590,13 +652,22 @@ static int any_own(const struct pair *p, const u8 *identity, u32 slot)
     return own(p, 0, identity, slot) || own(p, 1, identity, slot);
 }
 
-/* The newest of another hunter's (or slot's) images, or 0 */
-static u8 *newest_foreign(const struct pair *p, const u8 *identity, u32 slot)
+/* A hunter leaving the slot takes its newest image of each kind. Two
+ * different former owners can still be in the pair after a single save. */
+static int displaced(const struct pair *p, const u8 *identity, u32 slot, const u8 **out)
 {
-    int fa = foreign(p, 0, identity, slot), fb = foreign(p, 1, identity, slot);
-    if (fa && fb)
-        return hf_extras_generation(p->image[1]) > hf_extras_generation(p->image[0]) ? p->image[1] : p->image[0];
-    return fa ? p->image[0] : fb ? p->image[1] : 0;
+    int n = 0;
+    for (int g=0; g<2; ++g)
+        if (foreign(p,g,identity,slot)) out[n++] = p->image[g];
+    if (n == 2) {
+        if (hf_extras_generation(out[1]) > hf_extras_generation(out[0])) {
+            const u8 *tmp = out[0];
+            out[0] = out[1];
+            out[1] = tmp;
+        }
+        if (hf_extras_owned_by(out[1],out[0]+HF_EXTRAS_IDENTITY_IN,out[0][HF_EXTRAS_SLOT_AT])) --n;
+    }
+    return n;
 }
 
 /* Which of the pair is this hunter's flag update (generation `generation`, `left` entries flagged): 0, 1, or -1 */
@@ -604,62 +675,185 @@ static int flag_image(const struct pair *p, const u8 *identity, u32 slot, u32 ge
 {
     int g;
     for (g = 0; g < 2; g++)
-        if (own(p, g, identity, slot) && hf_extras_generation(p->image[g]) == generation &&
-            hf_extras_left_over(p->image[g]) == left)
-            return g;
+        if (own(p, g, identity, slot) && hf_extras_generation(p->image[g]) == generation) {
+            if (S->slots[slot].flags & DEFER_FLAGS) {
+                if (rd32(p->image[g]+HF_EXTRAS_CRC_AT)!=S->card_source) continue;
+                hf_extras_card_flags(p->image[g],S->waiting,1);
+            }
+            if (hf_extras_left_over(p->image[g]) == left) return g;
+        }
     return -1;
 }
 
 /* ---- the userN file: split ------------------------------------------------------------------------------------------- */
 
-/* The userN file goes whole. With a mark when the view holds this hunter's sidecars and something a later join could
- * double or lose: "keep flagged" naming the flag update's generation when left-overs wait on disk, else "drop all"
- * naming the newest generation. A LATE slot's view lacks the title's image: a file this split joined it into
- * (`joined`: its left-overs, -1 not joined) holds everything but them, "drop all"; one without it is marked "lacks"
- * naming that image (user_late, which no split of the session writes over): the next join puts it back as it is and
- * drops every other image (the session's: their content is in the file). The note's bits */
-static u32 user_whole(struct slot *s, u8 *buf, int has, int joined)
+/* The write ends as the game's own failed ones do (save_task_error 0x2ACF8C): its message, a button, -1 to who asked.
+ * Nothing of the file is written, and nothing follows it. */
+static void refuse_write(void)
 {
-    if ((s->flags & LATE) && joined >= 0) {
-        hf_extras_set_whole_mark(buf, s->user_newest, 0);
-        return BIT_DROP_ALL | (joined != 0 ? BIT_CARRY_LOST : 0);
-    }
-    if (s->flags & LATE) {
-        hf_extras_set_whole_mark(buf, s->user_late, HF_EXTRAS_LACKS);
+    save_file_message(file_task, 0x16, 3);
+    file_task[T_MESSAGE] = 3;
+    U32(file_task, T_STEP) = STEP_MESSAGE;
+}
+
+/* The fallback is a complete live inventory plus the one claim the live view does not own.
+ * A cold load can retry even if every save since the first failed read was whole.
+ * A copy into another slot has no claim there to name what waits: it is refused before anything is published. */
+static u32 user_whole(struct slot *s, u8 *buf)
+{
+    /* A whole file can name a previous suffix, but cannot describe stock newly
+     * detached from an alias in a full box. Never publish an unbacked withdrawal. */
+    if (s->copy_from || S->items[s-S->slots].uncommitted) {
+        refuse_write();
         return BIT_LACKS;
     }
-    if (!(s->flags & USER_KNOWN) || !(has > 0 || s->user_left || (s->flags & USER_ON_DISK)))
-        return 0;
-    if (s->user_left) {
-        hf_extras_set_whole_mark(buf, s->user_flagged, 1);
-        return BIT_KEEP;
+    u32 slot = (u32)(s-S->slots);
+    struct waiting_items *r = &S->items[slot];
+    u8 *m = buf+HF_SELECTOR;
+    if (s->flags & PENDING) r->frozen=1;
+    encode_gear(buf);
+    if (r->balance[4]) {
+        copy(m,r->balance,28);
+        return m[4]==3 ? BIT_DROP_ALL : m[4]==2 ? BIT_KEEP : BIT_LACKS;
     }
-    hf_extras_set_whole_mark(buf, s->user_newest, 0);
+    zero(m,28);
+    hf_clean_mark(m,3,buf+USER_IDENTITY_AT,slot+1,save_layout.card!=0,0);
     return BIT_DROP_ALL;
 }
 
-/* Every other hunter's image of the slot in its kept file (written when it does not hold them yet): 1, or 0 */
-static int keep_others(u32 slot, u8 *buf, const struct pair *user, const struct pair *card, u32 *bits, s32 *io)
+#define STAGE 1                 /* hfkeepN00, only while changing hfkeepN */
+#define LAST_KEEP 64            /* extdata itself holds at most 64 files */
+
+static int store_kept(u32 slot, u32 index, u8 *data, u8 *check, s32 *io)
 {
-    const u8 *identity = buf + USER_IDENTITY_AT;
-    u8 *other_user = newest_foreign(user, identity, slot), *other_card = newest_foreign(card, identity, slot);
-    u8 *kept = buf + TAIL_KEPT;
-    if (!other_user && !other_card)
-        return 1;
-    if (read_file(name_of(NAME_KEPT, slot, 0), kept, KEPT_SIZE, io) == UNREADABLE)
-        return 0;
-    if ((!other_user || same(kept, other_user, USER_IMAGE)) &&
-        (!other_card || same(kept + USER_IMAGE, other_card, CARD_IMAGE)))
-        return 1;
-    if (other_user)
-        copy(kept, other_user, USER_IMAGE);
-    if (other_card)
-        copy(kept + USER_IMAGE, other_card, CARD_IMAGE);
-    *io = request(OP_WRITE, ARCHIVE_EXTDATA, name_of(NAME_KEPT, slot, 0), kept, KEPT_SIZE);
-    if (*io != 0)
-        return 0;
-    *bits |= BIT_KEPT;
-    return 1;
+    const char *name = name_of(NAME_KEPT, slot, index);
+    *io = write_once(name, data, KEPT_SIZE);
+    /* A truncated fixed-size file also needs replacement. Only called for
+     * an empty target or after verifying a second copy of every valid half.
+     * The file manager rejects size mismatches before writing (study_beta). */
+    if (*io == -0xC) {
+        *io = request(OP_DELETE,ARCHIVE_EXTDATA,name,data,KEPT_SIZE);
+        if (!*io) *io = write_once(name,data,KEPT_SIZE);
+    }
+    return !*io && read_file(name,check,KEPT_SIZE,io)==PRESENT && same(data,check,KEPT_SIZE);
+}
+
+static int written(const u8 *p, u32 n)
+{
+    while (n--)
+        if (p[n]) return 1;
+    return 0;
+}
+
+static u32 halves(const u8 *p)
+{
+    return (hf_extras_image_kind(p,USER_IMAGE)==HF_EXTRAS_USER ? 1 : 0) |
+           (hf_extras_image_kind(p+USER_IMAGE,CARD_IMAGE)==HF_EXTRAS_CARD ? 2 : 0);
+}
+
+enum archive_state { ARCHIVE_ERROR=-1, CURRENT, GROW, INDEPENDENT };
+
+/* The original file can grow or gain its other half. Before touching either
+ * sole copy, put the entire result in 00 and read it back. After a cut, 00
+ * either lacks a half (the original is intact) or covers the entire original.
+ * Never remove an independent copy brought in from another backup. */
+static __attribute__((noinline)) int read_primary(u32 slot, u8 *buf, s32 *io)
+{
+    u8 *kept = buf + TAIL_KEPT, *stage = buf + TAIL_COPY;
+    const char *name = name_of(NAME_KEPT,slot,0);
+    u32 state = read_file(name,kept,KEPT_SIZE,io);
+    if (state==UNREADABLE) return ARCHIVE_ERROR;
+    if (state==LONGER) return INDEPENDENT;
+    int layout = CURRENT;
+    /* A v1/v2 user can also be in an already expanded file. Probe the
+     * boundary only if the full read left the byte there zero, so that
+     * actual file data cannot be mistaken for the sentinel. */
+    if (state==PRESENT && kept[4]<3 && !kept[OLD_KEPT] &&
+        hf_extras_image_kind(kept+USER_IMAGE,CARD_IMAGE)!=HF_EXTRAS_CARD) {
+        state = read_file(name,stage,OLD_KEPT,io);
+        if (state==PRESENT && same(stage,kept,OLD_KEPT)) {
+            copy(kept+USER_IMAGE,stage+OLD_USER,CARD_IMAGE);
+            zero(kept+OLD_USER,USER_IMAGE-OLD_USER);
+            layout=GROW;
+        } else if (state!=LONGER) return ARCHIVE_ERROR;
+    }
+    state = read_file(name_of(NAME_KEPT,slot,STAGE),stage,KEPT_SIZE,io);
+    if (state==UNREADABLE) return ARCHIVE_ERROR;
+    if (state==LONGER) return INDEPENDENT;
+    if (state==PRESENT) {
+        u32 have=halves(kept), safe=halves(stage), both=have & safe;
+        /* The replacement holds all that the archive holds. A half that is there and unreadable was cut in its write:
+         * its hunter's files are still the live ones. */
+        if (((have & ~safe & 1) && written(stage,USER_IMAGE)) ||
+            ((have & ~safe & 2) && written(stage+USER_IMAGE,CARD_IMAGE))) safe=both;
+        else if (((both&1) && !same(kept,stage,USER_IMAGE)) ||
+            ((both&2) && !same(kept+USER_IMAGE,stage+USER_IMAGE,CARD_IMAGE)) ||
+            (have!=both && safe!=both)) return INDEPENDENT;
+        if (safe!=both) {
+            if (!store_kept(slot,0,stage,buf+TAIL_ORIGINAL,io)) return ARCHIVE_ERROR;
+            copy(kept,stage,KEPT_SIZE);
+            layout=CURRENT;
+        }
+        if ((*io=request(OP_DELETE,ARCHIVE_EXTDATA,name_of(NAME_KEPT,slot,STAGE),stage,KEPT_SIZE))) return ARCHIVE_ERROR;
+    }
+    return layout;
+}
+
+/* Once both halves are taken, use further, immutable pairs. They need no
+ * journal: the live sources stay untouched until every write verifies. */
+static __attribute__((noinline)) int keep_others(u32 slot, u8 *buf, const struct pair *user,
+                                                const struct pair *card, u32 *bits, s32 *io)
+{
+    const u8 *wanted[2][2];
+    int count[2];
+    count[0]=displaced(user,buf+USER_IDENTITY_AT,slot,wanted[0]);
+    count[1]=displaced(card,buf+USER_IDENTITY_AT,slot,wanted[1]);
+    u8 *kept=buf+TAIL_KEPT, *check=buf+TAIL_ORIGINAL;
+    int layout=read_primary(slot,buf,io);
+    if (layout==ARCHIVE_ERROR) return !count[0] && !count[1];
+    for (u32 index=0; index<=LAST_KEEP; ++index) {
+        if (index==STAGE) continue;
+        if (index) {
+            u32 state=read_file(name_of(NAME_KEPT,slot,index),kept,KEPT_SIZE,io);
+            if (state==UNREADABLE) return 0;
+            if (state==LONGER) continue;
+        } else if (layout==INDEPENDENT) {
+            if (!count[0] && !count[1]) return 1;
+            continue;
+        }
+        u32 have=halves(kept);
+        /* An older archive grows only for something to keep: a full storage must not stop an ordinary save. */
+        int changed=!index && layout==GROW && (count[0] || count[1]);
+        for (int k=0;k<2;k++) {
+            if (!count[k]) continue;
+            u8 *dst=kept+(k ? USER_IMAGE : 0);
+            int n=0;
+            if (have & (1u<<k)) {
+                /* The first file may hold either of two former hunters. */
+                for (;n<count[k];++n) {
+                    const u8 *src=wanted[k][n];
+                    if (hf_extras_owned_by(dst,src+HF_EXTRAS_IDENTITY_IN,src[HF_EXTRAS_SLOT_AT]) &&
+                        (hf_extras_generation(dst)>hf_extras_generation(src) ||
+                         rd32(dst+HF_EXTRAS_CRC_AT)==rd32(src+HF_EXTRAS_CRC_AT))) break;
+                }
+                if (n==count[k]) continue;
+            } else {
+                if (index && have) continue;
+                copy(dst,wanted[k][0],k ? CARD_IMAGE : USER_IMAGE);
+                changed=1;
+            }
+            --count[k];
+            wanted[k][n]=wanted[k][count[k]];
+        }
+        if (changed) {
+            if (have && !store_kept(slot,STAGE,kept,check,io)) return 0;
+            if (!store_kept(slot,index,kept,check,io)) return 0;
+            if (have) request(OP_DELETE,ARCHIVE_EXTDATA,name_of(NAME_KEPT,slot,STAGE),kept,KEPT_SIZE);
+            *bits |= BIT_KEPT;
+        }
+        if (!count[0] && !count[1]) return 1;
+    }
+    return 0;
 }
 
 /* 1 if a kept original is whole: the end of an enciphered file is never zero (a copy cut after its file was made, or
@@ -685,11 +879,14 @@ static int keep_original(u32 slot, u8 *buf, u32 *bits, s32 *io)
     *io = request(OP_READ, ARCHIVE_SAVE, name_of(NAME_GAME_USER, slot, 0), buf + TAIL_COPY, USER_FILE);
     if (*io != 0)
         return 0;
-    if (found && request(OP_READ, ARCHIVE_EXTDATA, name_of(NAME_ORIGINAL, slot, 0), buf + TAIL_ORIGINAL,
-                         USER_FILE) == 0 &&
-        (same(buf + TAIL_ORIGINAL, buf + TAIL_COPY, USER_FILE) || original_whole(buf + TAIL_ORIGINAL)))
-        return 1;                                   /* this file, or an earlier original: never written over */
-    /* none, cut, or unreadable (another size: write_sidecar makes it again); this file has content of its own too */
+    if (found) {
+        *io = request(OP_READ, ARCHIVE_EXTDATA, name_of(NAME_ORIGINAL, slot, 0), buf + TAIL_ORIGINAL, USER_FILE);
+        if (*io != 0)
+            return 0;                               /* what it holds is not known: left alone */
+        if (same(buf + TAIL_ORIGINAL, buf + TAIL_COPY, USER_FILE) || original_whole(buf + TAIL_ORIGINAL))
+            return 1;                               /* this file, or an earlier original: never written over */
+    }
+    /* none, or a copy cut short; this file has content of its own too */
     *io = write_sidecar(name_of(NAME_ORIGINAL, slot, 0), buf + TAIL_COPY, USER_FILE, bits);
     if (*io != 0)
         return 0;
@@ -697,46 +894,36 @@ static int keep_original(u32 slot, u8 *buf, u32 *bits, s32 *io)
     return 1;
 }
 
-/* userN as it is on disk (enciphered), read before the game writes over it: whether the last split's file landed
- * (PENDING: userN changed since that split read it; a read that failed, then or now, counts as landed: as before),
- * then the parent tail of this split's image: the CRC of that file's tail, only when it differs from the file's plain
- * tail (as known), since the file the game writes over it keeps it as its own plain tail. 0: not known */
-static u32 disk_check(struct slot *s, u32 slot, u8 *buf)
+/* Only a different published user file advances the in-memory balance.
+ * If publication cannot be checked, keep both revisions until a cold read. */
+static int disk_check(struct slot *s, u32 slot, u8 *buf)
 {
-    u32 raw = 0, raw_tail = 0;
-    int read = request(OP_READ, ARCHIVE_SAVE, name_of(NAME_GAME_USER, slot, 0), buf + TAIL_COPY, USER_FILE) == 0;
-    if (read) {
-        raw = hf_extras_crc32(buf + TAIL_COPY, USER_FILE);
-        raw_tail = hf_extras_tail_crc(buf + TAIL_COPY);
+    struct waiting_items *r = &S->items[slot];
+    u32 raw;
+    u8 found;
+    if (request(OP_READ,ARCHIVE_SAVE,name_of(NAME_GAME_USER,slot,0),buf+TAIL_COPY,USER_FILE)==0)
+        raw = hf_extras_crc32(buf+TAIL_COPY,USER_FILE);
+    else if (!(s->flags & USER_TAG) &&
+             exists(ARCHIVE_SAVE,name_of(NAME_GAME_USER,slot,0),&found)==0 && !found)
+        raw = s->disk_gen = 0;
+    else {
+        /* A subsequent whole write could obscure whether this split landed. Keep both until reload. */
+        if (s->flags & PENDING) r->frozen = 1;
+        return 0;
     }
     if (s->flags & PENDING) {
-        if (!read || s->user_disk == 0 || raw != s->user_disk) {
-            s->user_tag = s->pending_tag;               /* landed: its image goes with the file on disk */
-            s->disk_tail = s->pending_tail;
+        if (raw != s->user_disk) {
+            s->user_tag = s->pending_tag;
             s->disk_gen = s->pending_gen;
-            s->flags |= USER_TAG | ((s->flags & LATE) ? LATE_LANDED : 0);
-        } else {
-            s->user_flagged = s->pending_flagged;       /* never landed: the image it carried from still goes */
+            s->flags |= USER_TAG;
+            copy(r->balance,r->pending,28);
+            r->uncommitted=0;
+            s->user_left = 0;
         }
         s->flags &= ~PENDING;
     }
     s->user_disk = raw;
-    return read && s->disk_tail != 0 && raw_tail != s->disk_tail ? raw_tail : 0;
-}
-
-/* The image the title's join would have picked (hf_extras_pick_file) by what it knew of the file it read: its tag,
- * plain tail, content and mark; for its play time, the session's (`played`, the file being saved: never earlier, so an
- * image later than it is later than the title's file too). Only this hunter's: 0, 1, or -1 (none) */
-static int title_pick(const struct slot *s, const struct pair *p, const u8 *identity, u32 slot, u32 played)
-{
-    const u8 *a = own(p, 0, identity, slot) ? p->image[0] : 0, *b = own(p, 1, identity, slot) ? p->image[1] : 0;
-    int g;
-    if (s->flags & USER_TAG)
-        g = hf_extras_pick_known(a, p->size, b, p->size, p->kind, s->user_tag, s->disk_tail,
-                                 (s->flags & TITLE_CONTENT) != 0, played, s->title_mark, identity, slot + 1);
-    else
-        g = hf_extras_pick(a, p->size, b, p->size, p->kind, 0, identity, slot + 1);     /* no title: the newest */
-    return g == 0 || g == 1 ? g : -1;
+    return 1;
 }
 
 /* The image the userN on disk goes with, which this split must not write over: the one of disk_gen, else the one of
@@ -746,41 +933,135 @@ static int disk_image(const struct slot *s, const struct pair *p, const u8 *iden
     int g;
     if (s->disk_gen != 0)
         for (g = 0; g < 2; g++)
-            if (own(p, g, identity, slot) && hf_extras_generation(p->image[g]) == s->disk_gen)
+            if (valid(p, g) && hf_extras_generation(p->image[g]) == s->disk_gen)
                 return g;
     return pair_pick(p, (s->flags & USER_TAG) ? s->user_tag : 0, identity, slot);
 }
 
-/* The image of this hunter the title could not join (LATE), which each split of the session joins into the file
- * first: its index in the pair, or -1 (none). The first time, the one the title's join would have picked; later the
- * one of that generation (no split of the session writes over it: it is always the one picked) */
-static int late_image(struct slot *s, const struct pair *p, const u8 *identity, u32 slot, u32 played)
+/* 1 unless the file on disk names a bank that cannot be seen whole now: one read badly just this time looks torn */
+static int source_seen(const struct slot *s, const struct pair *p, const u8 *identity, u32 slot)
 {
-    int g;
-    if (!(s->flags & LATE)) {
-        g = title_pick(s, p, identity, slot, played);
-        if (g < 0)
-            return -1;
-        s->user_late = hf_extras_generation(p->image[g]);
-        s->flags |= LATE;
-        return g;
-    }
-    for (g = 0; g < 2; g++)
-        if (own(p, g, identity, slot) && hf_extras_generation(p->image[g]) == s->user_late)
-            return g;
-    return -1;
+    int g = disk_image(s, p, identity, slot);
+    return s->disk_gen == 0 || (g >= 0 && hf_extras_generation(p->image[g]) == s->disk_gen);
 }
 
-/* A userN built (FUN_002abe04) or swept split: what it did (the note's), DONE, NOTHING and LATE_JOINED leaving the
- * file clean. ARM as the entry it was (over 2 KB: Thumb would branch within it by `bl`) */
-static ARM u32 split_user(u8 *task, u8 *buf, u32 size)
+/* 1 when a split set nothing apart: the image is its header alone. Layered Gear leaves its mark in every save, a choice
+ * or not; the own card's spare bytes go back as they were */
+#define IMAGE_LAYERED  0x374
+#define IMAGE_SPARE    0xD40
+static int holds_nothing(const u8 *image)
 {
-    u32 slot = task ? U32(task, T_KIND) : 0xFF, bits = 0, generation, what = DONE, parent_tail;
+    u32 i;
+    for (i = HF_EXTRAS_HEADER_SIZE; i < USER_IMAGE; i++)
+        if (image[i] && !(i == IMAGE_LAYERED + 1 && image[i] == 0x4C) && !(i >= IMAGE_SPARE && i < IMAGE_SPARE + 28))
+            return 0;
+    return 1;
+}
+
+/* Keep the two stages of the split within Thumb branch range. */
+static __attribute__((noinline)) u32 publish_user(u32 slot, u8 *buf, const struct pair *user, u32 bits, int copying)
+{
+    struct slot *s = &S->slots[slot];
+    struct waiting_items *r = &S->items[slot];
+    u8 *identity = buf + USER_IDENTITY_AT, *image, *carried;
+    int target, carry, torn;
+    u32 generation;
+    s32 io, core;
+    carry = -1;
+    if (r->balance[4]==2) {
+        int g;
+        for (g=0;g<2;g++)
+            if (valid(user,g) && hf_clean_matches(r->balance,user->image[g],identity,slot+1)) carry=g;
+        if (carry<0) {
+            note(SITE_SPLIT_USER,slot,NOT_KNOWN,user_whole(s, buf),0,0,0);
+            return NOT_KNOWN;
+        }
+        if (user->image[carry][4]==3) copy(user->image[carry]+HF_DEBT,r->debt,HF_DEBT_SIZE);
+        hf_clean_suffix(user->image[carry],r->balance);
+    }
+    target = pair_target(user, carry >= 0 ? carry : disk_image(s, user, identity, slot));
+    /* keep_others dealt with the archive. Only the revision still named
+     * by the destination can block rotation, regardless of its owner. */
+    if (s->disk_gen && valid(user,target) && hf_extras_generation(user->image[target])==s->disk_gen) {
+        note(SITE_SPLIT_USER,slot,NOT_KNOWN,user_whole(s, buf),0,0,0);
+        return NOT_KNOWN;
+    }
+    image = user->image[target];
+    carried = carry >= 0 ? user->image[carry] : 0;
+    if (s->copy_from) {
+        u32 from = s->copy_from - 1;
+        const u8 *claim=S->items[from].balance;
+        struct pair source;
+        /* A copy is an independent publication. Rebind only the verified
+         * suffix in scratch. The source slot and both of its files stay intact. */
+        pair_init(&source,buf+TAIL_HEAV,USER_IMAGE,HF_EXTRAS_USER);
+        pair_read(&source,NAME_USER_EXTRAS,from);
+        for (int g=0;g<2;g++)
+            if (valid(&source,g) && claim[4]==2 && hf_clean_matches(claim,source.image[g],identity,from+1)) {
+                carried=source.image[g];
+                carried[HF_EXTRAS_SLOT_AT]=(u8)(slot+1);
+                if (carried[4]==3) copy(carried+HF_DEBT,S->items[from].debt,HF_DEBT_SIZE);
+                hf_clean_suffix(carried,claim);
+                break;
+            }
+        if (!carried) {
+            note(SITE_SPLIT_USER,slot,NOT_KNOWN,user_whole(s,buf),0,0,0);
+            return NOT_KNOWN;
+        }
+    }
+    generation = s->user_newest + 1;
+    torn = torn_bank(user,target) || (user->state[target]==PRESENT && image[4]<3);
+    bits |= (target ? BIT_B : 0) | (carried ? BIT_CARRY : 0);
+    copy(buf + TAIL_COPY, buf, USER_FILE);                  /* put back if the sidecar cannot be written */
+    core = hf_clean_split(buf,slot+1,carried,image,generation,USER_IDENTITY_AT,
+                          save_control+SAVE_SETS,LINKS(slot),
+                          s->disk_gen && own(user,!target,identity,slot) &&
+                          hf_extras_generation(user->image[!target])==s->disk_gen ? user->image[!target] : 0);
+    if (core < 0) {
+        copy(buf,buf+TAIL_COPY,USER_FILE);
+        note(SITE_SPLIT_USER,slot,CORE_FAILED,bits|user_whole(s, buf),core,0,generation);
+        return CORE_FAILED;
+    }
+    if (!carried && !pair_on_disk(user) && holds_nothing(image)) {
+        /* Nothing of ours in the hunter nor beside it: the plain game's own file, to the byte */
+        copy(buf+HF_SELECTOR,buf+TAIL_COPY+HF_SELECTOR,28);
+        zero(r->balance,28);
+        s->disk_gen = 0;
+        note(SITE_SPLIT_USER,slot,NOTHING,0,0,0,0);
+        return NOTHING;
+    }
+    io = torn ? write_sidecar(name_of(NAME_USER_EXTRAS,slot,(u32)target),image,USER_IMAGE,&bits)
+              : write_once(name_of(NAME_USER_EXTRAS,slot,(u32)target),image,USER_IMAGE);
+    if (io || read_file(name_of(NAME_USER_EXTRAS,slot,(u32)target),buf+TAIL_ORIGINAL,USER_IMAGE,&io)!=PRESENT ||
+        !same(buf+TAIL_ORIGINAL,image,USER_IMAGE)) {
+        /* Only undo our own failed creation. No publication can reference it. */
+        if (user->state[target]==MISSING)
+            request(OP_DELETE,ARCHIVE_EXTDATA,name_of(NAME_USER_EXTRAS,slot,(u32)target),image,USER_IMAGE);
+        copy(buf,buf+TAIL_COPY,USER_FILE);
+        note(SITE_SPLIT_USER,slot,WRITE_FAILED,bits|user_whole(s, buf),core,io,generation);
+        return WRITE_FAILED;
+    }
+    S->staged=1u << (slot+SLOTS);
+    hf_clean_balance(r->pending,image,identity,slot+1);
+    if (copying) copy(r->debt,image+HF_DEBT,HF_DEBT_SIZE);
+    /* the file's tag once its write is known to have landed (the next split's disk_check) */
+    s->pending_tag = hf_extras_user_tag(buf);
+    s->pending_tail = hf_extras_tail_crc(buf);
+    s->pending_gen = generation;
+    s->user_newest = generation;
+    s->flags |= PENDING | USER_ON_DISK;
+    note(SITE_SPLIT_USER, slot, DONE, bits, core, 0, generation);
+    return DONE;
+}
+
+static __attribute__((noinline)) u32 split_user(u8 *task, u8 *buf, u32 size)
+{
+    u32 slot = task ? U32(task, T_KIND) : 0xFF, bits = 0;
     struct slot *s;
     struct pair user, card;
-    s32 io = 0, core;
-    int has, target, carry, late = -1, joined = -1;
-    u8 *identity, *image, *carried;
+    s32 io = 0;
+    int has, copying, known;
+    u8 *identity;
 
     if (in_transfer(task))
         return REFUSED;
@@ -790,111 +1071,88 @@ static ARM u32 split_user(u8 *task, u8 *buf, u32 size)
         return REFUSED;
     }
     s = &S->slots[slot];
+    struct waiting_items *r = &S->items[slot];
+    u32 from = U32(save_control, SAVE_LOADED);
+    copying = from < SLOTS && from != slot && same(S->items[from].owner,buf+USER_IDENTITY_AT,8);
+    if (!same(r->owner,buf+USER_IDENTITY_AT,8)) {
+        /* A cut may still leave the former hunter in this slot. Preserve
+         * its committed generation (and any pending publication check). */
+        s->flags = (s->flags & PENDING) | USER_KNOWN;
+        s->user_left = s->user_late = s->user_flagged = 0;
+        zero((u8 *)r,sizeof *r);
+        copy(r->owner,buf+USER_IDENTITY_AT,8);
+    }
+    s->copy_from = 0;
+    if (copying) {
+        /* The view is the source's. What waited or was unresolved here goes with the hunter written over. */
+        const u8 *claim = S->items[from].balance;
+        s->flags = (s->flags & ~ORIGINAL) | USER_KNOWN;
+        if ((claim[4] && claim[4] != 3) || !(S->slots[from].flags & USER_KNOWN))
+            s->copy_from = from + 1;
+    }
+    encode_gear(buf);
+    S->staged=0;
     S->saves++;
     s->flags = (s->flags & ~KEPT_OK) | PLAN;                /* this save's: the card split after it reads it */
     has = hf_extras_user_has(buf, USER_FILE);
     identity = buf + USER_IDENTITY_AT;
     if (!io_ready(task)) {
-        note(SITE_SPLIT_USER, slot, NO_IO, user_whole(s, buf, has, -1), has, 0, s->user_newest);
+        note(SITE_SPLIT_USER, slot, NO_IO, user_whole(s, buf), has, 0, s->user_newest);
         return NO_IO;
     }
-    if (heav_strip(SITE_SPLIT_USER, slot, buf, USER_FILE, buf + TAIL_HEAV) == 1)    /* first: the file written */
-        has = hf_extras_user_has(buf, USER_FILE);
+    /* Encode first, so that legacy cleanup never takes a tester piece into hfheav. */
+    if (!heav_strip(SITE_SPLIT_USER,slot,buf,USER_FILE,buf+TAIL_HEAV)) {
+        note(SITE_SPLIT_USER,slot,OLDER_KEPT,user_whole(s, buf),0,0,0);
+        return OLDER_KEPT;
+    }
     pair_init(&user, buf + TAIL_A, USER_IMAGE, HF_EXTRAS_USER);
     pair_init(&card, buf + TAIL_CARD_A, CARD_IMAGE, HF_EXTRAS_CARD);
+    known = !r->frozen && disk_check(s,slot,buf);
     if (!pair_read(&user, NAME_USER_EXTRAS, slot) || !pair_read(&card, NAME_CARD_EXTRAS, slot)) {
-        note(SITE_SPLIT_USER, slot, READ_FAILED, user_whole(s, buf, has, -1), has, user.io ? user.io : card.io,
+        note(SITE_SPLIT_USER, slot, READ_FAILED, user_whole(s, buf), has, user.io ? user.io : card.io,
              s->user_newest);
         return READ_FAILED;
     }
     s->flags = (s->flags & ~USER_ON_DISK) | (pair_on_disk(&user) ? USER_ON_DISK : 0);
     s->user_newest = pair_newest(&user);
-    parent_tail = disk_check(s, slot, buf);
-    if (!(s->flags & USER_KNOWN)) {
-        /* not joined at the title (the extdata or a sidecar unreadable then): this hunter's image there is joined
-         * into the file here, which then goes clean, the new image holding it and the session's content; the
-         * session's memory never had it, so every split of the session joins that same image */
-        late = late_image(s, &user, identity, slot, rd32(buf + HF_EXTRAS_PLAY_TIME_AT));
-        if (late < 0 && (s->flags & LATE)) {
-            note(SITE_SPLIT_USER, slot, NOT_KNOWN, user_whole(s, buf, has, -1), has, 0, s->user_newest);
-            return NOT_KNOWN;                               /* that image gone from disk (not by the game) */
-        }
-        if (late < 0) {
-            s->flags |= USER_KNOWN;                         /* no image of this hunter: nothing waits */
-            s->user_left = 0;
-            if (s->flags & TITLE_CONTENT)
-                s->flags |= ORIGINAL;                       /* as the title's join would have: kept before going clean */
-        } else {
-            core = hf_extras_join_user_at(buf, USER_FILE, slot + 1, user.image[late], USER_IMAGE, USER_IDENTITY_AT);
-            if (core < 0 && core != HF_EXTRAS_WHOLE && core != HF_EXTRAS_WHOLE_NEWER) {
-                note(SITE_SPLIT_USER, slot, CORE_FAILED, user_whole(s, buf, has, -1), core, 0, s->user_newest);
-                return CORE_FAILED;
-            }
-            joined = core > 0 ? core : 0;                   /* its left-overs: the split carries them */
-            what = LATE_JOINED;
-        }
+    if (copying) zero(r->balance,28);
+    /* A failed read is never a vacancy. A repeatedly invalid inactive file is
+     * replaceable on the very first conversion, even with no sibling. */
+    if (!known || s->user_newest==0xffffffffu ||
+        ((torn_bank(&user,0) || torn_bank(&user,1)) && !source_seen(s,&user,identity,slot))) {
+        note(SITE_SPLIT_USER,slot,NOT_KNOWN,user_whole(s, buf),has,0,s->user_newest);
+        return NOT_KNOWN;
     }
     if (!keep_others(slot, buf, &user, &card, &bits, &io)) {
-        note(SITE_SPLIT_USER, slot, KEPT_FAILED, bits | user_whole(s, buf, has, joined), has, io, s->user_newest);
+        note(SITE_SPLIT_USER, slot, KEPT_FAILED, bits | user_whole(s, buf), has, io, s->user_newest);
         return KEPT_FAILED;
     }
     s->flags |= KEPT_OK;
-    if (has == 0 && s->user_left == 0 && !pair_on_disk(&user)) {
-        note(SITE_SPLIT_USER, slot, NOTHING, bits, 0, 0, s->user_newest);
-        return NOTHING;
+    if (!(s->flags & USER_KNOWN)) {
+        /* A published selector proves a verified bank existed. Damage to either
+         * sibling says nothing about whether that revision can come back. */
+        if (r->balance[4]==1 || r->balance[4]==2 ||
+            (r->balance[4]==4 && any_own(&user,identity,slot))) {
+            note(SITE_SPLIT_USER,slot,NOT_KNOWN,bits|user_whole(s,buf),0,0,s->user_newest);
+            return NOT_KNOWN;
+        }
+        s->flags |= USER_KNOWN;
+        if (s->flags & TITLE_CONTENT) s->flags |= ORIGINAL;
+        zero(r->balance,28);
+    }
+    if (!copying && !s->disk_gen && !r->balance[4] && unresolved(&user, identity, slot, s->user_tag)) {
+        note(SITE_SPLIT_USER, slot, NOT_KNOWN, user_whole(s, buf), has, 0, s->user_newest);
+        return NOT_KNOWN;
     }
     if (s->flags & ORIGINAL) {
         if (!keep_original(slot, buf, &bits, &io)) {
-            note(SITE_SPLIT_USER, slot, ORIGINAL_FAILED, bits | user_whole(s, buf, has, joined), has, io,
+            note(SITE_SPLIT_USER, slot, ORIGINAL_FAILED, bits | user_whole(s, buf), has, io,
                  s->user_newest);
             return ORIGINAL_FAILED;
         }
         s->flags &= ~ORIGINAL;
     }
-    carry = -1;
-    if (s->user_left) {
-        carry = flag_image(&user, identity, slot, s->user_flagged, s->user_left);
-        if (carry < 0) {
-            s->user_left = 0;                               /* not on disk any more: nothing to carry */
-            bits |= BIT_CARRY_LOST;
-        }
-    }
-    target = pair_target(&user, carry >= 0 ? carry : late >= 0 ? late : disk_image(s, &user, identity, slot));
-    image = user.image[target];
-    carried = carry >= 0 ? user.image[carry] : joined > 0 ? user.image[late] : 0;
-    generation = s->user_newest + 1;
-    bits |= (target ? BIT_B : 0) | (carried ? BIT_CARRY : 0);
-    copy(buf + TAIL_COPY, buf, USER_FILE);                  /* put back if the sidecar cannot be written */
-    core = hf_extras_split_user_at(buf, USER_FILE, slot + 1, carried, USER_IMAGE, image, USER_IMAGE, generation,
-                                   USER_IDENTITY_AT);
-    if (core < 0) {
-        note(SITE_SPLIT_USER, slot, CORE_FAILED, bits | user_whole(s, buf, has, joined), core, 0, generation);
-        return CORE_FAILED;
-    }
-    /* its parent: the file on disk it replaces (none known once a late join landed: that file is not the image's) */
-    if (s->flags & LATE_LANDED)
-        hf_extras_set_parent(image, USER_IMAGE, 0, 0);
-    else
-        hf_extras_set_parent(image, USER_IMAGE, (s->flags & USER_TAG) ? s->user_tag : 0, parent_tail);
-    io = write_sidecar(name_of(NAME_USER_EXTRAS, slot, (u32)target), image, USER_IMAGE, &bits);
-    if (io != 0) {
-        copy(buf, buf + TAIL_COPY, USER_FILE);
-        note(SITE_SPLIT_USER, slot, WRITE_FAILED, bits | user_whole(s, buf, has, joined), core, io, generation);
-        return WRITE_FAILED;
-    }
-    /* the file's tag once its write is known to have landed (the next split's disk_check) */
-    s->pending_tag = hf_extras_user_tag(buf);
-    s->pending_tail = hf_extras_tail_crc(buf);
-    s->pending_flagged = s->user_flagged;
-    s->pending_gen = generation;
-    s->user_newest = generation;
-    if (carry >= 0)
-        s->user_flagged = generation;   /* the left-overs wait flagged in this image now: the next split carries them */
-    else
-        s->user_left = 0;
-    s->flags |= PENDING | USER_ON_DISK;
-    note(SITE_SPLIT_USER, slot, what, bits, core, 0, generation);
-    return what;
+    return publish_user(slot, buf, &user, bits, copying);
 }
 
 ARM void beta_split_user(u8 *task, u8 *buf, u32 size) { split_user(task, buf, size); }
@@ -950,7 +1208,12 @@ static void book_in(u8 *save, const u8 *card)
     }
     HF_EXTRAS_FIELDS(BOOK)
 #undef BOOK
-    (void)i;
+    /* FUN_002adc98 also copied the projected IDs before we joined the image. */
+    for (i = 0; i < 100; i++) {
+        u32 page = CARD_STRIDE*i, cats = 0x10c2 + save_layout.card;
+        copy(save + SAVE_BOOK + page + 0x30, card + FILE_BOOK + page + 0x30, 6*28);
+        copy(save + SAVE_BOOK + page + cats, card + FILE_BOOK + page + cats, 0x1152 - 0x10c2);
+    }
 }
 
 /* What heav_strip cleans in a card file (the book's gear and logs) in the save object's copies too: the load's reader
@@ -1002,7 +1265,7 @@ static u32 card_whole(const struct slot *s, u8 *buf)
     return BIT_LACKS;
 }
 
-ARM void beta_split_card(u8 *task, u8 *buf, u32 size)
+static __attribute__((noinline)) void split_card(u8 *task, u8 *buf, u32 size)
 {
     u32 kind = task ? U32(task, T_KIND) : 0, slot = kind - KIND_CARD, bits = 0, generation, plan, left, what = DONE;
     struct slot *s;
@@ -1019,16 +1282,17 @@ ARM void beta_split_card(u8 *task, u8 *buf, u32 size)
         return;
     }
     s = &S->slots[slot];
+    card_links(buf,slot,0);
     plan = s->flags & (PLAN | KEPT_OK);
     s->flags &= ~(PLAN | KEPT_OK);                          /* this save's user split's, read once */
-    has = hf_extras_card_has(buf, CARD_FILE);
+    has = hf_extras_card_has_at(buf, CARD_FILE, save_layout.card != 0);
     identity = buf + HF_EXTRAS_CARD_IDENTITY_AT;
     if (!io_ready(task)) {
         note(SITE_SPLIT_CARD, slot, NO_IO, card_whole(s, buf), has, 0, s->card_newest);
         return;
     }
     if (heav_strip(SITE_SPLIT_CARD, slot, buf, CARD_FILE, beta_sidecar_card) == 1)   /* before its images there */
-        has = hf_extras_card_has(buf, CARD_FILE);
+        has = hf_extras_card_has_at(buf, CARD_FILE, save_layout.card != 0);
     pair_init(&card, beta_sidecar_card, CARD_IMAGE, HF_EXTRAS_CARD);
     if (!pair_read(&card, NAME_CARD_EXTRAS, slot)) {
         note(SITE_SPLIT_CARD, slot, READ_FAILED, card_whole(s, buf), has, card.io, s->card_newest);
@@ -1061,7 +1325,7 @@ ARM void beta_split_card(u8 *task, u8 *buf, u32 size)
     bits |= (target ? BIT_B : 0) | (carry >= 0 ? BIT_CARRY : 0);
     if (foreign(&card, target, identity, slot) && plan != (PLAN | KEPT_OK)) {
         /* another hunter's image, not known to be in kept (a card written without its user file first) */
-        note(SITE_SPLIT_CARD, slot, KEPT_FAILED, bits, has, 0, s->card_newest);
+        note(SITE_SPLIT_CARD, slot, KEPT_FAILED, bits | card_whole(s, buf), has, 0, s->card_newest);
         return;
     }
     /* the other file's questions, asked now: card_parts below writes over its buffer (the undo copy), which then holds
@@ -1072,13 +1336,13 @@ ARM void beta_split_card(u8 *task, u8 *buf, u32 size)
     if (carry >= 0)
         copy(image, card.image[carry], CARD_IMAGE);         /* carried in place: its buffer then holds the undo copy */
     card_parts(buf, undo, 0);                               /* put back if the sidecar cannot be written */
-    core = hf_extras_split_card(buf, CARD_FILE, slot + 1, carry >= 0 ? image : 0, CARD_IMAGE, image, CARD_IMAGE,
-                                generation);
+    core = hf_extras_split_card_at(buf, CARD_FILE, slot + 1, carry >= 0 ? image : 0, CARD_IMAGE, image, CARD_IMAGE,
+                                generation, save_layout.card != 0);
     if (core < 0) {
         note(SITE_SPLIT_CARD, slot, CORE_FAILED, bits, core, 0, generation);
         return;
     }
-    io = write_sidecar(name_of(NAME_CARD_EXTRAS, slot, (u32)target), image, CARD_IMAGE, &bits);
+    io = write_once(name_of(NAME_CARD_EXTRAS, slot, (u32)target), image, CARD_IMAGE);
     if (io != 0) {
         /* the other file rather than a card written whole, whose tail (the Jukebox's block) MH4U's next write of the
          * card would clear: even over the image the card on disk goes with, since a card's join doubles nothing (a
@@ -1093,6 +1357,7 @@ ARM void beta_split_card(u8 *task, u8 *buf, u32 size)
             io = write_sidecar(name_of(NAME_CARD_EXTRAS, slot, (u32)target), image, CARD_IMAGE, &bits);
         if (io != 0) {
             card_parts(buf, undo, 1);
+            hf_extras_book_undo(buf, image);
             note(SITE_SPLIT_CARD, slot, WRITE_FAILED, bits ^ BIT_B, core, io, generation);
             return;
         }
@@ -1100,6 +1365,7 @@ ARM void beta_split_card(u8 *task, u8 *buf, u32 size)
     }
     s->card_tag = hf_extras_card_tag(buf);
     s->card_newest = generation;
+    s->flags &= ~DEFER_FLAGS;
     s->flags |= CARD_TAG | CARD_ON_DISK;
     if (carry >= 0)
         S->card_flagged = generation;   /* the left-overs wait flagged in this image now: the next split carries them */
@@ -1108,39 +1374,17 @@ ARM void beta_split_card(u8 *task, u8 *buf, u32 size)
     note(SITE_SPLIT_CARD, slot, what, bits, core, 0, generation);
 }
 
+ARM void beta_split_card(u8 *task, u8 *buf, u32 size) { split_card(task, buf, size); }
+
 /* ---- joins ------------------------------------------------------------------------------------------------------ */
 
-/* The title's slot written back clean at once when its file held anything MH4U lacks, so MH4U finds a clean file even
-if the hunter is never saved here: the view kept aside, split as a save
- * splits it (its image naming the file on disk as its parent), summed and ciphered as FUN_002abe04 does, written into
- * the save archive as the game writes userN (check_free, commit), then the view put back for the game's copy */
-static void sweep(u8 *task, u8 *buf, u32 slot)
-{
-    struct slot *s = &S->slots[slot];
-    u32 what;
-    s32 io;
-    s->flags |= SWEPT;
-    copy(buf + TAIL_SWEEP, buf, USER_FILE);
-    what = split_user(task, buf, USER_FILE);
-    s->flags &= ~(PLAN | KEPT_OK);                          /* no card split follows this one */
-    if (what != DONE && what != NOTHING && what != LATE_JOINED) {
-        note(SITE_SWEEP, slot, NOT_CLEAN, 0, (s32)what, 0, s->user_newest);
-    } else {
-        save_sum_cipher(task, buf, USER_FILE, 1);
-        save_blowfish(task, buf, USER_FILE);
-        io = request(OP_WRITE, ARCHIVE_SAVE, name_of(NAME_GAME_USER, slot, 0), buf, USER_FILE);
-        note(SITE_SWEEP, slot, io == 0 ? DONE : WRITE_FAILED, 0, 0, io, s->user_newest);
-    }
-    copy(buf, buf + TAIL_SWEEP, USER_FILE);
-}
-
-/* After a join that left `left` entries over: its image written at once as the newest + 1 (the flag update), to the
- * file that is not the one picked. The generation written, or 0 when it could not be */
 static u32 flag_update(struct pair *p, u32 what, u32 slot, int picked, u32 newest, u32 *bits)
 {
     u8 *image = p->image[picked];
     u32 generation = newest + 1;
-    if (hf_extras_set_generation(image, p->size, generation) != 0)
+    /* A join runs before splitting the userN file can protect the other hunter. */
+    if (foreign(p, !picked, image + HF_EXTRAS_IDENTITY_IN, slot) ||
+        hf_extras_set_generation(image, p->size, generation) != 0)
         return 0;
     if (write_sidecar(name_of(what, slot, (u32)pair_target(p, picked)), image, p->size, bits) != 0)
         return 0;
@@ -1148,13 +1392,13 @@ static u32 flag_update(struct pair *p, u32 what, u32 slot, int picked, u32 newes
     return generation;
 }
 
-ARM void beta_join_user(u8 *task, u8 *buf)
+static void read_hunter(u8 *task, u8 *buf)
 {
-    u32 slot = task ? U32(task, T_KIND) : 0xFF, what = DONE, bits = 0, mark, generation = 0, flagged, sealed;
+    u32 slot = task ? U32(task, T_KIND) : 0xFF, what = DONE, bits = 0, mark, generation = 0;
     struct slot *s;
     struct pair user;
     s32 core;
-    int has, picked, clean;
+    int has, picked, mode, readable;
     u8 *image;
 
     if (in_transfer(task))
@@ -1165,61 +1409,152 @@ ARM void beta_join_user(u8 *task, u8 *buf)
         return;
     }
     s = &S->slots[slot];
-    s->flags &= ~(USER_KNOWN | USER_TAG | ORIGINAL | USER_ON_DISK | LATE | PENDING | LATE_LANDED | TITLE_CONTENT |
+    s->flags &= ~(USER_KNOWN | USER_TAG | ORIGINAL | USER_ON_DISK | PENDING | TITLE_CONTENT |
                   TITLE_MARKED);
     s->user_left = 0;
+    struct waiting_items *r = &S->items[slot];
+    zero((u8 *)r,sizeof *r);
+    copy(r->owner,buf+USER_IDENTITY_AT,8);
+    S->staged &= ~(1u<<slot);
     s->user_late = 0;
     s->user_disk = 0;
+    s->copy_from = 0;
     s->disk_gen = 0;
     s->user_tag = hf_extras_user_tag(buf);                  /* the file's, as on disk */
     s->disk_tail = hf_extras_tail_crc(buf);
     s->flags |= USER_TAG;
     has = hf_extras_user_has(buf, USER_FILE);
-    clean = save_layout.no_heav || hf_heav_mh4u_clean(buf, USER_FILE) == 1;    /* MH4U knows every byte of the file as read */
+    mode = hf_clean_mode(buf+HF_SELECTOR,r->owner,slot+1);
+    if (mode && (buf[HF_SELECTOR+5]>>7)!=(save_layout.card!=0)) mode=0;
+    if (mode) {
+        copy(r->balance,buf+HF_SELECTOR,28);
+        zero(buf+HF_SELECTOR,28);
+    }
     mark = hf_extras_whole_mark(buf);
     s->title_mark = mark;
-    /* what a split must know when this join cannot run (LATE: title_pick, and the original of a file with content) */
+    if (!mode) {
+        r->balance[6] = has>0;
+        U32(r->balance,8)=s->user_tag;
+        U32(r->balance,12)=s->disk_tail;
+        U32(r->balance,16)=rd32(buf+HF_EXTRAS_PLAY_TIME_AT);
+        U32(r->balance,20)=mark;
+        hf_clean_mark(r->balance,4,r->owner,slot+1,save_layout.card!=0,0);
+    } else if (mode==4) {
+        s->user_tag=rd32(r->balance+8);
+        s->disk_tail=rd32(r->balance+12);
+        s->title_mark=rd32(r->balance+20);
+        has=r->balance[6];
+    }
+    /* Keep the original selection inputs if a title read fails. */
     s->flags |= mark != 0 ? TITLE_MARKED : has > 0 ? TITLE_CONTENT : 0;
     if (!io_ready(task)) {
         note(SITE_JOIN_USER, slot, NO_IO, 0, has, 0, 0);
         return;
     }
     pair_init(&user, buf + TAIL_A, USER_IMAGE, HF_EXTRAS_USER);
-    if (!pair_read(&user, NAME_USER_EXTRAS, slot)) {
+    readable = pair_read(&user, NAME_USER_EXTRAS, slot);
+    if (mode && mode!=4) {
+        int g;
+        picked=-1;
+        s->user_newest=pair_newest(&user);
+        if (mode!=3) {
+            for (g=0;g<2;g++)
+                if (valid(&user,g) && hf_clean_matches(r->balance,user.image[g],r->owner,slot+1))
+                    picked=g;
+            if (picked<0) {
+                note(SITE_JOIN_USER,slot,READ_FAILED,BIT_LACKS,0,user.io,0);
+                return;
+            }
+            image=user.image[picked];
+            copy(buf+HF_SELECTOR,r->balance,28);
+            if (image[4]==3) copy(r->debt,image+HF_DEBT,HF_DEBT_SIZE);
+            core=hf_clean_load(buf,image,USER_IDENTITY_AT,slot+1,r->balance,LINKS(slot));
+            if (image[4]==3) {
+                r->uncommitted=core>0 && !same(r->debt,image+HF_DEBT,HF_DEBT_SIZE);
+                copy(r->debt,image+HF_DEBT,HF_DEBT_SIZE);
+            }
+            if (core>=0 && (image[7]&128)) S->staged |= 1u<<slot;
+            if (core<0) {
+                zero(buf+HF_SELECTOR,28);
+                note(SITE_JOIN_USER,slot,CORE_FAILED,0,core,0,0);
+                return;
+            }
+            s->disk_gen=hf_extras_generation(image);
+            bits=picked ? BIT_B : 0;
+        } else core=0;
+        s->flags|=USER_KNOWN;
+        note(SITE_JOIN_USER,slot,mode==3 ? AS_IT_IS : DONE,bits,core,0,s->disk_gen);
+        return;
+    }
+    /* A torn bank beside this hunter's valid one hides nothing: the valid one is read */
+    if (!readable) {
         note(SITE_JOIN_USER, slot, READ_FAILED, 0, has, user.io, 0);
-        heav_strip(SITE_JOIN_USER, slot, buf, USER_FILE, buf + TAIL_HEAV);
+        encode_gear(buf);
         return;
     }
     s->flags |= pair_on_disk(&user) ? USER_ON_DISK : 0;
     s->user_newest = pair_newest(&user);
     /* by the file itself: never an image whose own file never landed onto the file it was split from */
+    if (mode==4) copy(buf+HF_SELECTOR,r->balance,28);
     picked = hf_extras_pick_file(user.image[0], USER_IMAGE, user.image[1], USER_IMAGE, HF_EXTRAS_USER, buf,
                                  buf + USER_IDENTITY_AT, slot + 1);
+    if (mode==4) zero(buf+HF_SELECTOR,28);
     if (picked != 0 && picked != 1) {
         core = HF_EXTRAS_NONE;
         what = NO_IMAGE;
     } else {
         image = user.image[picked];
         generation = hf_extras_generation(image);
-        sealed = rd32(image + HF_EXTRAS_CRC_AT);
         bits |= picked ? BIT_B : 0;
         if (hf_extras_whole_kind(mark) == HF_EXTRAS_KEEP_FLAGGED && rd32(image + HF_EXTRAS_TAG_AT) != s->user_tag)
             what = KEEP_JOINED;
-        core = hf_extras_join_user_at(buf, USER_FILE, slot + 1, image, USER_IMAGE, USER_IDENTITY_AT);
+        /* Preserve the original ordering and its exact CRC. The old join can
+         * consume stacks out of order or compact a bitmap with holes. */
+        copy(buf+TAIL_ORIGINAL,image,USER_IMAGE);
+        copy(buf+TAIL_COPY,buf,USER_FILE);
+        /* joined as an unmarked file's: its own, or one that says it lacks this very image */
+        int lacked = own(&user,picked,r->owner,slot) &&
+                     (!mark || rd32(image+HF_EXTRAS_TAG_AT)==s->user_tag ||
+                      (hf_extras_whole_kind(mark)==HF_EXTRAS_LACKS && !((mark^generation)&0xffff)));
+        if (lacked && rd32(image+HF_EXTRAS_TAG_AT)!=s->user_tag && !hf_extras_claims(buf,image)) {
+            /* It cannot be told whether the box holds them already: they wait as they are, and are looked at again */
+            note(SITE_JOIN_USER,slot,READ_FAILED,BIT_LACKS,HF_EXTRAS_WAITS,0,generation);
+            encode_gear(buf);
+            return;
+        }
+        if (!save_layout.no_heav && lacked && (rd32(image+0x2c8)&65535)==0x5046) {
+            s32 io;
+            u32 state=read_file(name_of(NAME_HEAV,slot,0),buf+TAIL_HEAV,HF_HEAV_SIZE,&io);
+            if (state==UNREADABLE) {
+                copy(buf,buf+TAIL_COPY,USER_FILE);
+                note(SITE_JOIN_USER,slot,READ_FAILED,BIT_LACKS,0,io,0);
+                return;
+            }
+            /* The rows of the save that made this image, whatever was played since */
+            if (state==PRESENT && hf_heav_tester(buf,buf+TAIL_COPY,buf+TAIL_HEAV,slot+1,
+                                                 rd32(image+HF_EXTRAS_PLAY_TIME_IN))) {
+                copy(buf,buf+TAIL_COPY,USER_FILE);
+                note(SITE_JOIN_USER,slot,READ_FAILED,BIT_LACKS,HF_EXTRAS_WAITS,0,generation);
+                encode_gear(buf);
+                return;
+            }
+        }
+        core = hf_extras_join_source(buf,USER_FILE,slot+1,image,USER_IMAGE,USER_IDENTITY_AT,&s->user_tag);
         if (core >= 0)
             s->disk_gen = generation;                       /* the image the file on disk goes with: kept by a split */
-        if (core > 0 && rd32(image + HF_EXTRAS_CRC_AT) == sealed) {
-            s->user_left = (u32)core;                       /* the image on disk flags them already: no update */
-            s->user_flagged = generation;
-        } else if (core > 0) {
-            flagged = flag_update(&user, NAME_USER_EXTRAS, slot, picked, s->user_newest, &bits);
-            if (flagged) {
-                s->user_left = (u32)core;
-                s->user_flagged = s->user_newest = s->disk_gen = flagged;
-            } else {
-                what = FLAG_FAILED;                         /* the left-overs dropped: no file holds them */
-                bits |= BIT_CARRY_LOST;
-            }
+        if (core > 0) {
+            /* Retain the old field/setting merge. Re-place only the three
+             * stock queues, whose consumed prefixes must survive a failed split. */
+            u8 *m=buf+HF_SELECTOR;
+            copy(buf+0x166,buf+TAIL_COPY+0x166,1400*4);
+            copy(buf+0xcafc,buf+TAIL_COPY+0xcafc,32*4);
+            copy(image,buf+TAIL_ORIGINAL,USER_IMAGE);
+            zero(m,28);
+            m[6]=what==KEEP_JOINED;
+            hf_clean_mark(m,2,r->owner,slot+1,save_layout.card!=0,image);
+            core=hf_clean_load(buf,image,USER_IDENTITY_AT,slot+1,r->balance,0);
+            s->user_left=(u32)core;
+            s->user_flagged=generation;
         } else if (core == HF_EXTRAS_E_HUNTER) {
             what = OTHER_HUNTER;
         } else if (core == HF_EXTRAS_WHOLE) {
@@ -1228,7 +1563,7 @@ ARM void beta_join_user(u8 *task, u8 *buf)
             what = NEWER_IGNORED;
         } else if (core < 0) {
             note(SITE_JOIN_USER, slot, CORE_FAILED, bits, core, 0, generation);
-            heav_strip(SITE_JOIN_USER, slot, buf, USER_FILE, buf + TAIL_HEAV);
+            encode_gear(buf);
             return;
         }
     }
@@ -1237,12 +1572,17 @@ ARM void beta_join_user(u8 *task, u8 *buf)
         s->flags |= ORIGINAL;
     s->flags |= USER_KNOWN;
     note(SITE_JOIN_USER, slot, what, bits, core, 0, generation);
-    /* after the join (its pick needs the file as on disk); then, the file read not MH4U's own, the sweep */
-    if (heav_strip(SITE_JOIN_USER, slot, buf, USER_FILE, buf + TAIL_HEAV) && !clean && !(s->flags & SWEPT))
-        sweep(task, buf, slot);
+    if (!s->user_left) zero(r->balance,28);
+    encode_gear(buf);
 }
 
-/* The card join's last step: what an older Heavenfall left set apart, the save object's copies cleaned too */
+ARM void beta_join_user(u8 *task, u8 *buf)
+{
+    read_hunter(task,buf);
+    if (!save_layout.card && task && buf && U32(task,T_KIND)<SLOTS && !in_transfer(task))
+        hf_clean_coil(buf);
+}
+
 static void join_card_older(u32 slot, u8 *buf, u8 *save)
 {
     if (!save_layout.no_heav && hf_heav_has(buf, CARD_FILE) > 0 &&
@@ -1269,11 +1609,12 @@ ARM void beta_join_card(void)
         return;
     }
     s = &S->slots[slot];
-    s->flags &= ~(CARD_KNOWN | CARD_TAG | CARD_ON_DISK);
+    s->flags &= ~(CARD_KNOWN | CARD_TAG | CARD_ON_DISK | DEFER_FLAGS);
     S->card_slot = NO_SLOT;
     S->card_left = 0;
     s->card_tag = hf_extras_card_tag(buf);
     s->flags |= CARD_TAG;
+    card_links(buf,slot,1);
     if (!io_ready(task)) {
         note(SITE_JOIN_CARD, slot, NO_IO, 0, 0, 0, 0);
         return;
@@ -1294,24 +1635,26 @@ ARM void beta_join_card(void)
     } else {
         image = card.image[picked];
         generation = hf_extras_generation(image);
-        sealed = rd32(image + HF_EXTRAS_CRC_AT);
+        sealed = rd32(image+HF_EXTRAS_CRC_AT);
         bits |= picked ? BIT_B : 0;
         core = hf_extras_join_card(buf, CARD_FILE, identity, slot + 1, image, CARD_IMAGE);
         if (core >= 0)
             book_in(save, buf);
-        if (core > 0 && rd32(image + HF_EXTRAS_CRC_AT) == sealed) {
-            S->card_slot = slot;                            /* the image on disk flags them already: no update */
+        if (core > 0) {
+            S->card_slot = slot;
             S->card_left = (u32)core;
             S->card_flagged = generation;
-        } else if (core > 0) {
-            flagged = flag_update(&card, NAME_CARD_EXTRAS, slot, picked, s->card_newest, &bits);
-            if (flagged) {
-                S->card_slot = slot;
-                S->card_left = (u32)core;
-                S->card_flagged = s->card_newest = flagged;
-            } else {
-                what = FLAG_FAILED;                         /* the left-overs dropped (no mark: see the split) */
-                bits |= BIT_CARRY_LOST;
+            if (rd32(image + HF_EXTRAS_CRC_AT) != sealed) {
+                flagged = flag_update(&card, NAME_CARD_EXTRAS, slot, picked, s->card_newest, &bits);
+                if (flagged) S->card_flagged = s->card_newest = flagged;
+                else {
+                    /* The sibling may be another hunter's sole copy. Keep the
+                     * placement decisions until splitting the userN file has archived it. */
+                    S->card_source = sealed;
+                    hf_extras_card_flags(image,S->waiting,0);
+                    s->flags |= DEFER_FLAGS;
+                    what = FLAG_FAILED;
+                }
             }
         } else if (core == HF_EXTRAS_E_HUNTER) {
             what = OTHER_HUNTER;

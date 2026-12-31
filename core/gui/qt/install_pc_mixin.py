@@ -27,7 +27,7 @@ from core.gui.qt.install_texts import (
     T_PC_COPY_DETAIL,
     T_PC_FILES,
     T_PC_FOLDER,
-    T_PC_GAME,
+    T_WHY_PC_PAIR,
     T_PC_HD,
     T_PC_HD_NONE,
     T_PC_HELP,
@@ -44,7 +44,6 @@ from core.gui.qt.install_texts import (
     T_PC_SAVE_NONE,
     T_PC_SAVE_NOTE,
     T_PC_SAVE_USA,
-    T_PC_UPDATE,
     T_PC_UPDATE_MORE,
     T_WHY_BAD_MHXX,
     T_WHY_BAD_PC_GAME,
@@ -74,7 +73,7 @@ class PcPortMixin:
     """PC port discovery, validation, extras and install flow mixed into `InstallPage`."""
 
     def _build_pc(self) -> QWidget:
-        """The PC port's step 2: its folder, and the game and update linked or copied into it."""
+        """The PC port's step 4: its folder, and the game and update linked or copied into it."""
         holder = QWidget()
         box = QVBoxLayout(holder)
         box.setContentsMargins(0, 0, 0, 0)
@@ -136,6 +135,7 @@ class PcPortMixin:
         gone, found = result
         shown = self._pc_region()
         if found is not None:
+            self._remember_candidates(found.mh4u)
             regions = (titles.EUR, titles.USA)           # (MH4G, the Japanese game, is not one the port plays)
             self._pc_all = {"pc_game": [c for c in found.mh4u if c.region in regions],
                             "pc_update": [c for c in found.updates if c.region in regions]}
@@ -159,8 +159,9 @@ class PcPortMixin:
     def _pc_candidates(self, which: str, region: str) -> list[find_games.Candidate]:
         """The game or update files found for `region`: the ones the port reads first (.cia, .3ds...), an installed
         one (a bare NCCH) after."""
-        from core.install.pc_port import LINKABLE
-        return sorted((c for c in self._pc_all[which] if c.region == region),
+        from core.install.pc_port import LINKABLE, UPDATE_FORMATS
+        allowed = LINKABLE if which == "pc_game" else UPDATE_FORMATS
+        return sorted((c for c in self._pc_all[which] if c.region == region and c.path.suffix.lower() in allowed),
                       key=lambda c: c.path.suffix.lower() not in LINKABLE)
 
     def _pc_filter_found(self) -> None:
@@ -172,9 +173,8 @@ class PcPortMixin:
     def _pc_available(self) -> list[str]:
         """The regions whose game and update were both found, the European first (as the search ranks them)."""
         from core.game.executable import titles
-        games = {c.region for c in self._pc_all["pc_game"]}
-        updates = {c.region for c in self._pc_all["pc_update"]}
-        return [region for region in (titles.EUR, titles.USA) if region in games and region in updates]
+        return [region for region in (titles.EUR, titles.USA)
+                if self._pc_candidates("pc_game", region) and self._pc_candidates("pc_update", region)]
 
     def _pc_file_region(self, which: str) -> str | None:
         """The region of the file in picker `which`: the search's, else what its last check read; None when not known
@@ -251,9 +251,9 @@ class PcPortMixin:
         choice.set_value(region if region in available else None)
         choice.setEnabled(not self.state.busy)
         self.pc_help.setToolTip(tip_html(T_PC_HELP_MORE[region](language)))
-        self.pc_game_title.setText(T_PC_GAME[region](language))
-        self.pc_update_title.setText(T_PC_UPDATE[region](language))
-        self.pc_update_title.setToolTip(tip_html(T_PC_UPDATE_MORE[region](language)))
+        self.pc_game_title.setText(self._pc_game_title(language))
+        self.pc_update_title.setText(self._pc_update_title(language))
+        self.pc_update_title.setToolTip(tip_html(T_PC_UPDATE_MORE[region](language)) if self._pc_has_files() else "")
         self._show_files_help()
 
     def _pc_mixed(self) -> str | None:
@@ -431,18 +431,22 @@ class PcPortMixin:
     def _pc_blockers(self) -> list[T]:
         from core.install import pc_port
         reasons = []
+        if self._pc_has_files():
+            region = self._pc_region()
+            reasons += self._file_blockers("pc_game", T_WHY_NO_PC_GAME[region], T_WHY_BAD_PC_GAME[region])
+            reasons += self._file_blockers("pc_update", T_WHY_NO_PC_UPDATE[region], T_WHY_BAD_PC_UPDATE)
+        else:
+            reasons.append(T_WHY_PC_PAIR)
+        if self._pc_mixed():
+            reasons.append(T_WHY_PC_MIXED)
+        if self.uses_xx:
+            reasons += self._file_blockers("xx", T_WHY_NO_MHXX, T_WHY_BAD_MHXX)
+        reasons += self._other_blockers()
         folder = self.state.pc_port_folder
         if not folder:
             reasons.append(T_WHY_NO_PORT)
         elif pc_port.port_problems(folder):
             reasons.append(T_WHY_BAD_PORT)
-        region = self._pc_region()
-        reasons += self._file_blockers("pc_game", T_WHY_NO_PC_GAME[region], T_WHY_BAD_PC_GAME[region])
-        reasons += self._file_blockers("pc_update", T_WHY_NO_PC_UPDATE[region], T_WHY_BAD_PC_UPDATE)
-        if self._pc_mixed():
-            reasons.append(T_WHY_PC_MIXED)
-        if self.uses_xx:
-            reasons += self._file_blockers("xx", T_WHY_NO_MHXX, T_WHY_BAD_MHXX)
         return reasons
 
     def _run_pc(self) -> None:
@@ -461,6 +465,7 @@ class PcPortMixin:
         request = pc_port.PortRequest(
             port, Path(self.state.pc_port_game), Path(self.state.pc_port_update),
             pc_port.options_from(settings), xx=Path(xx) if xx else None,
+            mh4g=Path(self.state.other_rom_path) if self.state.other_rom_path else None,
             pack=self._pc_pack[1] if self.state.pc_port_hd and self._pc_pack else None, save=save,
             language=translator.language, files=self._pc_files())
         self._start("pc_install", request)

@@ -31,6 +31,13 @@ FS_CATEGORY_SYSTEM_APPLICATION = 0x1
 # libctru exheader.h FSACCESS_SDMC_RW: the SD card's archive (9), which needs one bit of 0x8E (3dbrew "Filesystem
 # services", Archives); the game's own access descriptor allows it (0x8088), its access info asks for none
 FS_SDMC_RW = 0x80
+# ARM11 local system capabilities' flag 0, and the access descriptor's copy: bits 4-7, the memory mode an Old 3DS gives
+# the application (3, the game's: 80 MB; 2: 96 MB)
+FLAG0 = (0x20E, 0x60E)
+MODE_96_MB = 2
+# New 3DS mode in the low nibble of flag 2 (Dev1), in both copies.
+FLAG2 = (0x20D, 0x60D)
+MODE_178_MB = 2
 EMPTY = 0xFFFFFFFF
 SVC_PREFIX, SVC_PREFIX_MASK = 0xF0000000, 0xF8000000  # 0b11110: SVCs 24 * index + bit (bits 0-23)
 # Each MH4U version's (game/executable/versions.py keys) .text, .rodata and .data sizes and .bss, as their exheaders
@@ -133,6 +140,17 @@ def with_exheader_extdata_id(exheader: bytes, extdata: int) -> bytes:
     exheader_extdata_id(exheader)
     out = bytearray(exheader)
     struct.pack_into("<Q", out, EXTDATA_ID, extdata)
+    return bytes(out)
+
+
+def with_memory_mode(exheader: bytes, mode: int, *, new_mode: int | None = None) -> bytes:
+    """Set the port's Old 3DS mode and optionally its New 3DS mode, preserving the other capability bits."""
+    out = bytearray(exheader)
+    for at in FLAG0:
+        out[at] = mode << 4 | out[at] & 0x0F
+    if new_mode is not None:
+        for at in FLAG2:
+            out[at] = out[at] & 0xF0 | new_mode
     return bytes(out)
 
 

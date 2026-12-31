@@ -56,9 +56,9 @@ CLOTH_TABLES = {"m": 0xFB8458, "f": 0xFB86EE}
 CLOTH_TABLE_SIZE = 662
 # The literal words its three readers load the tables from (FUN_00af7724, FUN_00af76bc, FUN_00af7a88).
 CLOTH_LITERALS = {"m": (0xAF771C, 0xAF77B4, 0xAF7EE0), "f": (0xAF7720, 0xAF77B8, 0xAF7EE4)}
-# Entries of the moved per-model tables (cloth, hair, movement sounds): MHGen's last armor model is 698, and
-# the pack needs about 60 ids past it (helms). Below 1000 (%03d).
-CLOTH_IDS = 800
+# Entries per moved table (cloth, hair, movement sounds). The retail imports reach 800.
+# Filenames use three digits. Layered Gear buys sets by home number, independently of this count.
+CLOTH_IDS = 816
 CODE_BASE = 0x100000
 CLOTH_BITS = {"body": 0x10, "arm": 0x04, "wst": 0x40, "helm": 0x01, "leg": 0x00}
 HELM_COLLISION_BIT = 0x02  # the helm's CCL, loaded only together with its CTC
@@ -377,6 +377,8 @@ def plan_display(plan: "Sequence[PackModel]", m4: Signatures, ids: PackIds | Non
     groups = load_display_groups() if groups is None else groups
     used = {(p.slot, p.model) for p in plan} | {(slot[0], model) for slot, models in m4.items() if len(slot) == 1
                                                  for model in models}
+    from core.equipment.exclusives.models import reserved
+    used.update((slot, model) for slot in WEAPON_FOLDERS.values() for model in reserved(slot))
     out = []
     for p in plan:
         if (p.slot, p.source) not in groups:
@@ -416,6 +418,8 @@ def plan_pack(sources: Signatures, m4: Signatures, leave_out: Collection[tuple[s
     lowest free one. The XX-only looks the table holds back are not planned."""
     ids = load_pack_ids() if ids is None else ids
 
+    from core.equipment.exclusives.models import reserved
+
     def kept(slot: str, models: dict) -> dict:
         held = ids.held_back(slot)
         return {model: None if (slot, model) in leave_out or model in held else s for model, s in models.items()}
@@ -431,7 +435,8 @@ def plan_pack(sources: Signatures, m4: Signatures, leave_out: Collection[tuple[s
 
         def rounds(_slot: str, found: set[int], listed=listed) -> list[set[int]]:
             return [found & set(listed), found - set(listed)]
-        plan += [replace(p, game="xx") for p in _plan_slot(slot, *args, rounds, listed, one_gender=True)]
+        plan += [replace(p, game="xx") for p in _plan_slot(slot, *args, rounds, listed, one_gender=True,
+                                                           reserved_ids=reserved(slot))]
     return plan
 
 
@@ -462,10 +467,15 @@ _ABSENT = object()   # no file of that gender (a part XX made for the other gend
 
 
 def _plan_slot(slot: str, gen: list[dict], m4: list[dict], limit: int, rounds,
-               listed: Mapping[int, int] | None = None, one_gender: bool = False) -> list[PackModel]:
+               listed: Mapping[int, int] | None = None, one_gender: bool = False,
+               reserved_ids: Mapping[int, int] | None = None) -> list[PackModel]:
     """The models of one slot: `gen` holds a signature dict per gender (one for a weapon class), None for a model that
     does not convert or is left out. With `one_gender` a source one gender lacks is planned with the others alone."""
     listed = listed or {}
+    # Validate the pins even for sources this dump lacks or whose signatures the planner skips.
+    for source, target in listed.items():
+        if reserved_ids and reserved_ids.get(target, source) != source:
+            raise ValueError(f"{slot} {source} is listed at id {target}, reserved for import {reserved_ids[target]}")
     known = [set(models.values()) for models in m4]
     used = set().union(*m4)
     plan, seen, genders_of = [], set(), {}
@@ -488,6 +498,7 @@ def _plan_slot(slot: str, gen: list[dict], m4: list[dict], limit: int, rounds,
                     raise ValueError(f"{slot} {source} is listed at id {listed[source]}, which an MH4U file or another "
                                      f"model uses or which is past the limit {limit}")
                 used.add(listed[source])
+        used.update(reserved_ids or ())
         kept = {source for source in chosen if source not in listed and source not in used and source < limit}
         used |= kept
         free = (model for model in range(1, limit) if model not in used)

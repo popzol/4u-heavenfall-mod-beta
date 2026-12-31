@@ -1,0 +1,1351 @@
+{
+ "arms/captain_gloves_j": {
+  "eng": {"name": "Captain Gloves J", "description": "The captain grasped the world in\nthese gloves and sowed hope on\nevery shore."},
+  "spa": {"name": "Guantes capitán J", "description": "El capitán tomó el mundo en sus\nmanos y sembró esperanza en cada\npuerto."},
+  "fre": {"name": "Gants Capitaine J", "description": "Le capitaine a saisi le monde à\npleines mains et semé l'espoir sur\nchaque rive."},
+  "ger": {"name": "Kapitän-Handschuhe J", "description": "Der Kapitän hielt die Welt in Händen\nund säte Hoffnung an jeder Küste."},
+  "ita": {"name": "Guanti capitano J", "description": "Il capitano strinse il mondo tra le\nmani e seminò speranza su ogni\ncosta."}
+ },
+ "arms/captain_cuffs_j": {
+  "eng": {"name": "Captain Cuffs J", "description": "Evil never took root within reach of\nthe captain's hands."},
+  "spa": {"name": "Puños capitán J", "description": "El mal nunca echó raíces al alcance\nde las manos del capitán."},
+  "fre": {"name": "Poignets Capitaine J", "description": "Le mal ne prenait jamais racine à\nportée des mains du capitaine."},
+  "ger": {"name": "Kapitän-Stulpen J", "description": "Wo die Hand des Kapitäns\nhinreichte, fasste das Böse nie Fuß."},
+  "ita": {"name": "Polsini capitano J", "description": "Il male non mise mai radici dove\narrivava la mano del capitano."}
+ },
+ "arms/zodias_vambraces": {
+  "eng": {"name": "Zodias Vambraces", "description": "Celestial spirits bless the silver that\nkeeps a mage's power from escaping."},
+  "spa": {"name": "Brazales Zodias", "description": "Los espíritus celestiales bendicen\nla plata que retiene la magia del\nhechicero."},
+  "fre": {"name": "Avt-bras Zodias", "description": "L'argent béni des esprits célestes\nempêche la magie de se dissiper."},
+  "ger": {"name": "Zodias-Armschienen", "description": "Von Sternengeistern gesegnetes\nSilber hält die Magie des Zauberers\nzusammen."},
+  "ita": {"name": "Parabraccia Zodias", "description": "L'argento benedetto dagli spiriti\nstellari impedisce alla magia di\ndisperdersi."}
+ },
+ "arms/zodias_guards": {
+  "eng": {"name": "Zodias Guards", "description": "Silver blessed by celestial spirits\nhelps a mage focus spells."},
+  "spa": {"name": "Guardas Zodias", "description": "La plata bendecida por los\nespíritus celestiales ayuda a\nconcentrar la magia."},
+  "fre": {"name": "Gardes Zodias", "description": "L'argent béni des esprits célestes\naide le mage à concentrer sa\nmagie."},
+  "ger": {"name": "Zodias-Armschutz", "description": "Das Silber der Sternengeister hilft\ndem Magier, seine Kräfte zu\nbündeln."},
+  "ita": {"name": "Protezioni Zodias", "description": "L'argento degli spiriti stellari aiuta\nil mago a concentrare i suoi poteri."}
+ },
+ "arms/legend_gloves_j": {
+  "eng": {"name": "Legend Gloves J", "description": "From glory to gold, these pirate\ngloves have touched it all."},
+  "spa": {"name": "Guantes leyenda J", "description": "De la gloria al oro, estos guantes\nde pirata lo han tocado todo."},
+  "fre": {"name": "Gants Légende J", "description": "De l'or à la gloire, ces gants de\npirate ont touché à tout."},
+  "ger": {"name": "Legenden-Handschuhe J", "description": "Von Gold bis Ruhm hatten diese\nPiratenhandschuhe schon alles im\nGriff."},
+  "ita": {"name": "Guanti leggenda J", "description": "Dall'oro alla gloria, questi guanti da\npirata hanno toccato ogni cosa."}
+ },
+ "arms/legend_cuffs_j": {
+  "eng": {"name": "Legend Cuffs J", "description": "On endless voyages, a pirate shook\nmany a new friend's hand in these."},
+  "spa": {"name": "Puños leyenda J", "description": "Con estos puños, un pirata\nestrechó la mano de nuevos amigos\nen cada puerto."},
+  "fre": {"name": "Poignets Légende J", "description": "Au fil de ses voyages, ce pirate a\nnoué bien des amitiés d'une\npoignée de main."},
+  "ger": {"name": "Legenden-Stulpen J", "description": "Auf langen Reisen reichte ein Pirat\nmit diesen Stulpen vielen Freunden\ndie Hand."},
+  "ita": {"name": "Polsini leggenda J", "description": "In tanti viaggi un pirata ha stretto\nla mano a molti nuovi amici con\nquesti polsini."}
+ },
+ "arms/treason_king_gloves_j": {
+  "eng": {"name": "Treason King Gloves J", "description": "A dull gleam lit the hook as its owner\ncried, \"I'll tear up every unjust law!\""},
+  "spa": {"name": "Guantes rey rebelde J", "description": "El garfio brilló cuando el pirata\ngritó: \"¡Haré trizas toda ley\ninjusta!\"."},
+  "fre": {"name": "Gants Roi rebelle J", "description": "Le crochet luisait quand le pirate a\ncrié : \"Je déchirerai toute loi\ninjuste !\""},
+  "ger": {"name": "Rebellenkönig-Faust J", "description": "Der Haken glänzte matt, als der\nPirat rief: \"Ich zerreiße jedes\nUnrechtsgesetz!\""},
+  "ita": {"name": "Guanti re ribelle J", "description": "L'uncino brillò al grido del pirata:\n\"Farò a pezzi ogni legge ingiusta!\""}
+ },
+ "arms/treason_king_cuffs_j": {
+  "eng": {"name": "Treason King Cuffs J", "description": "Beneath the hook lie the fingers a\npirate raised to swear he'd protect\nhis home."},
+  "spa": {"name": "Puños rey rebelde J", "description": "Bajo el garfio se ocultan los dedos\ncon que el pirata juró proteger su\nhogar."},
+  "fre": {"name": "Poignets Roi rebelle J", "description": "Le crochet cache les doigts que le\npirate a levés pour jurer de\nprotéger son foyer."},
+  "ger": {"name": "Rebellenkönig-Arm J", "description": "Der Haken birgt die Finger, mit\ndenen der Pirat schwor, seine\nHeimat zu schützen."},
+  "ita": {"name": "Polsini re ribelle J", "description": "L'uncino cela le dita con cui il\npirata giurò di proteggere la sua\ncasa."}
+ },
+ "arms/champions_wraps": {
+  "eng": {"name": "Champion's Wraps", "description": "The underground arena's youngest\nchampion hits like an iron ball!"},
+  "spa": {"name": "Vendas campeón", "description": "¡El campeón más joven de la arena\nclandestina golpea como una bola\nde hierro!"},
+  "fre": {"name": "Bandages Champion", "description": "Le plus jeune champion de l'arène\nclandestine frappe comme un boulet\nde fer !"},
+  "ger": {"name": "Champion-Bandagen", "description": "Die Faust des jüngsten Meisters der\nUntergrundarena trifft wie eine\nEisenkugel!"},
+  "ita": {"name": "Bende campione", "description": "Il più giovane campione dell'arena\nclandestina colpisce come una palla\ndi ferro!"}
+ },
+ "arms/strongmans_wraps": {
+  "eng": {"name": "Strongman's Wraps", "description": "The young champion boxes shadows\nso vividly you can see his opponent!"},
+  "spa": {"name": "Vendas titán", "description": "¡El joven campeón practica con una\nsombra tan real que hasta se ve a\nsu rival!"},
+  "fre": {"name": "Bandages Colosse", "description": "Le jeune champion boxe dans le\nvide et soudain, son adversaire\napparaît !"},
+  "ger": {"name": "Titanen-Bandagen", "description": "Beim Schattenboxen des jungen\nMeisters sieht man sogar den\nGegner!"},
+  "ita": {"name": "Bende titano", "description": "Il giovane campione fa a pugni con\nl'ombra e il suo rivale prende forma!"}
+ },
+ "body/captain_suit_j": {
+  "eng": {"name": "Captain Suit J", "description": "The captain wore his trust in his crew\nlike armor across the seven seas."},
+  "spa": {"name": "Traje capitán J", "description": "La confianza en su tripulación fue la\ncoraza del capitán en los siete\nmares."},
+  "fre": {"name": "Tenue Capitaine J", "description": "Sur les sept mers, la confiance du\ncapitaine en son équipage lui\nservait d'armure."},
+  "ger": {"name": "Kapitän-Anzug J", "description": "Auf allen sieben Meeren war das\nVertrauen in seine Crew der Panzer\ndes Kapitäns."},
+  "ita": {"name": "Completo capitano J", "description": "Sui sette mari il capitano indossava\ncome armatura la fiducia nella sua\nciurma."}
+ },
+ "body/captain_jacket_j": {
+  "eng": {"name": "Captain Jacket J", "description": "A captain carried his crew's hopes\non these shoulders and fought to win."},
+  "spa": {"name": "Chaqueta capitán J", "description": "El capitán llevó sobre los hombros\nlas esperanzas de su gente y luchó\npor vencer."},
+  "fre": {"name": "Veste Capitaine J", "description": "Le capitaine portait sur ses\népaules les espoirs de son\néquipage et visait la victoire."},
+  "ger": {"name": "Kapitän-Jacke J", "description": "Der Kapitän trug die Hoffnung seiner\nCrew auf den Schultern und kämpfte\num den Sieg."},
+  "ita": {"name": "Giacca capitano J", "description": "Con le speranze della ciurma sulle\nspalle, il capitano lottò per la\nvittoria."}
+ },
+ "body/zodias_mail": {
+  "eng": {"name": "Zodias Mail", "description": "At the celestial altar this cloth\nbathed in the light of a thousand\nstars."},
+  "spa": {"name": "Cota Zodias", "description": "En el altar celestial, mil estrellas\nbañaron esta tela con su luz."},
+  "fre": {"name": "Cotte Zodias", "description": "Sur l'autel céleste, cette étoffe a\nbaigné dans la lumière de mille\nétoiles."},
+  "ger": {"name": "Zodias-Panzer", "description": "Am Himmelsaltar badete dieser Stoff\nim Licht von tausend Sternen."},
+  "ita": {"name": "Corazza Zodias", "description": "Sull'altare celeste questa stoffa si\nè immersa nella luce di mille stelle."}
+ },
+ "body/zodias_vest": {
+  "eng": {"name": "Zodias Vest", "description": "A mage channels the power of the\nstars through the seals on this robe."},
+  "spa": {"name": "Chaleco Zodias", "description": "El mago canaliza el poder de los\nastros a través de los sellos de\nesta túnica."},
+  "fre": {"name": "Gilet Zodias", "description": "Les sceaux de cette robe\npermettent au mage de canaliser la\nforce des étoiles."},
+  "ger": {"name": "Zodias-Weste", "description": "Durch die Siegel dieser Robe lenkt\nder Magier die Macht der Sterne."},
+  "ita": {"name": "Corpetto Zodias", "description": "Con i sigilli di questa veste il mago\nincanala il potere delle stelle."}
+ },
+ "body/legend_suit_j": {
+  "eng": {"name": "Legend Suit J", "description": "The scars on this pirate suit tell of\nhard voyages without a word."},
+  "spa": {"name": "Traje leyenda J", "description": "Las cicatrices de este traje de\npirata narran en silencio mil\ntravesías duras."},
+  "fre": {"name": "Tenue Légende J", "description": "Les cicatrices de cette tenue de\npirate racontent en silence de\nrudes traversées."},
+  "ger": {"name": "Legenden-Anzug J", "description": "Die Narben am Anzug des Piraten\nerzählen wortlos von harten\nSeereisen."},
+  "ita": {"name": "Completo leggenda J", "description": "Le cicatrici del completo da pirata\nraccontano in silenzio mille dure\ntraversate."}
+ },
+ "body/legend_jacket_j": {
+  "eng": {"name": "Legend Jacket J", "description": "Every tear in this pirate jacket\nmarks a trial its owner survived."},
+  "spa": {"name": "Chaqueta leyenda J", "description": "Cada rasgón de la chaqueta\nrecuerda un peligro al que\nsobrevivió el pirata."},
+  "fre": {"name": "Veste Légende J", "description": "Chaque accroc à cette veste\nrappelle une épreuve à laquelle le\npirate a survécu."},
+  "ger": {"name": "Legenden-Jacke J", "description": "Jeder Riss in dieser Jacke zeugt von\neiner Gefahr, die der Pirat\nüberstand."},
+  "ita": {"name": "Giacca leggenda J", "description": "Ogni strappo di questa giacca\nricorda un pericolo a cui il pirata è\nsopravvissuto."}
+ },
+ "body/booyah_jacket_male": {
+  "eng": {"name": "Booyah Jacket", "description": "A fiery soul lives in this jacket.\nYou'd trust its owner to watch your\nback."},
+  "spa": {"name": "Chaqueta de Boya", "description": "En esta chaqueta arde un alma\nvaliente. A su dueño le confiarías tu\nespalda."},
+  "fre": {"name": "Veste de Boya", "description": "Une âme ardente habite cette\nveste. Son porteur saura couvrir\nvos arrières."},
+  "ger": {"name": "Boya-Jacke", "description": "In der Jacke brennt eine Seele. Ihrem\nTräger vertraut man den eigenen\nRücken an."},
+  "ita": {"name": "Giacca di Boya", "description": "In questa giacca arde un'anima\nfiera. A chi la porta affideresti le\nspalle."}
+ },
+ "body/booyah_bomber_male": {
+  "eng": {"name": "Booyah Bomber", "description": "The free spirit in this legendary\nbomber bows to no one."},
+  "spa": {"name": "Cazadora de Boya", "description": "El espíritu libre de esta cazadora\nlegendaria no se doblega ante\nnadie."},
+  "fre": {"name": "Blouson de Boya", "description": "L'esprit libre de ce blouson\nlégendaire ne s'incline devant\npersonne."},
+  "ger": {"name": "Boya-Blouson", "description": "Der freie Geist in diesem legendären\nBlouson beugt sich niemandem."},
+  "ita": {"name": "Giubbotto di Boya", "description": "Lo spirito libero di questo\nleggendario giubbotto non si piega\na nessuno."}
+ },
+ "body/biker_jacket": {
+  "eng": {"name": "Biker Jacket", "description": "The crow hunts for the Front of\nArmament, a skull on its back and a\nblade in its heart."},
+  "spa": {"name": "Chaqueta motera", "description": "El cuervo caza por el Frente Armado\ncon una calavera a la espalda y un\nfilo en el corazón."},
+  "fre": {"name": "Blouson de motard", "description": "Le corbeau chasse pour le Front\nde l'Armement, un crâne dans le dos\net une lame au cœur."},
+  "ger": {"name": "Biker-Jacke", "description": "Die Krähe jagt für Armament. Auf dem\nRücken trägt sie den Schädel, im\nHerzen die Klinge."},
+  "ita": {"name": "Giacca da biker", "description": "Il corvo caccia per il Fronte Armato\ncon un teschio sulla schiena e una\nlama nel cuore."}
+ },
+ "body/biker_leather": {
+  "eng": {"name": "Biker Leather", "description": "A skull on its back, the crow hunts\nfor the Front of Armament with a\nbullet's resolve."},
+  "spa": {"name": "Cuero motero", "description": "Con la calavera a la espalda, el\ncuervo caza por el Frente Armado\ncon la fuerza de una bala."},
+  "fre": {"name": "Cuir de motard", "description": "Un crâne dans le dos, le corbeau\nchasse pour le Front de l'Armement\navec la fougue d'une balle."},
+  "ger": {"name": "Biker-Kluft", "description": "Mit dem Schädel auf dem Rücken jagt\ndie Krähe für Armament, schnell wie\neine Kugel."},
+  "ita": {"name": "Pelle da biker", "description": "Col teschio sulla schiena il corvo\ncaccia per il Fronte Armato con\nl'impeto di un proiettile."}
+ },
+ "body/ultimate_garb": {
+  "eng": {"name": "Ultimate Garb", "description": "The strongest man on earth forged\nhis own body into armor harder than\nsteel."},
+  "spa": {"name": "Atuendo supremo", "description": "El hombre más fuerte del mundo forjó\nsu cuerpo hasta hacerlo más duro\nque el acero."},
+  "fre": {"name": "Tenue suprême", "description": "L'homme le plus fort du monde a fait\nde son corps une armure plus dure\nque l'acier."},
+  "ger": {"name": "Ultimative Kluft", "description": "Der stärkste Mann der Welt\nschmiedete seinen Körper zu einem\nPanzer härter als Stahl."},
+  "ita": {"name": "Abito supremo", "description": "L'uomo più forte del mondo ha fatto\ndel suo corpo una corazza più dura\ndell'acciaio."}
+ },
+ "body/ultimate_attire": {
+  "eng": {"name": "Ultimate Attire", "description": "Even under this cloth, the might of\nthe world's strongest man is plain to\nsee."},
+  "spa": {"name": "Traje supremo", "description": "Ni esta tela puede ocultar el poder\ndel hombre más fuerte del mundo."},
+  "fre": {"name": "Habit suprême", "description": "Même sous ce tissu, la puissance\nde l'homme le plus fort du monde\nsaute aux yeux."},
+  "ger": {"name": "Ultimativer Anzug", "description": "Selbst unter dem Stoff ist die Kraft\ndes stärksten Mannes der Welt zu\nsehen."},
+  "ita": {"name": "Completo supremo", "description": "Neppure questa stoffa può celare la\npotenza dell'uomo più forte del\nmondo."}
+ },
+ "body/booyah_jacket_female": {
+  "eng": {"name": "Booyah Jacket", "description": "A fiery soul lives in this jacket.\nYou'd trust its owner to watch your\nback."},
+  "spa": {"name": "Chaqueta de Boya", "description": "En esta chaqueta arde un alma\nvaliente. A su dueño le confiarías tu\nespalda."},
+  "fre": {"name": "Veste de Boya", "description": "Une âme ardente habite cette\nveste. Son porteur saura couvrir\nvos arrières."},
+  "ger": {"name": "Boya-Jacke", "description": "In der Jacke brennt eine Seele. Ihrem\nTräger vertraut man den eigenen\nRücken an."},
+  "ita": {"name": "Giacca di Boya", "description": "In questa giacca arde un'anima\nfiera. A chi la porta affideresti le\nspalle."}
+ },
+ "body/booyah_bomber_female": {
+  "eng": {"name": "Booyah Bomber", "description": "The free spirit in this legendary\nbomber bows to no one."},
+  "spa": {"name": "Cazadora de Boya", "description": "El espíritu libre de esta cazadora\nlegendaria no se doblega ante\nnadie."},
+  "fre": {"name": "Blouson de Boya", "description": "L'esprit libre de ce blouson\nlégendaire ne s'incline devant\npersonne."},
+  "ger": {"name": "Boya-Blouson", "description": "Der freie Geist in diesem legendären\nBlouson beugt sich niemandem."},
+  "ita": {"name": "Giubbotto di Boya", "description": "Lo spirito libero di questo\nleggendario giubbotto non si piega\na nessuno."}
+ },
+ "body/treason_king_suit_j": {
+  "eng": {"name": "Treason King Suit J", "description": "A pirate swore to guard his crew's\nhopes and shielded them with his own\nbody."},
+  "spa": {"name": "Traje rey rebelde J", "description": "El pirata juró proteger los sueños\nde su tripulación y la cubrió con su\ncuerpo."},
+  "fre": {"name": "Tenue Roi rebelle J", "description": "Le pirate a juré de protéger les\nrêves des siens et leur a fait\nrempart de son corps."},
+  "ger": {"name": "Rebellenkönig-Anzug J", "description": "Der Pirat schwor, die Träume seiner\nLeute zu wahren, und schützte sie mit\nseinem Leib."},
+  "ita": {"name": "Completo re ribelle J", "description": "Il pirata giurò di difendere i sogni\ndella ciurma e le fece scudo col suo\ncorpo."}
+ },
+ "body/treason_king_jacket_j": {
+  "eng": {"name": "Treason King Jacket J", "description": "\"Stand by your beliefs and come\naboard!\" The crew took its bearings\nfrom that proud back."},
+  "spa": {"name": "Chaqueta rey rebelde J", "description": "\"¡A bordo si eres fiel a tus ideales!\"\nLa espalda del pirata guiaba a los\nsuyos."},
+  "fre": {"name": "Veste Roi rebelle J", "description": "\"Que les fidèles à leurs idéaux\nembarquent !\" Ce dos fier guidait\ntout l'équipage."},
+  "ger": {"name": "Rebellenkönig-Jacke J", "description": "\"Wer zu seinen Idealen steht, an\nBord!\" Sein stolzer Rücken wies der\nCrew den Weg."},
+  "ita": {"name": "Giacca re ribelle J", "description": "\"A bordo chi crede nei propri\nideali!\" La ciurma seguiva quella\nschiena fiera."}
+ },
+ "body/champions_body": {
+  "eng": {"name": "Champion's Body", "description": "The youngest champion forged this\nbody by training every muscle to\nstrike!"},
+  "spa": {"name": "Torso campeón", "description": "¡El campeón más joven forjó este\ncuerpo entrenando cada músculo\npara golpear!"},
+  "fre": {"name": "Torse Champion", "description": "Le benjamin des champions a forgé\nce corps en entraînant chaque\nmuscle à frapper !"},
+  "ger": {"name": "Champion-Torso", "description": "Der jüngste Meister stählte diesen\nKörper, indem er jeden Muskel auf\nSchläge trainierte!"},
+  "ita": {"name": "Torso campione", "description": "Il più giovane campione ha forgiato\nquesto corpo allenando ogni\nmuscolo a colpire!"}
+ },
+ "body/strongmans_body": {
+  "eng": {"name": "Strongman's Body", "description": "The young champion's resolve surges\nthrough every muscle and breaks all\nlimits!"},
+  "spa": {"name": "Torso titán", "description": "¡La voluntad del joven campeón\nrecorre cada músculo y supera todo\nlímite!"},
+  "fre": {"name": "Torse Colosse", "description": "La volonté du jeune champion anime\nchaque muscle et brise toutes les\nlimites !"},
+  "ger": {"name": "Titanen-Torso", "description": "Der Wille des jungen Meisters\ndurchströmt jeden Muskel und\nsprengt alle Grenzen!"},
+  "ita": {"name": "Torso titano", "description": "La tenacia del giovane campione\nscorre in ogni muscolo e supera\nogni limite!"}
+ },
+ "head/sgt_frog_mask": {
+  "eng": {"name": "Sgt. Frog Mask", "description": "You look just like Sgt. Frog!\nWelcome to the Keron Army, recruit!"},
+  "spa": {"name": "Máscara Keroro", "description": "¡Eres igual que el sargento Keroro!\n¡Bienvenido al ejército de Keron,\nrecluta!"},
+  "fre": {"name": "Masque Keroro", "description": "Le portrait du sergent Keroro !\nBienvenue dans l'armée de Keron,\nrecrue !"},
+  "ger": {"name": "Keroro-Maske", "description": "Du siehst aus wie Sergeant Keroro!\nWillkommen in der Armee von Keron,\nRekrut!"},
+  "ita": {"name": "Maschera Keroro", "description": "Sei la copia del sergente Keroro!\nBenvenuto nell'esercito di Keron,\nrecluta!"}
+ },
+ "head/captain_hat_j": {
+  "eng": {"name": "Captain Hat J", "description": "A fearless captain swore to fight\nwith honor under this crest."},
+  "spa": {"name": "Sombrero capitán J", "description": "Un capitán intrépido juró luchar con\nhonor bajo este emblema."},
+  "fre": {"name": "Chapeau Capitaine J", "description": "Un capitaine sans peur a juré de se\nbattre avec honneur sous cet\nemblème."},
+  "ger": {"name": "Kapitän-Hut J", "description": "Unter diesem Wappen schwor ein\nfurchtloser Kapitän, ehrenhaft zu\nkämpfen."},
+  "ita": {"name": "Cappello capitano J", "description": "Un capitano impavido giurò di\nbattersi con onore sotto questo\nstemma."}
+ },
+ "head/captain_roger_j": {
+  "eng": {"name": "Captain Roger J", "description": "Through stormy seas the captain\nguided a new generation to the New\nWorld."},
+  "spa": {"name": "Calavera capitán J", "description": "Entre tormentas, el capitán guio a la\nnueva generación hasta el Nuevo\nMundo."},
+  "fre": {"name": "Crâne Capitaine J", "description": "À travers les tempêtes, le capitaine\na guidé la relève vers le Nouveau\nMonde."},
+  "ger": {"name": "Kapitän-Schädel J", "description": "Durch stürmische See führte der\nKapitän eine neue Generation in die\nNeue Welt."},
+  "ita": {"name": "Teschio capitano J", "description": "Tra le tempeste il capitano guidò\nuna nuova generazione verso il\nNuovo Mondo."}
+ },
+ "head/zodias_helm": {
+  "eng": {"name": "Zodias Helm", "description": "Devotees of the celestial spirits\nwove each strand by hand."},
+  "spa": {"name": "Yelmo Zodias", "description": "Los fieles de los espíritus\ncelestiales tejieron cada hebra a\nmano."},
+  "fre": {"name": "Heaume Zodias", "description": "Les fidèles des esprits célestes en\nont tissé chaque fil à la main."},
+  "ger": {"name": "Zodias-Helm", "description": "Verehrer der Sternengeister\nflochten jeden Faden von Hand."},
+  "ita": {"name": "Elmo Zodias", "description": "I devoti degli spiriti stellari ne\nhanno intrecciato a mano ogni filo."}
+ },
+ "head/zodias_cap": {
+  "eng": {"name": "Zodias Cap", "description": "Each stitch holds a prayer to the\ncelestial spirits."},
+  "spa": {"name": "Gorra Zodias", "description": "Cada puntada encierra una plegaria\na los espíritus celestiales."},
+  "fre": {"name": "Calot Zodias", "description": "Chaque point de broderie est une\nprière aux esprits célestes."},
+  "ger": {"name": "Zodias-Kappe", "description": "Jeder Stich der Stickerei birgt ein\nGebet an die Sternengeister."},
+  "ita": {"name": "Copricapo Zodias", "description": "Ogni punto del ricamo custodisce\nuna preghiera agli spiriti stellari."}
+ },
+ "head/legend_hat_j": {
+  "eng": {"name": "Legend Hat J", "description": "The pirate's tale won't end until he\nsees the ends of the earth."},
+  "spa": {"name": "Sombrero leyenda J", "description": "La leyenda del pirata solo acabará\ncuando vea el fin del mundo."},
+  "fre": {"name": "Chapeau Légende J", "description": "La légende du pirate durera jusqu'à\nce qu'il voie le bout du monde."},
+  "ger": {"name": "Legenden-Hut J", "description": "Die Sage des Piraten endet erst,\nwenn er das Ende der Welt erblickt."},
+  "ita": {"name": "Cappello leggenda J", "description": "La leggenda del pirata finirà solo\nquando vedrà i confini del mondo."}
+ },
+ "head/legend_roger_j": {
+  "eng": {"name": "Legend Roger J", "description": "A pirate's hat that gives explorers\nthe courage to sail to the ends of\nthe earth."},
+  "spa": {"name": "Calavera leyenda J", "description": "Este sombrero pirata infunde valor\npara navegar hasta el fin del mundo."},
+  "fre": {"name": "Crâne Légende J", "description": "Ce chapeau de pirate donne le\ncourage de voguer jusqu'au bout\ndu monde."},
+  "ger": {"name": "Legenden-Schädel J", "description": "Dieser Piratenhut macht Mut zur\nFahrt ans Ende der Welt."},
+  "ita": {"name": "Teschio leggenda J", "description": "Questo cappello da pirata dà il\ncoraggio di salpare per i confini del\nmondo."}
+ },
+ "head/bristling_mane": {
+  "eng": {"name": "Bristling Mane", "description": "All living things tremble when this\nlion's mane stirs in the wind."},
+  "spa": {"name": "Melena suprema", "description": "Todo ser vivo tiembla cuando el\nviento agita esta melena de león."},
+  "fre": {"name": "Crinière suprême", "description": "Tout être vivant tremble quand le\nvent agite cette crinière de lion."},
+  "ger": {"name": "Ultimative Mähne", "description": "Alles Leben zittert, sobald sich\ndiese Löwenmähne im Wind regt."},
+  "ita": {"name": "Chioma suprema", "description": "Ogni creatura trema quando il vento\nscuote questa criniera leonina."}
+ },
+ "head/terrifying_mane": {
+  "eng": {"name": "Terrifying Mane", "description": "One look at that bristling hair and\nevery instinct tells you who's\nstrongest."},
+  "spa": {"name": "Cresta suprema", "description": "Al ver ese pelo de punta, el instinto\nte dice quién es el más fuerte."},
+  "fre": {"name": "Crête suprême", "description": "À la vue de ces cheveux dressés,\nl'instinct vous dit qui est le plus\nfort."},
+  "ger": {"name": "Ultimativer Schopf", "description": "Ein Blick auf das gesträubte Haar\nund dein Instinkt sagt dir, wer der\nStärkste ist."},
+  "ita": {"name": "Cresta suprema", "description": "Basta vedere quei capelli ritti e\nl'istinto ti dice chi è il più forte."}
+ },
+ "head/treason_king_hat_j": {
+  "eng": {"name": "Treason King Hat J", "description": "A pirate wore this hat the day he\ncried, \"Rise up! It's time to rebel!\""},
+  "spa": {"name": "Sombrero rey rebelde J", "description": "El pirata llevaba este sombrero al\ngritar: \"¡En pie! ¡Hora de rebelarse!\"."},
+  "fre": {"name": "Chapeau Roi rebelle J", "description": "Le pirate portait ce chapeau en\ncriant : \"Debout ! L'heure de la\nrévolte a sonné !\""},
+  "ger": {"name": "Rebellenkönig-Hut J", "description": "Diesen Hut trug der Pirat, als er\nrief: \"Steht auf! Die Zeit der\nRebellion ist da!\""},
+  "ita": {"name": "Cappello re ribelle J", "description": "Il pirata portava questo cappello al\ngrido di \"In piedi! È ora di\nribellarsi!\""}
+ },
+ "head/treason_king_roger_j": {
+  "eng": {"name": "Treason King Roger J", "description": "\"Ready to change the world?\" A\nsingle sharp eye peers from under\nthe brim."},
+  "spa": {"name": "Calavera rey rebelde J", "description": "\"¿Listo para cambiar el mundo?\" Un\nojo penetrante te observa bajo el\nala del sombrero."},
+  "fre": {"name": "Crâne Roi rebelle J", "description": "\"Prêt à changer le monde ?\" Un seul\nœil vous scrute sous le bord du\nchapeau."},
+  "ger": {"name": "Rebellenkönig-Auge J", "description": "\"Bereit, die Welt zu ändern?\" Ein\neinziges waches Auge späht unter\nder Krempe hervor."},
+  "ita": {"name": "Teschio re ribelle J", "description": "\"Vuoi cambiare il mondo?\" Un solo\nocchio acuto ti scruta da sotto la\ntesa."}
+ },
+ "head/champions_hair": {
+  "eng": {"name": "Champion's Hair", "description": "The young champion's hard head\nholds a thousand ways to outwit a\nfoe!"},
+  "spa": {"name": "Pelo campeón", "description": "¡En la dura cabeza del joven\ncampeón caben mil formas de burlar\nal rival!"},
+  "fre": {"name": "Cheveux Champion", "description": "La tête dure du jeune champion\nrenferme mille façons de déjouer\nses rivaux !"},
+  "ger": {"name": "Champion-Frisur", "description": "Im Dickschädel des jungen Meisters\nstecken tausend Tricks für jeden\nGegner!"},
+  "ita": {"name": "Capelli campione", "description": "La testa dura del giovane campione\ncela mille modi per beffare il rivale!"}
+ },
+ "head/strongmans_hair": {
+  "eng": {"name": "Strongman's Hair", "description": "The young champion can summon the\nfocus of a desperate fight at will!"},
+  "spa": {"name": "Pelo titán", "description": "¡El joven campeón puede\nconcentrarse a voluntad como si se\njugara la vida!"},
+  "fre": {"name": "Cheveux Colosse", "description": "Le jeune champion retrouve à\nvolonté la concentration des\ncombats désespérés !"},
+  "ger": {"name": "Titanen-Frisur", "description": "Der junge Meister kann sich\njederzeit so konzentrieren, als\nginge es um sein Leben!"},
+  "ita": {"name": "Capelli titano", "description": "Il giovane campione si concentra a\npiacere come se avesse la vita in\ngioco!"}
+ },
+ "legs/captain_boots_j": {
+  "eng": {"name": "Captain Boots J", "description": "The captain made history with every\nstep he took into the unknown."},
+  "spa": {"name": "Botas capitán J", "description": "Con cada paso hacia lo\ndesconocido, el capitán hizo\nhistoria."},
+  "fre": {"name": "Bottes Capitaine J", "description": "À chaque pas vers l'inconnu, le\ncapitaine écrivait l'histoire."},
+  "ger": {"name": "Kapitän-Stiefel J", "description": "Mit jedem Schritt ins Unbekannte\nschrieb der Kapitän Geschichte."},
+  "ita": {"name": "Stivali capitano J", "description": "A ogni passo verso l'ignoto il\ncapitano scriveva la storia."}
+ },
+ "legs/captain_pants_j": {
+  "eng": {"name": "Captain Pants J", "description": "One free stride launched the\nadventure of a lifetime."},
+  "spa": {"name": "Pantalón capitán J", "description": "Un paso en libertad dio comienzo a\nla aventura de toda una vida."},
+  "fre": {"name": "Pantalon Capitaine J", "description": "Un pas en liberté a suffi pour\nlancer l'aventure de toute une vie."},
+  "ger": {"name": "Kapitän-Hose J", "description": "Ein freier Schritt war der Auftakt\nzum Abenteuer seines Lebens."},
+  "ita": {"name": "Pantaloni capitano J", "description": "Un passo in libertà diede inizio\nall'avventura di una vita."}
+ },
+ "legs/zodias_greaves": {
+  "eng": {"name": "Zodias Greaves", "description": "In a flash of starlight the wearer\nvanishes from the enemy's sight."},
+  "spa": {"name": "Grebas Zodias", "description": "Un destello estelar oculta a quien\nlas lleva de la vista del enemigo."},
+  "fre": {"name": "Grèves Zodias", "description": "Dans un éclat d'étoile, le porteur\ndisparaît aux yeux de son ennemi."},
+  "ger": {"name": "Zodias-Beinschienen", "description": "Ein Aufblitzen von Sternenlicht\nlässt den Träger vor dem Gegner\nverschwinden."},
+  "ita": {"name": "Gambali Zodias", "description": "Un lampo di luce stellare sottrae chi\nli indossa allo sguardo del nemico."}
+ },
+ "legs/zodias_leggings": {
+  "eng": {"name": "Zodias Leggings", "description": "The cloth shimmers like a sea of\nstars and pulses with powerful\nmagic."},
+  "spa": {"name": "Calzas Zodias", "description": "La tela brilla como un mar de\nestrellas y palpita con una magia\npoderosa."},
+  "fre": {"name": "Cuissardes Zodias", "description": "L'étoffe scintille comme un océan\nd'étoiles et vibre d'une puissante\nmagie."},
+  "ger": {"name": "Zodias-Beinlinge", "description": "Der Stoff schimmert wie ein\nSternenmeer und pulsiert vor\nmächtiger Magie."},
+  "ita": {"name": "Leggings Zodias", "description": "La stoffa scintilla come un mare di\nstelle e pulsa di potente magia."}
+ },
+ "legs/legend_boots_j": {
+  "eng": {"name": "Legend Boots J", "description": "At journey's end, these boots took\nthe first step of a new voyage."},
+  "spa": {"name": "Botas leyenda J", "description": "Al final del viaje, estas botas\ndieron el primer paso del siguiente."},
+  "fre": {"name": "Bottes Légende J", "description": "Au terme du voyage, ces bottes ont\nfait le premier pas du suivant."},
+  "ger": {"name": "Legenden-Stiefel J", "description": "Am Ziel einer Reise machten diese\nStiefel den ersten Schritt der\nnächsten."},
+  "ita": {"name": "Stivali leggenda J", "description": "Alla fine del viaggio questi stivali\nmossero il primo passo del\nsuccessivo."}
+ },
+ "legs/legend_pants_j": {
+  "eng": {"name": "Legend Pants J", "description": "A pirate's courage and hope spur\nthose who venture where none have\ngone."},
+  "spa": {"name": "Pantalón leyenda J", "description": "El valor y la esperanza del pirata\nimpulsan a quien abre nuevos\ncaminos."},
+  "fre": {"name": "Pantalon Légende J", "description": "Le courage et l'espoir du pirate\nportent ceux qui osent ouvrir de\nnouvelles voies."},
+  "ger": {"name": "Legenden-Hose J", "description": "Mut und Hoffnung des Piraten\ntreiben alle an, die Neuland\nbetreten."},
+  "ita": {"name": "Pantaloni leggenda J", "description": "Il coraggio e la speranza del pirata\nspronano chi si avventura su vie\ninesplorate."}
+ },
+ "legs/booyah_jeans_male": {
+  "eng": {"name": "Booyah Jeans", "description": "These jeans bear the scars of a\nhundred brawls. They're good for a\nhundred more."},
+  "spa": {"name": "Vaqueros de Boya", "description": "Estos vaqueros llevan las marcas\nde cien peleas. Aguantarán otras\ncien."},
+  "fre": {"name": "Jean de Boya", "description": "Ce jean porte les marques de cent\nbagarres. Il en supportera cent\nautres."},
+  "ger": {"name": "Boya-Jeans", "description": "Diese Jeans trägt die Spuren von\nhundert Kämpfen. Sie hält noch\nhundert aus."},
+  "ita": {"name": "Jeans di Boya", "description": "Questi jeans portano i segni di\ncento risse. Ne reggeranno altre\ncento."}
+ },
+ "legs/booyah_denim_male": {
+  "eng": {"name": "Booyah Denim", "description": "This battle-scarred denim makes you\nfeel like you've sprouted wings."},
+  "spa": {"name": "Tejanos de Boya", "description": "Estos tejanos curtidos en mil peleas\nte harán sentir que tienes alas."},
+  "fre": {"name": "Denim de Boya", "description": "Ce denim marqué par les combats\nvous donne des ailes."},
+  "ger": {"name": "Boya-Denim", "description": "Dieser kampferprobte Denim\nverleiht dir Flügel."},
+  "ita": {"name": "Denim di Boya", "description": "Questo denim segnato da mille lotte\nti fa sentire le ali ai piedi."}
+ },
+ "legs/ultimate_pleats": {
+  "eng": {"name": "Ultimate Pleats", "description": "Plain folds let powerful legs move\nfreely from defense to attack."},
+  "spa": {"name": "Hakama supremo", "description": "Sus sencillos pliegues dan libertad\na las piernas para pasar de\ndefensa a ataque."},
+  "fre": {"name": "Hakama suprême", "description": "Ses plis simples laissent les jambes\npasser librement de la garde à\nl'attaque."},
+  "ger": {"name": "Ultimativer Hakama", "description": "Schlichte Falten lassen kräftige\nBeine frei von Abwehr zu Angriff\nwechseln."},
+  "ita": {"name": "Hakama supremo", "description": "Le semplici pieghe lasciano le gambe\nlibere di passare dalla difesa\nall'attacco."}
+ },
+ "legs/ultimate_walkers": {
+  "eng": {"name": "Ultimate Walkers", "description": "These rough trousers withstand\nkicks of unimaginable power."},
+  "spa": {"name": "Pantalón supremo", "description": "Este tosco pantalón resiste patadas\nde una potencia inimaginable."},
+  "fre": {"name": "Pantalon suprême", "description": "Ce pantalon rustique résiste à des\ncoups de pied d'une puissance\ninouïe."},
+  "ger": {"name": "Ultimative Hose", "description": "Diese derbe Hose hält Tritten von\nunvorstellbarer Kraft stand."},
+  "ita": {"name": "Pantaloni supremi", "description": "Questi rozzi pantaloni reggono calci\ndi forza inimmaginabile."}
+ },
+ "legs/booyah_jeans_female": {
+  "eng": {"name": "Booyah Jeans", "description": "These jeans bear the scars of a\nhundred brawls. They're good for a\nhundred more."},
+  "spa": {"name": "Vaqueros de Boya", "description": "Estos vaqueros llevan las marcas\nde cien peleas. Aguantarán otras\ncien."},
+  "fre": {"name": "Jean de Boya", "description": "Ce jean porte les marques de cent\nbagarres. Il en supportera cent\nautres."},
+  "ger": {"name": "Boya-Jeans", "description": "Diese Jeans trägt die Spuren von\nhundert Kämpfen. Sie hält noch\nhundert aus."},
+  "ita": {"name": "Jeans di Boya", "description": "Questi jeans portano i segni di\ncento risse. Ne reggeranno altre\ncento."}
+ },
+ "legs/booyah_denim_female": {
+  "eng": {"name": "Booyah Denim", "description": "This battle-scarred denim makes you\nfeel like you've sprouted wings."},
+  "spa": {"name": "Tejanos de Boya", "description": "Estos tejanos curtidos en mil peleas\nte harán sentir que tienes alas."},
+  "fre": {"name": "Denim de Boya", "description": "Ce denim marqué par les combats\nvous donne des ailes."},
+  "ger": {"name": "Boya-Denim", "description": "Dieser kampferprobte Denim\nverleiht dir Flügel."},
+  "ita": {"name": "Denim di Boya", "description": "Questo denim segnato da mille lotte\nti fa sentire le ali ai piedi."}
+ },
+ "legs/treason_king_boots_j": {
+  "eng": {"name": "Treason King Boots J", "description": "A pirate wore these boots to return\nstolen treasure to the poor."},
+  "spa": {"name": "Botas rey rebelde J", "description": "Con estas botas, un pirata devolvió\na los pobres los tesoros robados."},
+  "fre": {"name": "Bottes Roi rebelle J", "description": "Avec ces bottes, un pirate a rendu\naux pauvres les trésors volés."},
+  "ger": {"name": "Rebellenkönig-Schuh J", "description": "In diesen Stiefeln brachte ein Pirat\nden Armen ihre gestohlenen\nSchätze zurück."},
+  "ita": {"name": "Stivali re ribelle J", "description": "Con questi stivali un pirata restituì\nai poveri i tesori rubati."}
+ },
+ "legs/treason_king_pants_j": {
+  "eng": {"name": "Treason King Pants J", "description": "\"Chase that dream with me!\" A lifetime\non the road wore these pants thin."},
+  "spa": {"name": "Pantalón rey rebelde J", "description": "\"¡Persigue ese sueño conmigo!\"\nToda una vida de viajes gastó la\ntela."},
+  "fre": {"name": "Pantalon Roi rebelle J", "description": "\"Poursuis ce rêve avec moi !\" Une\nvie sur les routes a usé ce\npantalon."},
+  "ger": {"name": "Rebellenkönig-Hose J", "description": "\"Jage mit mir diesem Traum nach!\"\nEin Leben auf Reisen wetzte die\nHose ab."},
+  "ita": {"name": "Pantaloni re ribelle J", "description": "\"Insegui quel sogno con me!\" Una\nvita in viaggio ha logorato questi\npantaloni."}
+ },
+ "legs/champions_shorts": {
+  "eng": {"name": "Champion's Shorts", "description": "The young champion's hunger for a\nfight rises from the soles of his feet!"},
+  "spa": {"name": "Calzón campeón", "description": "¡Las ganas de luchar del joven\ncampeón nacen en la planta de sus\npies!"},
+  "fre": {"name": "Short Champion", "description": "La soif de combat du jeune\nchampion monte de la plante de ses\npieds !"},
+  "ger": {"name": "Champion-Shorts", "description": "Die Kampflust des jungen Meisters\nsteigt aus seinen Fußsohlen auf!"},
+  "ita": {"name": "Calzoncini campione", "description": "La voglia di lottare del giovane\ncampione sale dalla pianta dei piedi!"}
+ },
+ "legs/strongmans_shorts": {
+  "eng": {"name": "Strongman's Shorts", "description": "The young champion sprints faster\nthan the eye can follow!"},
+  "spa": {"name": "Calzón titán", "description": "¡El joven campeón corre tan rápido\nque la vista no logra seguirlo!"},
+  "fre": {"name": "Short Colosse", "description": "Le jeune champion file si vite que\nl'œil ne peut le suivre !"},
+  "ger": {"name": "Titanen-Shorts", "description": "Der junge Meister rennt schneller,\nals das Auge ihm folgen kann!"},
+  "ita": {"name": "Calzoncini titano", "description": "Il giovane campione scatta così\nveloce che l'occhio non riesce a\nseguirlo!"}
+ },
+ "waist/captain_coil_j": {
+  "eng": {"name": "Captain Coil J", "description": "In a clash of equals the captain\nrose to stand alone at the top."},
+  "spa": {"name": "Faja capitán J", "description": "En un duelo entre iguales, el\ncapitán se alzó hasta la cima en\nsolitario."},
+  "fre": {"name": "Tassette Capitaine J", "description": "Dans un duel à forces égales, le\ncapitaine s'est hissé seul au\nsommet."},
+  "ger": {"name": "Kapitän-Gurt J", "description": "Im Kampf zweier ebenbürtiger\nRivalen erklomm der Kapitän allein\nden Gipfel."},
+  "ita": {"name": "Falda capitano J", "description": "In uno scontro tra pari il capitano\nconquistò da solo la vetta."}
+ },
+ "waist/captain_skirt_j": {
+  "eng": {"name": "Captain Skirt J", "description": "Inherit the captain's proud spirit.\nStand by your friends and stay true\nto love."},
+  "spa": {"name": "Falda capitán J", "description": "Hereda el orgullo del capitán.\nProtege a tus amigos y sé fiel a tu\namor."},
+  "fre": {"name": "Jupe Capitaine J", "description": "Héritez de la fierté du capitaine.\nDéfendez vos amis et restez fidèle\nà votre amour."},
+  "ger": {"name": "Kapitän-Rock J", "description": "Erbe den Stolz des Kapitäns. Steh\ndeinen Freunden bei und bleib\ndeiner Liebe treu."},
+  "ita": {"name": "Gonna capitano J", "description": "Eredita la fierezza del capitano.\nDifendi gli amici e resta fedele al\ntuo amore."}
+ },
+ "waist/zodias_coil": {
+  "eng": {"name": "Zodias Coil", "description": "The layers of cloth form an intricate\nmagic circle all on their own."},
+  "spa": {"name": "Faja Zodias", "description": "Las capas de tela forman por sí\nsolas un complejo círculo mágico."},
+  "fre": {"name": "Tassette Zodias", "description": "Les couches de tissu forment à\nelles seules un cercle magique\ncomplexe."},
+  "ger": {"name": "Zodias-Hüftring", "description": "Die Stofflagen bilden ganz von\nselbst einen kunstvollen\nZauberkreis."},
+  "ita": {"name": "Falda Zodias", "description": "Gli strati di tessuto formano da soli\nun complesso cerchio magico."}
+ },
+ "waist/zodias_coat": {
+  "eng": {"name": "Zodias Coat", "description": "The patterns on this cloth make\nweaving spells a breeze."},
+  "spa": {"name": "Faldón Zodias", "description": "Los dibujos de la tela facilitan la\ntarea de tejer hechizos."},
+  "fre": {"name": "Taille Zodias", "description": "Les motifs de cette étoffe facilitent\nle tissage des sorts."},
+  "ger": {"name": "Zodias-Rock", "description": "Mit den Mustern auf diesem Stoff\nlassen sich mühelos Zauber weben."},
+  "ita": {"name": "Gonnellino Zodias", "description": "I motivi sulla stoffa rendono facile\nintrecciare incantesimi."}
+ },
+ "waist/legend_coil_j": {
+  "eng": {"name": "Legend Coil J", "description": "The sight of the pirate striding\nahead drew a generation in his\nwake."},
+  "spa": {"name": "Faja leyenda J", "description": "Al ver al pirata abrir camino, toda\nuna generación siguió su estela."},
+  "fre": {"name": "Tassette Légende J", "description": "À voir le pirate ouvrir la voie,\ntoute une génération a suivi son\nsillage."},
+  "ger": {"name": "Legenden-Gurt J", "description": "Der Anblick des voranschreitenden\nPiraten zog eine Generation in\nseinen Bann."},
+  "ita": {"name": "Falda leggenda J", "description": "Vedendo il pirata aprire la via, una\ngenerazione intera ne seguì la\nscia."}
+ },
+ "waist/legend_skirt_j": {
+  "eng": {"name": "Legend Skirt J", "description": "A pirate's skirt fit for a leader who\nwins by staying one step ahead."},
+  "spa": {"name": "Falda leyenda J", "description": "Falda de pirata digna de quien\nvence por ir siempre un paso por\ndelante."},
+  "fre": {"name": "Jupe Légende J", "description": "Cette jupe de pirate sied à qui\nl'emporte en gardant un coup\nd'avance."},
+  "ger": {"name": "Legenden-Rock J", "description": "Ein Piratenrock für Anführer, die\nsiegen, weil sie stets einen Schritt\nvoraus sind."},
+  "ita": {"name": "Gonna leggenda J", "description": "Una gonna da pirata per chi vince\nrestando sempre un passo avanti."}
+ },
+ "waist/booyah_belt_male": {
+  "eng": {"name": "Booyah Belt", "description": "Only the very strongest inherit the\nbelt with this legendary buckle."},
+  "spa": {"name": "Cinturón de Boya", "description": "Solo los más fuertes heredan el\ncinturón de la hebilla legendaria."},
+  "fre": {"name": "Ceinture de Boya", "description": "Seuls les plus forts héritent de la\nceinture à la boucle légendaire."},
+  "ger": {"name": "Boya-Gürtel", "description": "Nur die Stärksten erben den Gürtel\nmit dieser legendären Schnalle."},
+  "ita": {"name": "Cintura di Boya", "description": "Solo i più forti ereditano la cintura\ncon la fibbia leggendaria."}
+ },
+ "waist/booyah_buckle_male": {
+  "eng": {"name": "Booyah Buckle", "description": "This buckle passes from champion to\nchampion without losing its shine."},
+  "spa": {"name": "Hebilla de Boya", "description": "Esta hebilla pasa de campeón en\ncampeón sin perder su brillo."},
+  "fre": {"name": "Boucle de Boya", "description": "Cette boucle passe de champion en\nchampion sans perdre son éclat."},
+  "ger": {"name": "Boya-Schnalle", "description": "Diese Schnalle geht von Meister zu\nMeister, ohne ihren Glanz zu\nverlieren."},
+  "ita": {"name": "Fibbia di Boya", "description": "Questa fibbia passa di campione in\ncampione senza perdere la sua\nlucentezza."}
+ },
+ "waist/booyah_belt_female": {
+  "eng": {"name": "Booyah Belt", "description": "Only the very strongest inherit the\nbelt with this legendary buckle."},
+  "spa": {"name": "Cinturón de Boya", "description": "Solo los más fuertes heredan el\ncinturón de la hebilla legendaria."},
+  "fre": {"name": "Ceinture de Boya", "description": "Seuls les plus forts héritent de la\nceinture à la boucle légendaire."},
+  "ger": {"name": "Boya-Gürtel", "description": "Nur die Stärksten erben den Gürtel\nmit dieser legendären Schnalle."},
+  "ita": {"name": "Cintura di Boya", "description": "Solo i più forti ereditano la cintura\ncon la fibbia leggendaria."}
+ },
+ "waist/booyah_buckle_female": {
+  "eng": {"name": "Booyah Buckle", "description": "This buckle passes from champion to\nchampion without losing its shine."},
+  "spa": {"name": "Hebilla de Boya", "description": "Esta hebilla pasa de campeón en\ncampeón sin perder su brillo."},
+  "fre": {"name": "Boucle de Boya", "description": "Cette boucle passe de champion en\nchampion sans perdre son éclat."},
+  "ger": {"name": "Boya-Schnalle", "description": "Diese Schnalle geht von Meister zu\nMeister, ohne ihren Glanz zu\nverlieren."},
+  "ita": {"name": "Fibbia di Boya", "description": "Questa fibbia passa di campione in\ncampione senza perdere la sua\nlucentezza."}
+ },
+ "waist/treason_king_coil_j": {
+  "eng": {"name": "Treason King Coil J", "description": "\"Want the glory? Aim for me!\" The\npirate wore bright colors to draw\nfire."},
+  "spa": {"name": "Faja rey rebelde J", "description": "\"¿Buscas la gloria? ¡Apunta aquí!\"\nEl pirata vestía colores vivos para\nservir de cebo."},
+  "fre": {"name": "Tassette Roi rebelle J", "description": "\"Tu veux la gloire ? Vise-moi !\" Le\npirate portait des couleurs vives\npour attirer les tirs."},
+  "ger": {"name": "Rebellenkönig-Gurt J", "description": "\"Du willst Ruhm? Ziele auf mich!\" Mit\ngrellen Farben zog der Pirat das\nFeuer auf sich."},
+  "ita": {"name": "Falda re ribelle J", "description": "\"Vuoi la gloria? Mira a me!\" Il pirata\nvestiva colori accesi per attirare i\ncolpi."}
+ },
+ "waist/treason_king_skirt_j": {
+  "eng": {"name": "Treason King Skirt J", "description": "\"I live and die at sea!\" Dressed in\nthis finery, a pirate ruled the\nwaves."},
+  "spa": {"name": "Falda rey rebelde J", "description": "\"¡Vivo y muero en el mar!\" Con\nestas galas, un pirata dominó las\nolas."},
+  "fre": {"name": "Jupe Roi rebelle J", "description": "\"Je vis et je meurs en mer !\" Dans\nces atours, un pirate régnait sur\nles flots."},
+  "ger": {"name": "Rebellenkönig-Rock J", "description": "\"Auf See lebe und sterbe ich!\" In\nstolzem Gewand bezwang ein Pirat\ndie Meere."},
+  "ita": {"name": "Gonna re ribelle J", "description": "\"Vivo e muoio in mare!\" Con queste\nvesti un pirata dominò le onde."}
+ },
+ "waist/champions_belt_male": {
+  "eng": {"name": "Champion's Belt", "description": "The arena's youngest champion won\nthis gold belt in a fight beyond\nbelief!"},
+  "spa": {"name": "Cinturón campeón", "description": "¡El campeón más joven de la arena\nganó este cinturón de oro en un\nduelo increíble!"},
+  "fre": {"name": "Ceinture Champion", "description": "Le benjamin de l'arène a gagné\ncette ceinture d'or au terme d'un\ncombat inouï !"},
+  "ger": {"name": "Champion-Gürtel", "description": "Der jüngste Meister der Arena\nerrang diesen Goldgürtel in einem\nunglaublichen Kampf!"},
+  "ita": {"name": "Cintura campione", "description": "Il più giovane campione dell'arena\nvinse questa cintura d'oro in un\nduello incredibile!"}
+ },
+ "waist/champions_belt_female": {
+  "eng": {"name": "Champion's Belt", "description": "The arena's youngest champion won\nthis gold belt in a fight beyond\nbelief!"},
+  "spa": {"name": "Cinturón campeón", "description": "¡El campeón más joven de la arena\nganó este cinturón de oro en un\nduelo increíble!"},
+  "fre": {"name": "Ceinture Champion", "description": "Le benjamin de l'arène a gagné\ncette ceinture d'or au terme d'un\ncombat inouï !"},
+  "ger": {"name": "Champion-Gürtel", "description": "Der jüngste Meister der Arena\nerrang diesen Goldgürtel in einem\nunglaublichen Kampf!"},
+  "ita": {"name": "Cintura campione", "description": "Il più giovane campione dell'arena\nvinse questa cintura d'oro in un\nduello incredibile!"}
+ },
+ "waist/strongmans_belt_male": {
+  "eng": {"name": "Strongman's Belt", "description": "Only a fighter who survived\ncountless brushes with death can\nclaim this belt!"},
+  "spa": {"name": "Cinturón titán", "description": "¡Solo quien ha burlado a la muerte\nmil veces puede reclamar este\ncinturón!"},
+  "fre": {"name": "Ceinture Colosse", "description": "Il faut avoir frôlé la mort mille fois\npour prétendre à cette ceinture !"},
+  "ger": {"name": "Titanen-Gürtel", "description": "Nur wer dem Tod tausendmal\nentkam, darf diesen Gürtel tragen!"},
+  "ita": {"name": "Cintura titano", "description": "Solo chi ha sfiorato la morte mille\nvolte può reclamare questa cintura!"}
+ },
+ "waist/strongmans_belt_female": {
+  "eng": {"name": "Strongman's Belt", "description": "Only a fighter who survived\ncountless brushes with death can\nclaim this belt!"},
+  "spa": {"name": "Cinturón titán", "description": "¡Solo quien ha burlado a la muerte\nmil veces puede reclamar este\ncinturón!"},
+  "fre": {"name": "Ceinture Colosse", "description": "Il faut avoir frôlé la mort mille fois\npour prétendre à cette ceinture !"},
+  "ger": {"name": "Titanen-Gürtel", "description": "Nur wer dem Tod tausendmal\nentkam, darf diesen Gürtel tragen!"},
+  "ita": {"name": "Cintura titano", "description": "Solo chi ha sfiorato la morte mille\nvolte può reclamare questa cintura!"}
+ },
+ "item/jump_barrel_bomb": {
+  "eng": {"name": "JUMP Barrel Bomb", "description": "Only JUMP quests award this\npirate bomb. It shoots high into\nthe sky!"},
+  "spa": {"name": "Bomba barril JUMP", "description": "¡Solo las misiones JUMP dan esta\ngran bomba pirata que sale\ndisparada al cielo!"},
+  "fre": {"name": "Bombe baril JUMP", "description": "Seules les quêtes JUMP offrent\ncette grosse bombe pirate qui\nfuse vers le ciel !"},
+  "ger": {"name": "JUMP-Fassbombe", "description": "Diese große Piratenbombe\nschießt gen Himmel. Es gibt sie\nnur bei JUMP-Quests!"},
+  "ita": {"name": "Bomba botte JUMP", "description": "Solo le missioni JUMP danno\nquesta grande bomba pirata che\nschizza in cielo!"}
+ },
+ "item/treasure_ticket_j": {
+  "eng": {"name": "Treasure Ticket J", "description": "A skull marks this ticket. It bears\nplans for a famous pirate's\nweapon."},
+  "spa": {"name": "Ticket tesoro J", "description": "Ticket con una calavera y los\nplanos del arma de un célebre\npirata."},
+  "fre": {"name": "Ticket Trésor J", "description": "Un crâne orne ce ticket qui porte\nles plans de l'arme d'un célèbre\npirate."},
+  "ger": {"name": "Schatz-Schein J", "description": "Ein Totenkopf ziert den Schein\nmit dem Bauplan der Waffe eines\nberühmten Piraten."},
+  "ita": {"name": "Buono tesoro J", "description": "Un teschio orna il buono con il\nprogetto dell'arma di un famoso\npirata."}
+ },
+ "item/50_belly_w_poster": {
+  "eng": {"name": "50 Belly W. Poster", "description": "The Straw Hats' pet? This proud\nreindeer doctor dreams of curing\nevery disease."},
+  "spa": {"name": "Cartel de 50 berris", "description": "¿La mascota de los Sombrero de\nPaja? Este reno es médico y\nbusca la cura universal."},
+  "fre": {"name": "Avis de 50 berrys", "description": "La mascotte du Chapeau de\npaille ? Ce renne médecin rêve de\nguérir tous les maux."},
+  "ger": {"name": "50-Berry-Steckbrief", "description": "Das Haustier der Strohhüte?\nDieser Rentierarzt träumt von\neinem Allheilmittel."},
+  "ita": {"name": "Taglia da 50 berry", "description": "La mascotte di Cappello di\npaglia? Questo medico renna\nsogna di curare ogni male."}
+ },
+ "item/keron_star": {
+  "eng": {"name": "Keron Star", "description": "A Keron commander's badge. The\narmy keeps its strange powers\ntop secret."},
+  "spa": {"name": "Estrella de Keron", "description": "Insignia de mando de Keron. Sus\nextraños poderes son alto\nsecreto militar."},
+  "fre": {"name": "Étoile de Keron", "description": "Insigne de commandant de Keron.\nSes pouvoirs étranges sont un\nsecret militaire."},
+  "ger": {"name": "Keron-Stern", "description": "Abzeichen eines\nKeron-Kommandanten. Seine\nseltsame Macht ist streng geheim."},
+  "ita": {"name": "Stella di Keron", "description": "Distintivo di comando di Keron. I\nsuoi strani poteri sono un segreto\nmilitare."}
+ },
+ "item/magazine_ticket": {
+  "eng": {"name": "Magazine Ticket", "description": "You answered Magazine's call. We\nsalute your strength and pride,\nhunter!"},
+  "spa": {"name": "Ticket Magazine", "description": "Has cumplido el encargo de\nMagazine. ¡Honramos tu fuerza y\norgullo, cazador!"},
+  "fre": {"name": "Ticket Magazine", "description": "Mission de Magazine accomplie !\nNous saluons votre force et\nvotre fierté !"},
+  "ger": {"name": "Magazine-Schein", "description": "Du bist dem Ruf von Magazine\ngefolgt. Wir ehren deine Stärke\nund deinen Stolz!"},
+  "ita": {"name": "Buono Magazine", "description": "Hai risposto alla chiamata di\nMagazine. Onore alla tua forza e\nal tuo orgoglio!"}
+ },
+ "item/armament_invitation": {
+  "eng": {"name": "Armament Invitation", "description": "An invitation to join the Front of\nArmament. Armor plans are etched\non it."},
+  "spa": {"name": "Invitación al Frente", "description": "Invitación al Frente Armado. Lleva\ngrabados los planos de una\narmadura."},
+  "fre": {"name": "Invitation au Front", "description": "Une invitation à rejoindre le Front\nde l'Armement. Des plans d'armure\ny sont gravés."},
+  "ger": {"name": "Armament-Einladung", "description": "Einladung zur Aufnahme bei\nArmament mit eingraviertem\nBauplan für eine Rüstung."},
+  "ita": {"name": "Invito al Fronte", "description": "Un invito a entrare nel Fronte\nArmato. Vi è inciso il progetto di\nun'armatura."}
+ },
+ "item/famitsu_ticket": {
+  "eng": {"name": "Famitsu Ticket", "description": "Used to forge a special Famitsu\nweapon. What's \"Gabas\" doing in\nthe corner?"},
+  "spa": {"name": "Ticket Famitsu", "description": "Para forjar un arma especial de\nFamitsu. ¿Por qué pone \"Gabas\"\nen la esquina?"},
+  "fre": {"name": "Ticket Famitsu", "description": "Pour forger une arme spéciale de\nFamitsu. Pourquoi ce mot \"Gabas\"\ndans le coin ?"},
+  "ger": {"name": "Famitsu-Schein", "description": "Für eine Spezialwaffe von\nFamitsu. Warum steht da \"Gabas\"\nin der Ecke?"},
+  "ita": {"name": "Buono Famitsu", "description": "Serve a forgiare un'arma di\nFamitsu. Perché c'è scritto\n\"Gabas\" nell'angolo?"}
+ },
+ "item/ancient_demon_fang": {
+  "eng": {"name": "Ancient Demon Fang", "description": "Only a heart as strong as\nInuyasha's can wield this fang\nagainst demons."},
+  "spa": {"name": "Colmillo demoníaco", "description": "Solo un corazón fuerte como el\nde Inuyasha puede usar este\ncolmillo contra demonios."},
+  "fre": {"name": "Croc de démon ancien", "description": "Seul un cœur aussi fort que celui\nd'Inuyasha peut manier ce croc\ncontre les démons."},
+  "ger": {"name": "Alter Dämonenzahn", "description": "Nur ein Herz so stark wie das\nvon Inu Yasha kann den Zahn\ngegen Dämonen führen."},
+  "ita": {"name": "Zanna demone antico", "description": "Solo un cuore forte come quello\ndi Inuyasha può usare la zanna\ncontro i demoni."}
+ },
+ "item/pirate_ticket_j": {
+  "eng": {"name": "Pirate Ticket J", "description": "A JUMP prize depicting the\ncaptain who ruled the seven seas\nand his trusty sword."},
+  "spa": {"name": "Ticket pirata J", "description": "Premio JUMP con la imagen del\ncapitán que dominó los siete\nmares y su fiel espada."},
+  "fre": {"name": "Ticket Pirate J", "description": "Prix JUMP à l'effigie du maître\ndes sept mers et de sa fidèle\népée."},
+  "ger": {"name": "Piraten-Schein J", "description": "JUMP-Preis mit dem Bild des\nHerrn der sieben Meere und\nseines treuen Schwerts."},
+  "ita": {"name": "Buono pirata J", "description": "Premio JUMP con il ritratto del\nsignore dei sette mari e della sua\nfedele spada."}
+ },
+ "item/legend_anchor_j": {
+  "eng": {"name": "Legend Anchor J", "description": "A JUMP prize. Wherever this\nanchor fell, a pirate legend was\nborn."},
+  "spa": {"name": "Ancla leyenda J", "description": "Premio JUMP. Donde caía esta\nancla nacía una leyenda pirata."},
+  "fre": {"name": "Ancre Légende J", "description": "Prix JUMP. Partout où tombait\ncette ancre naissait une légende\npirate."},
+  "ger": {"name": "Legenden-Anker J", "description": "Ein JUMP-Preis. Wo dieser Anker\nfiel, entstand eine Piratensage."},
+  "ita": {"name": "Ancora leggenda J", "description": "Premio JUMP. Ovunque calasse\nquesta ancora nasceva una\nleggenda pirata."}
+ },
+ "item/legend_pirate_hat_j": {
+  "eng": {"name": "Legend Pirate Hat J", "description": "A JUMP prize. This white hat\nbelonged to the captain who\nruled the seas."},
+  "spa": {"name": "Sombrero leyenda J", "description": "Premio JUMP. El capitán que\ndominó los mares llevó este\nsombrero blanco."},
+  "fre": {"name": "Chapeau Légende J", "description": "Prix JUMP. Ce chapeau blanc\nappartenait au capitaine qui\nrégnait sur les mers."},
+  "ger": {"name": "Legenden-Piratenhut J", "description": "JUMP-Preis. Dieser weiße Hut\ngehörte dem Kapitän, der die\nMeere beherrschte."},
+  "ita": {"name": "Cappello leggenda J", "description": "Premio JUMP. Il cappello bianco\ndel capitano che dominò i mari."}
+ },
+ "item/100m_wanted_poster": {
+  "eng": {"name": "100m+ Wanted Poster", "description": "One dreams of being king of the\npirates. The other aims to be the\nbest swordsman."},
+  "spa": {"name": "Cartel de 100 M o más", "description": "Uno sueña con ser el rey de los\npiratas. El otro aspira a ser el\nmejor espadachín."},
+  "fre": {"name": "Avis de 100 M et plus", "description": "L'un rêve de devenir roi des\npirates. L'autre veut être le\nmeilleur sabreur."},
+  "ger": {"name": "100-Mio.-Steckbrief", "description": "Einer will König der Piraten\nwerden, der andere der beste\nSchwertkämpfer."},
+  "ita": {"name": "Taglia da 100 M e più", "description": "Uno sogna di diventare re dei\npirati. L'altro vuole essere il\nmiglior spadaccino."}
+ },
+ "item/wanted_poster": {
+  "eng": {"name": "Wanted Poster", "description": "Wanted in the New World: a\nbrilliant navigator and the king\nof snipers."},
+  "spa": {"name": "Cartel de recompensa", "description": "Se busca en el Nuevo Mundo a\nuna navegante genial y al rey de\nlos tiradores."},
+  "fre": {"name": "Avis de recherche", "description": "On recherche dans le Nouveau\nMonde une navigatrice de génie\net le roi des tireurs."},
+  "ger": {"name": "Steckbrief", "description": "In der Neuen Welt gesucht: eine\ngeniale Navigatorin und der\nKönig der Schützen."},
+  "ita": {"name": "Manifesto di taglia", "description": "Ricercati nel Nuovo Mondo: una\nnavigatrice geniale e il re dei\ncecchini."}
+ },
+ "item/pluto_stardust": {
+  "eng": {"name": "Pluto Stardust", "description": "A meteor shard that cuts through\nendless night. Used for special\nMagazine gear."},
+  "spa": {"name": "Polvo de Plutón", "description": "Fragmento de meteoro que rasga\nla noche eterna. Sirve para crear\nequipo de Magazine."},
+  "fre": {"name": "Poussière de Pluton", "description": "Un éclat de météore qui fend la\nnuit éternelle. Sert à forger\nl'équipement Magazine."},
+  "ger": {"name": "Pluto-Sternenstaub", "description": "Ein Meteorstück, das die ewige\nNacht teilt. Für\nSpezialausrüstung von Magazine."},
+  "ita": {"name": "Polvere di Plutone", "description": "Frammento di meteora che\nsquarcia la notte eterna. Per\nl'equipaggiamento Magazine."}
+ },
+ "item/suzurans_proof": {
+  "eng": {"name": "Suzuran's Proof", "description": "Only Suzuran's strongest earns\nthis badge. A legend starts here!"},
+  "spa": {"name": "Emblema de Suzuran", "description": "Solo el más fuerte de Suzuran\ngana este emblema. ¡Aquí nace\nuna leyenda!"},
+  "fre": {"name": "Emblème de Suzuran", "description": "Seul le plus fort de Suzuran\nmérite cet emblème. Ici naît une\nlégende !"},
+  "ger": {"name": "Suzuran-Abzeichen", "description": "Nur der Stärkste von Suzuran\nverdient dieses Zeichen. Hier\nbeginnt eine Legende!"},
+  "ita": {"name": "Emblema di Suzuran", "description": "Solo il più forte di Suzuran merita\nquesto emblema. Qui nasce una\nleggenda!"}
+ },
+ "item/strongest_proof": {
+  "eng": {"name": "Strongest Proof", "description": "The strongest man on earth left\nthis cloth branded with a demon's\nface."},
+  "spa": {"name": "Prueba de fuerza", "description": "El hombre más fuerte del mundo\ndejó esta tela marcada con la\ncara de un demonio."},
+  "fre": {"name": "Preuve de force", "description": "L'homme le plus fort du monde a\nlaissé ce tissu marqué d'un\nvisage de démon."},
+  "ger": {"name": "Stärkebeweis", "description": "Der stärkste Mann der Welt\nhinterließ den Stoff mit der\neingebrannten Dämonenfratze."},
+  "ita": {"name": "Prova di forza", "description": "L'uomo più forte del mondo lasciò\nquesta stoffa col volto di un\ndemone impresso a fuoco."}
+ },
+ "item/chivalrous_artwork": {
+  "eng": {"name": "Chivalrous Artwork", "description": "A gambler died standing guard\nover a child he hid from bandits\nunder a bell."},
+  "spa": {"name": "Retrato de honor", "description": "Un tahúr murió de pie al proteger\nde unos bandidos a un niño\noculto bajo una campana."},
+  "fre": {"name": "Portrait d'honneur", "description": "Un parieur est mort debout en\ndéfendant un enfant caché des\nbandits sous une cloche."},
+  "ger": {"name": "Bild der Ehre", "description": "Ein Spieler verbarg ein Kind\nunter einer Glocke. Er starb\naufrecht im Kampf gegen Räuber."},
+  "ita": {"name": "Ritratto d'onore", "description": "Un giocatore d'azzardo morì in\npiedi per difendere dai briganti\nun bimbo sotto una campana."}
+ },
+ "item/emblem_ticket": {
+  "eng": {"name": "Emblem Ticket", "description": "Used to forge a special Famitsu\nweapon. What's \"Gabas\" doing in\nthe corner?"},
+  "spa": {"name": "Ticket emblema", "description": "Para forjar un arma especial de\nFamitsu. ¿Por qué pone \"Gabas\"\nen la esquina?"},
+  "fre": {"name": "Ticket Emblème", "description": "Pour forger une arme spéciale de\nFamitsu. Pourquoi ce mot \"Gabas\"\ndans le coin ?"},
+  "ger": {"name": "Emblem-Schein", "description": "Für eine Spezialwaffe von\nFamitsu. Warum steht da \"Gabas\"\nin der Ecke?"},
+  "ita": {"name": "Buono emblema", "description": "Serve a forgiare un'arma di\nFamitsu. Perché c'è scritto\n\"Gabas\" nell'angolo?"}
+ },
+ "item/sunday_ticket": {
+  "eng": {"name": "Sunday Ticket", "description": "You fulfilled Sunday's request.\nWe salute your wisdom and valor!"},
+  "spa": {"name": "Ticket Sunday", "description": "Has cumplido el encargo de\nSunday. ¡Honramos tu ingenio y tu\nvalor!"},
+  "fre": {"name": "Ticket Sunday", "description": "Mission de Sunday accomplie !\nHonneur à votre sagesse et à\nvotre bravoure !"},
+  "ger": {"name": "Sunday-Schein", "description": "Du hast Sundays Auftrag erfüllt.\nWir ehren deine Weisheit und\ndeinen Mut!"},
+  "ita": {"name": "Buono Sunday", "description": "Hai esaudito la richiesta di\nSunday. Onore alla tua saggezza\ne al tuo valore!"}
+ },
+ "item/ezono_ticket": {
+  "eng": {"name": "Ezono Ticket", "description": "This ticket holds memories of\nschool days spent learning\namong animals and fields."},
+  "spa": {"name": "Ticket Ezono", "description": "Este ticket guarda recuerdos de\ndías de clase entre campos y\nanimales."},
+  "fre": {"name": "Ticket Ezono", "description": "Ce ticket rappelle les jours\nd'école passés à apprendre entre\nchamps et animaux."},
+  "ger": {"name": "Ezono-Schein", "description": "Dieser Schein weckt Erinnerungen\nan Schultage zwischen Tieren und\nFeldern."},
+  "ita": {"name": "Buono Ezono", "description": "Il buono racchiude i ricordi dei\ngiorni di scuola tra campi e\nanimali."}
+ },
+ "item/corocoro_ticket": {
+  "eng": {"name": "CoroCoro Ticket", "description": "The Coro Dragon on this ticket\nbrings dreams to children\neverywhere."},
+  "spa": {"name": "Ticket CoroCoro", "description": "El dragón Coro de este ticket\nlleva sueños a los niños de todo\nel mundo."},
+  "fre": {"name": "Ticket CoroCoro", "description": "Le dragon Coro sur ce ticket\napporte des rêves aux enfants\ndu monde entier."},
+  "ger": {"name": "CoroCoro-Schein", "description": "Der Coro-Drache auf dem Schein\nbringt Kindern in aller Welt\nTräume."},
+  "ita": {"name": "Buono CoroCoro", "description": "Il drago Coro sul buono porta\nsogni ai bambini di tutto il mondo."}
+ },
+ "item/dengeki_ticket": {
+  "eng": {"name": "Dengeki Ticket", "description": "Thanks for joining the event!\nCheck out Dengeki's gaming\nmagazines!"},
+  "spa": {"name": "Ticket Dengeki", "description": "¡Gracias por participar! ¡No te\npierdas las revistas de\nvideojuegos de Dengeki!"},
+  "fre": {"name": "Ticket Dengeki", "description": "Merci d'avoir participé !\nRetrouvez les magazines de jeux\nvidéo de Dengeki !"},
+  "ger": {"name": "Dengeki-Schein", "description": "Danke fürs Mitmachen! Schau dir\nauch die Spielemagazine von\nDengeki an!"},
+  "ita": {"name": "Buono Dengeki", "description": "Grazie di aver partecipato! Leggi\nle riviste di videogiochi di\nDengeki!"}
+ },
+ "item/dengeki_ticket_g": {
+  "eng": {"name": "Dengeki Ticket G", "description": "Did you enjoy the event? Come\nfight by my side again! - Polytan"},
+  "spa": {"name": "Ticket Dengeki G", "description": "¿Te gustó el evento? ¡Vuelve a\nluchar a mi lado! - Polytan"},
+  "fre": {"name": "Ticket Dengeki G", "description": "L'événement t'a plu ? Reviens te\nbattre à mes côtés ! - Polytan"},
+  "ger": {"name": "Dengeki-Schein G", "description": "Hat dir das Event gefallen? Kämpf\nbald wieder an meiner Seite!\n- Polytan"},
+  "ita": {"name": "Buono Dengeki G", "description": "Ti è piaciuto l'evento? Torna a\ncombattere al mio fianco!\n- Polytan"}
+ },
+ "item/capcom_mh_sp_issue": {
+  "eng": {"name": "Capcom MH Sp. Issue", "description": "Game news and manga galore!\nThis issue puts Palicoes in the\nspotlight."},
+  "spa": {"name": "Especial MH Capcom", "description": "¡Noticias y manga a montones!\nEste número está dedicado a los\ncamaradas."},
+  "fre": {"name": "Hors-série MH Capcom", "description": "Des jeux et des mangas à foison !\nCe numéro met les camarades à\nl'honneur."},
+  "ger": {"name": "Capcom-MH-Sonderheft", "description": "Spielenews und Manga satt! In\ndiesem Heft stehen die\nKameraden im Rampenlicht."},
+  "ita": {"name": "Speciale MH Capcom", "description": "Novità sui giochi e tanti manga! In\nquesto numero i compagni sono\nprotagonisti."}
+ },
+ "item/conviction_ticket_j": {
+  "eng": {"name": "Conviction Ticket J", "description": "A pirate's glaive plans. He fired\nbirds like bullets to punish the\nguilty."},
+  "spa": {"name": "Ticket juicio J", "description": "Planos del glaive insecto de un\npirata que disparaba aves como\nbalas para hacer justicia."},
+  "fre": {"name": "Ticket Jugement J", "description": "Plan d'insectoglaive d'un pirate\nqui tirait des oiseaux sur les\ncoupables."},
+  "ger": {"name": "Urteils-Schein J", "description": "Insektenglefenplan eines Piraten,\nder Vögel wie Kugeln auf die\nSchuldigen schoss."},
+  "ita": {"name": "Buono giudizio J", "description": "Progetto del falcione insetto di\nun pirata che lanciava uccelli sui\ncolpevoli."}
+ },
+ "item/treason_ticket_j": {
+  "eng": {"name": "Treason Ticket J", "description": "A JUMP prize bearing the portrait\nof the most rebellious captain in\nhistory."},
+  "spa": {"name": "Ticket rebelión J", "description": "Premio JUMP con el retrato del\ncapitán más rebelde de la\nhistoria."},
+  "fre": {"name": "Ticket Révolte J", "description": "Un prix JUMP orné du portrait du\ncapitaine le plus rebelle de\nl'histoire."},
+  "ger": {"name": "Rebellen-Schein J", "description": "JUMP-Preis mit dem Bild des\nrebellischsten Kapitäns der\nGeschichte."},
+  "ita": {"name": "Buono rivolta J", "description": "Premio JUMP con il ritratto del\ncapitano più ribelle della storia."}
+ },
+ "item/famitsu_coupon": {
+  "eng": {"name": "Famitsu Coupon", "description": "Used to forge a special Famitsu\nweapon. What's \"Gabas\" doing in\nthe corner?"},
+  "spa": {"name": "Cupón Famitsu", "description": "Para forjar un arma especial de\nFamitsu. ¿Por qué pone \"Gabas\"\nen la esquina?"},
+  "fre": {"name": "Coupon Famitsu", "description": "Pour forger une arme spéciale de\nFamitsu. Pourquoi ce mot \"Gabas\"\ndans le coin ?"},
+  "ger": {"name": "Famitsu-Coupon", "description": "Für eine Spezialwaffe von\nFamitsu. Warum steht da \"Gabas\"\nin der Ecke?"},
+  "ita": {"name": "Coupon Famitsu", "description": "Serve a forgiare un'arma di\nFamitsu. Perché c'è scritto\n\"Gabas\" nell'angolo?"}
+ },
+ "item/balbadd_royal_sword": {
+  "eng": {"name": "Balbadd Royal Sword", "description": "The king's heirloom sword houses\nthe Djinn of Austerity and\nCourtesy."},
+  "spa": {"name": "Espada real Balbadd", "description": "La espada heredada del rey\nalberga al genio del rigor y la\ncortesía."},
+  "fre": {"name": "Épée royale de Balbadd", "description": "L'épée héritée du roi abrite le\ndjinn de la rigueur et de la\ncourtoisie."},
+  "ger": {"name": "Königsklinge Balbadd", "description": "Im Schwert des Königs wohnt der\nDschinn der Strenge und\nHöflichkeit."},
+  "ita": {"name": "Spada reale di Balbadd", "description": "La spada ereditata dal re ospita\nil genio del rigore e della\ncortesia."}
+ },
+ "item/solomons_wisdom": {
+  "eng": {"name": "Solomon's Wisdom", "description": "Those who learn the truth of the\nworld can call forth the great\nRukh."},
+  "spa": {"name": "Sabiduría de Salomón", "description": "Quien descubre la verdad del\nmundo puede invocar al gran\nRukh."},
+  "fre": {"name": "Sagesse de Salomon", "description": "Qui découvre la vérité du monde\npeut invoquer le grand Rukh."},
+  "ger": {"name": "Salomons Weisheit", "description": "Wer die Wahrheit der Welt kennt,\nkann den großen Rukh rufen."},
+  "ita": {"name": "Saggezza di Salomone", "description": "Chi scopre la verità del mondo\npuò evocare il grande Rukh."}
+ },
+ "item/dengeki_coupon": {
+  "eng": {"name": "Dengeki Coupon", "description": "Had fun at the Dengeki event?\nHere's a little something to\nremember it by!"},
+  "spa": {"name": "Cupón Dengeki", "description": "¿Te divertiste en el evento de\nDengeki? ¡Aquí tienes un\nrecuerdo!"},
+  "fre": {"name": "Coupon Dengeki", "description": "L'événement Dengeki vous a plu ?\nVoici un petit souvenir !"},
+  "ger": {"name": "Dengeki-Coupon", "description": "Hat dir das Dengeki-Event\ngefallen? Hier ist ein kleines\nAndenken!"},
+  "ita": {"name": "Coupon Dengeki", "description": "Ti sei divertito all'evento\nDengeki? Ecco un piccolo\nricordo!"}
+ },
+ "item/bakis_training_manual": {
+  "eng": {"name": "Baki's Training Manual", "description": "Proof of the power won by\npushing past a giant and\nreaching the very limit!"},
+  "spa": {"name": "Manual de Baki", "description": "¡Prueba del poder de quien\nsuperó a un gigante y llegó al\nlímite!"},
+  "fre": {"name": "Manuel de Baki", "description": "Preuve du pouvoir acquis en\nsurpassant un géant et en allant\njusqu'à l'ultime limite !"},
+  "ger": {"name": "Bakis Handbuch", "description": "Wer einen Riesen übertrifft und\nans Limit geht, erringt dieses\nZeichen der Kraft."},
+  "ita": {"name": "Manuale di Baki", "description": "Prova del potere di chi ha\nsuperato un gigante e raggiunto\nil limite!"}
+ },
+ "item/proof_of_baki": {
+  "eng": {"name": "Proof of Baki", "description": "The arena champion makes every\nrival's best moves his own!"},
+  "spa": {"name": "Emblema de Baki", "description": "¡El campeón de la arena hace\nsuyas las mejores técnicas de\ncada rival!"},
+  "fre": {"name": "Emblème de Baki", "description": "Le champion de l'arène fait siens\nles meilleurs coups de chaque\nadversaire !"},
+  "ger": {"name": "Bakis Zeichen", "description": "Der Meister der Arena macht sich\ndie besten Tricks jedes Gegners\nzu eigen!"},
+  "ita": {"name": "Emblema di Baki", "description": "Il campione dell'arena fa sue le\ntecniche migliori di ogni rivale!"}
+ },
+ "item/sinners_wanted_poster": {
+  "eng": {"name": "Sinner's W. Poster", "description": "The captain of the Seven Deadly\nSins stands accused of plotting a\ncoup."},
+  "spa": {"name": "Cartel del pecador", "description": "Se acusa al capitán de los Siete\nPecados Capitales de conspirar\ncontra el reino."},
+  "fre": {"name": "Avis du pécheur", "description": "Le chef des Seven Deadly Sins\nest accusé d'avoir comploté\ncontre le royaume."},
+  "ger": {"name": "Sünder-Steckbrief", "description": "Dem Anführer der Seven Deadly\nSins wird ein Umsturzversuch\nvorgeworfen."},
+  "ita": {"name": "Taglia del peccatore", "description": "Il capitano dei Sette Peccati\nCapitali è accusato di aver\ntramato contro il regno."}
+ },
+ "palico_body/f_pirate_vest_j": {
+  "eng": {"name": "F Pirate Vest J", "description": "A legendary pirate cat sailed\nsafely in this sturdy vest, treasure\nchest and all."},
+  "spa": {"name": "Chaleco pirata F J", "description": "Un gato pirata surcó los mares con\neste chaleco tan resistente. ¡Cofre\nincluido!"},
+  "fre": {"name": "Gilet Pirate F J", "description": "Un chat pirate naviguait à l'abri\ndans ce gilet solide, coffre au\ntrésor compris."},
+  "ger": {"name": "F Piraten-Weste J", "description": "Diese robuste Weste mit\nSchatztruhe schützte eine\nPiratenkatze auf See."},
+  "ita": {"name": "Gilet pirata F J", "description": "Questo gilet robusto con tanto di\nforziere proteggeva un gatto\npirata in mare."}
+ },
+ "palico_body/f_legendary_suit_j": {
+  "eng": {"name": "F Legendary Suit J", "description": "You swiped that wheel from the\nharbor, didn't you? Take it back\nthis instant!"},
+  "spa": {"name": "Traje leyenda F J", "description": "Robaste ese timón en el puerto,\n¿verdad? ¡Devuélvelo ahora mismo!"},
+  "fre": {"name": "Tenue Légende F J", "description": "Tu as chipé cette barre au\nport, hein ? Rapporte-la tout de\nsuite !"},
+  "ger": {"name": "F Legenden-Anzug J", "description": "Du hast das Steuerrad im Hafen\ngeklaut, was? Bring es sofort\nzurück!"},
+  "ita": {"name": "Abito leggenda F J", "description": "Hai rubato quel timone al porto,\nvero? Riportalo subito indietro!"}
+ },
+ "palico_body/f_chopper_guise": {
+  "eng": {"name": "F Chopper Guise", "description": "Dress as a pirate crew's doctor.\nCall him a pet and the fur will fly!"},
+  "spa": {"name": "Disfraz Chopper F", "description": "Vístete de médico pirata. ¡Si lo\nllamas mascota, volarán pelos!"},
+  "fre": {"name": "Tenue Chopper F", "description": "Jouez au médecin de bord des\npirates. Gare à qui le prend\npour une mascotte !"},
+  "ger": {"name": "F Chopper-Kostüm", "description": "Werde Schiffsarzt bei den\nPiraten. Nenn ihn Haustier und\nes fliegen die Fetzen!"},
+  "ita": {"name": "Abito Chopper F", "description": "Vestiti da medico di bordo dei\npirati. Guai a chiamarlo mascotte!"}
+ },
+ "palico_body/f_detective_suit_base": {
+  "eng": {"name": "F Detective Suit", "description": "Any Palico can crack a case in this\nsuit. Voice changer sold\nseparately."},
+  "spa": {"name": "Traje detective F", "description": "Con este traje tu camarada\nresolverá cualquier caso. No\nincluye modulador de voz."},
+  "fre": {"name": "Tenue Détective F", "description": "Votre camarade résoudra toute\nénigme dans cette tenue.\nModulateur vocal non inclus."},
+  "ger": {"name": "F Detektiv-Anzug", "description": "Damit löst dein Kamerad jeden\nFall. Ein Stimmverzerrer fehlt\nleider."},
+  "ita": {"name": "Abito detective F", "description": "Il tuo compagno risolverà ogni\nmistero. Il modulatore vocale non\nè incluso."}
+ },
+ "palico_body/f_grandpaw_d_guise": {
+  "eng": {"name": "F Grandpaw D Guise", "description": "Become the dangerous old man who\ntakes on every danger in the world!"},
+  "spa": {"name": "Traje abuelo D F", "description": "¡Conviértete en el peligroso abuelo\nque se enfrenta a todo peligro!"},
+  "fre": {"name": "Tenue Papy D F", "description": "Devenez le dangereux papy qui\nbrave tous les dangers du\nmonde !"},
+  "ger": {"name": "F Opa-D-Kostüm", "description": "Werde zum gefährlichen Opa, der\njeder Gefahr der Welt trotzt!"},
+  "ita": {"name": "Abito nonno D F", "description": "Diventa il pericoloso nonno che\nsfida ogni pericolo del mondo!"}
+ },
+ "palico_body/f_kapubon_guise": {
+  "eng": {"name": "F Kapubon Guise", "description": "Dress as Kapubon, the magazine\nmascot with a weakness for\nhamburgers."},
+  "spa": {"name": "Disfraz Kapubon F", "description": "Vístete de Kapubon, la mascota de\nla revista que adora las\nhamburguesas."},
+  "fre": {"name": "Tenue Kapubon F", "description": "Incarnez Kapubon, la mascotte\ndu magazine qui raffole des\nhamburgers."},
+  "ger": {"name": "F Kapubon-Kostüm", "description": "Verkleide dich als Kapubon, das\nMaskottchen mit der Schwäche\nfür Hamburger."},
+  "ita": {"name": "Abito Kapubon F", "description": "Vestiti da Kapubon, la mascotte\ndella rivista che va matta per gli\nhamburger."}
+ },
+ "palico_body/f_buccaneer_vest_j": {
+  "eng": {"name": "F Buccaneer Vest J", "description": "A legendary pirate cat sailed\nsafely in this sturdy vest, treasure\nchest and all."},
+  "spa": {"name": "Chaleco bucanero F J", "description": "Un gato pirata surcó los mares con\neste chaleco tan resistente. ¡Cofre\nincluido!"},
+  "fre": {"name": "Gilet Corsaire F J", "description": "Un chat pirate naviguait à l'abri\ndans ce gilet solide, coffre au\ntrésor compris."},
+  "ger": {"name": "F Korsaren-Weste J", "description": "Diese robuste Weste mit\nSchatztruhe schützte eine\nPiratenkatze auf See."},
+  "ita": {"name": "Gilet corsaro F J", "description": "Questo gilet robusto con tanto di\nforziere proteggeva un gatto\npirata in mare."}
+ },
+ "palico_body/f_king_suit_j": {
+  "eng": {"name": "F King Suit J", "description": "You swiped that wheel from the\nharbor, didn't you? Take it back\nthis instant!"},
+  "spa": {"name": "Traje rey F J", "description": "Robaste ese timón en el puerto,\n¿verdad? ¡Devuélvelo ahora mismo!"},
+  "fre": {"name": "Tenue Roi F J", "description": "Tu as chipé cette barre au\nport, hein ? Rapporte-la tout de\nsuite !"},
+  "ger": {"name": "F Königsanzug J", "description": "Du hast das Steuerrad im Hafen\ngeklaut, was? Bring es sofort\nzurück!"},
+  "ita": {"name": "Abito re F J", "description": "Hai rubato quel timone al porto,\nvero? Riportalo subito indietro!"}
+ },
+ "palico_body/f_chopper_guise_s": {
+  "eng": {"name": "F Chopper Guise S", "description": "Dress as a pirate crew's doctor.\nCall him a pet and the fur will fly!"},
+  "spa": {"name": "Disfraz Chopper F S", "description": "Vístete de médico pirata. ¡Si lo\nllamas mascota, volarán pelos!"},
+  "fre": {"name": "Tenue Chopper F S", "description": "Jouez au médecin de bord des\npirates. Gare à qui le prend\npour une mascotte !"},
+  "ger": {"name": "F Chopper-Kostüm S", "description": "Werde Schiffsarzt bei den\nPiraten. Nenn ihn Haustier und\nes fliegen die Fetzen!"},
+  "ita": {"name": "Abito Chopper F S", "description": "Vestiti da medico di bordo dei\npirati. Guai a chiamarlo mascotte!"}
+ },
+ "palico_body/f_detective_suit": {
+  "eng": {"name": "F Detective Suit S", "description": "Any Palico can crack a case in this\nsuit. Voice changer sold\nseparately."},
+  "spa": {"name": "Traje detective F S", "description": "Con este traje tu camarada\nresolverá cualquier caso. No\nincluye modulador de voz."},
+  "fre": {"name": "Tenue Détective F S", "description": "Votre camarade résoudra toute\nénigme dans cette tenue.\nModulateur vocal non inclus."},
+  "ger": {"name": "F Detektiv-Anzug S", "description": "Damit löst dein Kamerad jeden\nFall. Ein Stimmverzerrer fehlt\nleider."},
+  "ita": {"name": "Abito detective F S", "description": "Il tuo compagno risolverà ogni\nmistero. Il modulatore vocale non\nè incluso."}
+ },
+ "palico_body/f_grandpaw_d_guise_s": {
+  "eng": {"name": "F Grandpaw Guise S", "description": "Become the dangerous old man who\ntakes on every danger in the world!"},
+  "spa": {"name": "Traje abuelo D F S", "description": "¡Conviértete en el peligroso abuelo\nque se enfrenta a todo peligro!"},
+  "fre": {"name": "Tenue Papy D F S", "description": "Devenez le dangereux papy qui\nbrave tous les dangers du\nmonde !"},
+  "ger": {"name": "F Opa-D-Kostüm S", "description": "Werde zum gefährlichen Opa, der\njeder Gefahr der Welt trotzt!"},
+  "ita": {"name": "Abito nonno D F S", "description": "Diventa il pericoloso nonno che\nsfida ogni pericolo del mondo!"}
+ },
+ "palico_body/f_kapubon_guise_s": {
+  "eng": {"name": "F Kapubon Guise S", "description": "Dress as Kapubon, the magazine\nmascot with a weakness for\nhamburgers."},
+  "spa": {"name": "Disfraz Kapubon F S", "description": "Vístete de Kapubon, la mascota de\nla revista que adora las\nhamburguesas."},
+  "fre": {"name": "Tenue Kapubon F S", "description": "Incarnez Kapubon, la mascotte\ndu magazine qui raffole des\nhamburgers."},
+  "ger": {"name": "F Kapubon-Kostüm S", "description": "Verkleide dich als Kapubon, das\nMaskottchen mit der Schwäche\nfür Hamburger."},
+  "ita": {"name": "Abito Kapubon F S", "description": "Vestiti da Kapubon, la mascotte\ndella rivista che va matta per gli\nhamburger."}
+ },
+ "palico_body/f_greedy_bones_j": {
+  "eng": {"name": "F Greedy Bones J", "description": "Even death couldn't keep this\npirate's paws off the treasure!"},
+  "spa": {"name": "Huesos avaros F J", "description": "¡Ni la muerte pudo apartar las\nzarpas de este pirata del tesoro!"},
+  "fre": {"name": "Os cupides F J", "description": "Même la mort n'a pu faire lâcher\nle trésor aux pattes de ce\npirate !"},
+  "ger": {"name": "F Goldgier-Rippen J", "description": "Selbst im Tod ließ dieser Pirat\ndie Pfoten nicht vom Schatz!"},
+  "ita": {"name": "Ossa avide F J", "description": "Nemmeno la morte ha staccato le\nzampe di questo pirata dal\ntesoro!"}
+ },
+ "palico_head/f_pirate_bandanna_j": {
+  "eng": {"name": "F Pirate Bandanna J", "description": "This pirate cat's crimson bandanna\ngives you courage and a nose for\ntreasure."},
+  "spa": {"name": "Pañuelo pirata F J", "description": "El pañuelo rojo del gato pirata te\nda valor y olfato para los\ntesoros."},
+  "fre": {"name": "Bandana Pirate F J", "description": "Le bandana rouge du chat\npirate donne du courage et du\nflair pour les trésors."},
+  "ger": {"name": "F Piraten-Tuch J", "description": "Das rote Tuch der Piratenkatze\nschenkt Mut und einen Riecher\nfür Schätze."},
+  "ita": {"name": "Bandana pirata F J", "description": "La bandana rossa del gatto pirata\ndona coraggio e fiuto per i\ntesori."}
+ },
+ "palico_head/f_legendary_helm_j": {
+  "eng": {"name": "F Legendary Helm J", "description": "Steady as she goes! A cat who rules\nthe seven seas might just surprise\nyou."},
+  "spa": {"name": "Yelmo leyenda F J", "description": "¡Rumbo firme! Un gato que domina\nlos siete mares puede\nsorprenderte."},
+  "fre": {"name": "Heaume Légende F J", "description": "Garde le cap ! Un chat qui\nrègne sur les sept mers\npourrait te surprendre."},
+  "ger": {"name": "F Legenden-Helm J", "description": "Kurs halten! Eine Katze, die die\nsieben Meere beherrscht, kann\ndich überraschen."},
+  "ita": {"name": "Elmo leggenda F J", "description": "Avanti così! Un gatto che domina i\nsette mari potrebbe sorprenderti."}
+ },
+ "palico_head/f_detective_specs_base": {
+  "eng": {"name": "F Detective Specs", "description": "These lenses reveal the one truth.\nFelyne face, grown-up mind!"},
+  "spa": {"name": "Gafas detective F", "description": "Estas gafas revelan la única\nverdad. ¡Cara de Felyne y mente\nde adulto!"},
+  "fre": {"name": "Lunettes Détective F", "description": "Ces lunettes révèlent la seule\nvérité. Visage de Felyne, esprit\nd'adulte !"},
+  "ger": {"name": "F Detektiv-Brille", "description": "Diese Brille zeigt die einzige\nWahrheit. Felyne-Gesicht,\nVerstand eines Erwachsenen!"},
+  "ita": {"name": "Lenti detective F", "description": "Queste lenti rivelano la sola\nverità. Muso da Felyne, mente\nadulta!"}
+ },
+ "palico_head/f_buccaneer_bandanna_j": {
+  "eng": {"name": "F Buccaneer Scarf J", "description": "This pirate cat's crimson bandanna\ngives you courage and a nose for\ntreasure."},
+  "spa": {"name": "Pañuelo bucanero F J", "description": "El pañuelo rojo del gato pirata te\nda valor y olfato para los\ntesoros."},
+  "fre": {"name": "Bandana Corsaire F J", "description": "Le bandana rouge du chat\npirate donne du courage et du\nflair pour les trésors."},
+  "ger": {"name": "F Korsaren-Tuch J", "description": "Das rote Tuch der Piratenkatze\nschenkt Mut und einen Riecher\nfür Schätze."},
+  "ita": {"name": "Bandana corsaro F J", "description": "La bandana rossa del gatto pirata\ndona coraggio e fiuto per i\ntesori."}
+ },
+ "palico_head/f_king_helm_j": {
+  "eng": {"name": "F King Helm J", "description": "Steady as she goes! A cat who rules\nthe seven seas might just surprise\nyou."},
+  "spa": {"name": "Yelmo rey F J", "description": "¡Rumbo firme! Un gato que domina\nlos siete mares puede\nsorprenderte."},
+  "fre": {"name": "Heaume Roi F J", "description": "Garde le cap ! Un chat qui\nrègne sur les sept mers\npourrait te surprendre."},
+  "ger": {"name": "F Königshelm J", "description": "Kurs halten! Eine Katze, die die\nsieben Meere beherrscht, kann\ndich überraschen."},
+  "ita": {"name": "Elmo re F J", "description": "Avanti così! Un gatto che domina i\nsette mari potrebbe sorprenderti."}
+ },
+ "palico_head/f_detective_specs": {
+  "eng": {"name": "F Detective Specs S", "description": "These lenses reveal the one truth.\nFelyne face, grown-up mind!"},
+  "spa": {"name": "Gafas detective F S", "description": "Estas gafas revelan la única\nverdad. ¡Cara de Felyne y mente\nde adulto!"},
+  "fre": {"name": "Lunettes Détective F S", "description": "Ces lunettes révèlent la seule\nvérité. Visage de Felyne, esprit\nd'adulte !"},
+  "ger": {"name": "F Detektiv-Brille S", "description": "Diese Brille zeigt die einzige\nWahrheit. Felyne-Gesicht,\nVerstand eines Erwachsenen!"},
+  "ita": {"name": "Lenti detective F S", "description": "Queste lenti rivelano la sola\nverità. Muso da Felyne, mente\nadulta!"}
+ },
+ "palico_head/f_greedy_skull_j": {
+  "eng": {"name": "F Greedy Skull J", "description": "This golden pirate skull still roams\nthe seas in search of a fabled\ntreasure."},
+  "spa": {"name": "Cráneo avaro F J", "description": "La calavera de oro del pirata aún\nsurca los mares en busca de un\ntesoro de leyenda."},
+  "fre": {"name": "Crâne cupide F J", "description": "Ce crâne de pirate en or\nsillonne encore les mers en\nquête d'un trésor mythique."},
+  "ger": {"name": "F Goldgier-Schädel J", "description": "Dieser goldene Piratenschädel\nsucht auf See noch immer nach\neinem sagenhaften Schatz."},
+  "ita": {"name": "Teschio avido F J", "description": "Questo teschio pirata d'oro vaga\nancora per i mari in cerca di un\ntesoro leggendario."}
+ },
+ "palico_weapon/f_pirate_key_j": {
+  "eng": {"name": "F Pirate Key J", "description": "They say this pirate cat's golden\nkey opens the door to untold\nriches."},
+  "spa": {"name": "Llave pirata F J", "description": "Dicen que la llave dorada del\ngato pirata abre la puerta a\nriquezas sin fin."},
+  "fre": {"name": "Clé Pirate F J", "description": "La clé d'or du chat pirate\nouvrirait la porte de richesses\ninfinies."},
+  "ger": {"name": "F Piratenschlüssel J", "description": "Der goldene Schlüssel der\nPiratenkatze soll das Tor zu\nendlosen Schätzen öffnen."},
+  "ita": {"name": "Chiave pirata F J", "description": "Si dice che la chiave d'oro del\ngatto pirata apra la porta di\nricchezze infinite."}
+ },
+ "palico_weapon/f_legendary_glass_j": {
+  "eng": {"name": "F Legendary Glass J", "description": "Use a spyglass as a club and the\nworld looks cracked. Deep, huh?"},
+  "spa": {"name": "Catalejo leyenda F J", "description": "Usa un catalejo de porra y verás\nun mundo agrietado. Profundo,\n¿eh?"},
+  "fre": {"name": "Lunette Légende F J", "description": "Frappez avec une longue-vue et\nle monde semble fêlé. À méditer."},
+  "ger": {"name": "F Legenden-Glas J", "description": "Nimm ein Fernrohr als Keule und\ndie Welt bekommt Risse.\nTiefsinnig, was?"},
+  "ita": {"name": "Lente leggenda F J", "description": "Usa un cannocchiale come clava e\nil mondo sembrerà incrinato.\nProfondo, eh?"}
+ },
+ "palico_weapon/f_devil_sword": {
+  "eng": {"name": "F Devil Sword", "description": "Replica of the dark rival to the\nking's sword. Why do I want a\ndemon costume?"},
+  "spa": {"name": "Espada diabólica F", "description": "Réplica de la rival oscura de la\nespada del rey. ¿Por qué quiero\nvestirme de demonio?"},
+  "fre": {"name": "Épée du diable F", "description": "Copie de la sombre rivale de\nl'épée du roi. Si je me déguisais\nen démon ?"},
+  "ger": {"name": "F Teufelsschwert", "description": "Kopie des dunklen Rivalen des\nKönigsschwerts. Warum will ich\nein Dämonenkostüm?"},
+  "ita": {"name": "Spada diabolica F", "description": "Copia della rivale oscura della\nspada del re. Perché voglio\nvestirmi da demone?"}
+ },
+ "palico_weapon/f_twig": {
+  "eng": {"name": "F Twig", "description": "Just a twig I picked up. Took me\nall day to find one with the right\nheft!"},
+  "spa": {"name": "Ramita F", "description": "Es una rama que recogí por ahí.\n¡Tardé todo el día en dar con el\npeso justo!"},
+  "fre": {"name": "Brindille F", "description": "Une simple branche ramassée par\nterre. Il m'a fallu un jour pour\ntrouver le bon poids !"},
+  "ger": {"name": "F Zweig", "description": "Ein ganz normaler Zweig. Ich\nhab ewig nach einem mit dem\nrichtigen Gewicht gesucht!"},
+  "ita": {"name": "Ramoscello F", "description": "Un rametto raccolto per terra. Ci\nho messo un giorno a trovarne uno\ndel peso giusto!"}
+ },
+ "palico_weapon/f_grandpaw_danger": {
+  "eng": {"name": "F Grandpaw Danger", "description": "I invented the ultimate weapon! One\nwhack will floor the toughest\nmonster!"},
+  "spa": {"name": "Peligro abuelo D F", "description": "¡Inventé el arma definitiva! ¡De un\ngolpe tumba al monstruo más\nferoz!"},
+  "fre": {"name": "Danger Papy D F", "description": "J'ai inventé l'arme ultime ! Un coup\nsuffit à terrasser le pire monstre !"},
+  "ger": {"name": "F Opa-D-Gefahr", "description": "Ich hab die ultimative Waffe\nerfunden! Ein Hieb haut das\nstärkste Monster um!"},
+  "ita": {"name": "Pericolo nonno D F", "description": "Ho inventato l'arma definitiva! Un\ncolpo stende il mostro più feroce!"}
+ },
+ "palico_weapon/f_kapu_book": {
+  "eng": {"name": "F Kapu Book", "description": "Game news and manga based on hit\ngames pack this heavyweight\nmagazine!"},
+  "spa": {"name": "Revista Kapu F", "description": "¡Esta revista de peso rebosa de\nnoticias y manga de tus\nvideojuegos favoritos!"},
+  "fre": {"name": "Revue Kapu F", "description": "Ce poids lourd de la presse\nregorge de nouveautés et de\nmangas tirés de jeux à succès !"},
+  "ger": {"name": "F Kapu-Heft", "description": "Spielenews und Manga zu\nSpielehits machen dieses Heft\nzum Schwergewicht!"},
+  "ita": {"name": "Rivista Kapu F", "description": "Questa rivista di peso è piena di\nnovità e manga tratti dai giochi di\nsuccesso!"}
+ },
+ "palico_weapon/f_buccaneer_key_j": {
+  "eng": {"name": "F Buccaneer Key J", "description": "They say this pirate cat's golden\nkey opens the door to untold\nriches."},
+  "spa": {"name": "Llave bucanero F J", "description": "Dicen que la llave dorada del\ngato pirata abre la puerta a\nriquezas sin fin."},
+  "fre": {"name": "Clé Corsaire F J", "description": "La clé d'or du chat pirate\nouvrirait la porte de richesses\ninfinies."},
+  "ger": {"name": "F Korsaren-Schl. J", "description": "Der goldene Schlüssel der\nPiratenkatze soll das Tor zu\nendlosen Schätzen öffnen."},
+  "ita": {"name": "Chiave corsaro F J", "description": "Si dice che la chiave d'oro del\ngatto pirata apra la porta di\nricchezze infinite."}
+ },
+ "palico_weapon/f_cherry_twig": {
+  "eng": {"name": "F Cherry Twig", "description": "Just a twig I picked up. Took me\nall day to find one with the right\nheft!"},
+  "spa": {"name": "Ramita de cerezo F", "description": "Es una rama que recogí por ahí.\n¡Tardé todo el día en dar con el\npeso justo!"},
+  "fre": {"name": "Brin de cerisier F", "description": "Une simple branche ramassée par\nterre. Il m'a fallu un jour pour\ntrouver le bon poids !"},
+  "ger": {"name": "F Kirschzweig", "description": "Nur ein Zweig vom Boden. Ich\nhab ewig nach einem mit dem\nrichtigen Gewicht gesucht!"},
+  "ita": {"name": "Ramo di ciliegio F", "description": "Un rametto raccolto per terra. Ci\nho messo un giorno a trovarne uno\ndel peso giusto!"}
+ },
+ "palico_weapon/f_king_scope_j": {
+  "eng": {"name": "F King Scope J", "description": "Use a spyglass as a club and the\nworld looks cracked. Deep, huh?"},
+  "spa": {"name": "Catalejo rey F J", "description": "Usa un catalejo de porra y verás\nun mundo agrietado. Profundo,\n¿eh?"},
+  "fre": {"name": "Lunette Roi F J", "description": "Frappez avec une longue-vue et\nle monde semble fêlé. À méditer."},
+  "ger": {"name": "F Königsglas J", "description": "Nimm ein Fernrohr als Keule und\ndie Welt bekommt Risse.\nTiefsinnig, was?"},
+  "ita": {"name": "Lente re F J", "description": "Usa un cannocchiale come clava e\nil mondo sembrerà incrinato.\nProfondo, eh?"}
+ },
+ "palico_weapon/f_devil_sword_full_moon": {
+  "eng": {"name": "F Devil Sword: Moon", "description": "Replica of the dark rival to the\nking's sword. Why do I want a\ndemon costume?"},
+  "spa": {"name": "Luna diabólica F", "description": "Réplica de la rival oscura de la\nespada del rey. ¿Por qué quiero\nvestirme de demonio?"},
+  "fre": {"name": "Lune du diable F", "description": "Copie de la sombre rivale de\nl'épée du roi. Si je me déguisais\nen démon ?"},
+  "ger": {"name": "F Teufelsmond", "description": "Kopie des dunklen Rivalen des\nKönigsschwerts. Warum will ich\nein Dämonenkostüm?"},
+  "ita": {"name": "Luna diabolica F", "description": "Copia della rivale oscura della\nspada del re. Perché voglio\nvestirmi da demone?"}
+ },
+ "palico_weapon/f_super_grandpaw_danger": {
+  "eng": {"name": "F Grandpaw Peril+", "description": "I invented the ultimate weapon! One\nwhack will floor the toughest\nmonster!"},
+  "spa": {"name": "Riesgo abuelo D F", "description": "¡Inventé el arma definitiva! ¡De un\ngolpe tumba al monstruo más\nferoz!"},
+  "fre": {"name": "Péril Papy D F", "description": "J'ai inventé l'arme ultime ! Un coup\nsuffit à terrasser le pire monstre !"},
+  "ger": {"name": "F Opa-D-Schrecken", "description": "Ich hab die ultimative Waffe\nerfunden! Ein Hieb haut das\nstärkste Monster um!"},
+  "ita": {"name": "Terrore nonno D F", "description": "Ho inventato l'arma definitiva! Un\ncolpo stende il mostro più feroce!"}
+ },
+ "palico_weapon/f_kapu_book_sp_issue": {
+  "eng": {"name": "F Kapu Book Special", "description": "Game news and manga based on hit\ngames pack this heavyweight\nmagazine!"},
+  "spa": {"name": "Especial Kapu F", "description": "¡Esta revista de peso rebosa de\nnoticias y manga de tus\nvideojuegos favoritos!"},
+  "fre": {"name": "Spécial Kapu F", "description": "Ce poids lourd de la presse\nregorge de nouveautés et de\nmangas tirés de jeux à succès !"},
+  "ger": {"name": "F Kapu-Sonderheft", "description": "Spielenews und Manga zu\nSpielehits machen dieses Heft\nzum Schwergewicht!"},
+  "ita": {"name": "Speciale Kapu F", "description": "Questa rivista di peso è piena di\nnovità e manga tratti dai giochi di\nsuccesso!"}
+ },
+ "palico_weapon/f_greedy_hook_j": {
+  "eng": {"name": "F Greedy Hook J", "description": "This hook fished up a lost\ntreasure. It can reach behind the\nbookcase, too!"},
+  "spa": {"name": "Garfio avaro F J", "description": "Este garfio pescó un tesoro\nperdido. ¡También llega detrás de\nla estantería!"},
+  "fre": {"name": "Crochet cupide F J", "description": "Ce crochet a repêché un trésor\nperdu. Il passe aussi derrière la\nbibliothèque !"},
+  "ger": {"name": "F Goldgier-Haken J", "description": "Der Haken angelte einen\nverlorenen Schatz. Er kommt\nsogar hinters Regal!"},
+  "ita": {"name": "Uncino avido F J", "description": "L'uncino ha pescato un tesoro\nperduto. Arriva anche dietro la\nlibreria!"}
+ },
+ "bow/kabuto": {
+  "eng": {"name": "Kabuto", "description": "A pirate sniper's trusty weapon.\nNever miss and become a brave\nwarrior of the sea!"},
+  "spa": {"name": "Kabuto", "description": "Arma fiel de un tirador pirata. ¡Afina\nla puntería y sé un bravo guerrero\ndel mar!"},
+  "fre": {"name": "Kabuto", "description": "L'arme fidèle d'un tireur pirate.\nVisez juste pour devenir un brave\nguerrier des mers !"},
+  "ger": {"name": "Kabuto", "description": "Waffe eines Piratenschützen. Triff\njedes Ziel und werde ein tapferer\nKrieger der See!"},
+  "ita": {"name": "Kabuto", "description": "Arma fidata di un cecchino pirata.\nCentra ogni colpo e diventa un\nprode guerriero del mare!"}
+ },
+ "bow/black_kabuto": {
+  "eng": {"name": "Black Kabuto", "description": "A pirate sniper's trusty weapon.\nNever miss and become a brave\nwarrior of the sea!"},
+  "spa": {"name": "Kabuto negro", "description": "Arma fiel de un tirador pirata. ¡Afina\nla puntería y sé un bravo guerrero\ndel mar!"},
+  "fre": {"name": "Kabuto noir", "description": "L'arme fidèle d'un tireur pirate.\nVisez juste pour devenir un brave\nguerrier des mers !"},
+  "ger": {"name": "Schwarzer Kabuto", "description": "Waffe eines Piratenschützen. Triff\njedes Ziel und werde ein tapferer\nKrieger der See!"},
+  "ita": {"name": "Kabuto nero", "description": "Arma fidata di un cecchino pirata.\nCentra ogni colpo e diventa un\nprode guerriero del mare!"}
+ },
+ "charge_blade/legendary_anchor_j": {
+  "eng": {"name": "Legendary Anchor J", "description": "The pirate's anchor joins his sword\nto clear a path through the seven\nseas."},
+  "spa": {"name": "Ancla legendaria J", "description": "El ancla del pirata se une a su\nespada para abrir paso por los siete\nmares."},
+  "fre": {"name": "Ancre légendaire J", "description": "L'ancre du pirate rejoint son épée\npour ouvrir la voie sur les sept\nmers."},
+  "ger": {"name": "Legendärer Anker J", "description": "Der Anker des Piraten bahnt mit\nseinem Schwert einen Weg durch\ndie sieben Meere."},
+  "ita": {"name": "Ancora leggendaria J", "description": "L'ancora del pirata si unisce alla\nspada per aprire un varco nei\nsette mari."}
+ },
+ "charge_blade/legendary_legacy_j": {
+  "eng": {"name": "Legendary Legacy J", "description": "The pirate's anchor joins his sword\nto clear a path through the seven\nseas."},
+  "spa": {"name": "Legado legendario J", "description": "El ancla del pirata se une a su\nespada para abrir paso por los siete\nmares."},
+  "fre": {"name": "Legs légendaire J", "description": "L'ancre du pirate rejoint son épée\npour ouvrir la voie sur les sept\nmers."},
+  "ger": {"name": "Legendäres Erbe J", "description": "Der Anker des Piraten bahnt mit\nseinem Schwert einen Weg durch\ndie sieben Meere."},
+  "ita": {"name": "Eredità leggendaria J", "description": "L'ancora del pirata si unisce alla\nspada per aprire un varco nei\nsette mari."}
+ },
+ "charge_blade/charge_fox": {
+  "eng": {"name": "Charge Fox", "description": "Famitsu's golden fox shifts its\nshape to reveal a sword and shield."},
+  "spa": {"name": "Zorro cargado", "description": "El zorro dorado de Famitsu cambia de\nforma y revela una espada y un\nescudo."},
+  "fre": {"name": "Renard chargé", "description": "Le renard d'or de Famitsu se\ntransforme pour révéler une épée\net un bouclier."},
+  "ger": {"name": "Ladefuchs", "description": "Famitsus Goldfuchs wandelt seine\nGestalt und enthüllt Schwert und\nSchild."},
+  "ita": {"name": "Volpe caricata", "description": "La volpe d'oro di Famitsu muta\nforma e rivela una spada e uno\nscudo."}
+ },
+ "dual_blades/pirate_edges_j": {
+  "eng": {"name": "Pirate Edges J", "description": "One look from the golden skull on\nthese pirate blades steals your\nsoul."},
+  "spa": {"name": "Filos pirata J", "description": "Una mirada de la calavera de oro\nde estos filos piratas te roba el\nalma."},
+  "fre": {"name": "Lames pirates J", "description": "Un regard du crâne d'or de ces\nlames pirates suffit à voler votre\nâme."},
+  "ger": {"name": "Piratenklingen J", "description": "Ein Blick des Goldschädels auf\ndiesen Piratenklingen raubt dir die\nSeele."},
+  "ita": {"name": "Lame pirata J", "description": "Uno sguardo del teschio d'oro su\nqueste lame pirata ti ruba l'anima."}
+ },
+ "dual_blades/buccaneer_edges_j": {
+  "eng": {"name": "Buccaneer Edges J", "description": "One look from the golden skull on\nthese pirate blades steals your\nsoul."},
+  "spa": {"name": "Filos bucaneros J", "description": "Una mirada de la calavera de oro\nde estos filos piratas te roba el\nalma."},
+  "fre": {"name": "Lames corsaires J", "description": "Un regard du crâne d'or de ces\nlames pirates suffit à voler votre\nâme."},
+  "ger": {"name": "Korsarenklingen J", "description": "Ein Blick des Goldschädels auf\ndiesen Piratenklingen raubt dir die\nSeele."},
+  "ita": {"name": "Lame corsare J", "description": "Uno sguardo del teschio d'oro su\nqueste lame pirata ti ruba l'anima."}
+ },
+ "dual_blades/gigant_pistols": {
+  "eng": {"name": "Gigant Pistols", "description": "A pirate captain mastered this\nmighty punch so he'd never lose\nanother friend."},
+  "spa": {"name": "Pistola gigante", "description": "Un capitán pirata dominó este\npoderoso puñetazo para no perder\na otro amigo."},
+  "fre": {"name": "Pistolet géant", "description": "Un capitaine pirate a maîtrisé ce\ncoup de poing pour ne plus perdre\nun seul ami."},
+  "ger": {"name": "Gigant-Pistole", "description": "Ein Piratenkapitän meisterte diesen\nSchlag, um nie mehr einen Freund\nzu verlieren."},
+  "ita": {"name": "Pugno gigante", "description": "Un capitano pirata imparò questo\npugno possente per non perdere mai\npiù un amico."}
+ },
+ "dual_blades/exploding_blades": {
+  "eng": {"name": "Exploding Blades", "description": "The Fire Dragon Slayer's secret art\nshatters scales and reaps a\ndragon's soul."},
+  "spa": {"name": "Filos explosivos", "description": "La técnica secreta del cazador de\ndragones de fuego rompe escamas\ny siega almas."},
+  "fre": {"name": "Lames explosives", "description": "L'art secret du chasseur de dragon\nde feu brise les écailles et fauche\nles âmes."},
+  "ger": {"name": "Explosionsklingen", "description": "Der Feuer-Drachentöter bricht\nSchuppen und raubt\nDrachenseelen."},
+  "ita": {"name": "Lame esplosive", "description": "L'arte segreta del Dragon Slayer del\nfuoco spezza le scaglie e miete le\nanime."}
+ },
+ "dual_blades/baki_combat_jutsu": {
+  "eng": {"name": "Baki Combat Jutsu", "description": "A fighting style that evolves with\nevery clash against the world's\nstrongest!"},
+  "spa": {"name": "Estilo de Baki", "description": "¡Un estilo de lucha que evoluciona\ncon cada duelo contra los más\nfuertes del mundo!"},
+  "fre": {"name": "Style de Baki", "description": "Ce style de combat évolue à\nchaque duel contre les plus forts\ndu monde !"},
+  "ger": {"name": "Bakis Kampfkunst", "description": "Dieser Kampfstil entwickelt sich mit\njedem Duell gegen die Stärksten\nder Welt weiter!"},
+  "ita": {"name": "Stile di Baki", "description": "Uno stile di lotta che evolve a ogni\nscontro con i più forti del mondo!"}
+ },
+ "great_sword/captain_blade_j": {
+  "eng": {"name": "Captain Blade J", "description": "When the left eye glows, the ambition\nof a pirate lord bursts from this\nblade."},
+  "spa": {"name": "Filo capitán J", "description": "Cuando brilla el ojo izquierdo, la\nambición del señor pirata brota de\nla espada."},
+  "fre": {"name": "Lame Capitaine J", "description": "Quand l'œil gauche brille, l'ambition\ndu seigneur pirate jaillit de la lame."},
+  "ger": {"name": "Kapitänsklinge J", "description": "Leuchtet das linke Auge, bricht\nder Ehrgeiz des Piratenfürsten aus\nder Klinge hervor."},
+  "ita": {"name": "Lama capitano J", "description": "Quando l'occhio sinistro brilla, dalla\nlama prorompe l'ambizione del re dei\nmari."}
+ },
+ "great_sword/captain_buster_j": {
+  "eng": {"name": "Captain Buster J", "description": "When the left eye glows, the ambition\nof a pirate lord bursts from this\nblade."},
+  "spa": {"name": "Tajo capitán J", "description": "Cuando brilla el ojo izquierdo, la\nambición del señor pirata brota de\nla espada."},
+  "fre": {"name": "Fléau Capitaine J", "description": "Quand l'œil gauche brille, l'ambition\ndu seigneur pirate jaillit de la lame."},
+  "ger": {"name": "Kapitänsbrecher J", "description": "Leuchtet das linke Auge, bricht\nder Ehrgeiz des Piratenfürsten aus\nder Klinge hervor."},
+  "ita": {"name": "Furia capitano J", "description": "Quando l'occhio sinistro brilla, dalla\nlama prorompe l'ambizione del re dei\nmari."}
+ },
+ "great_sword/houma_no_tsurugi": {
+  "eng": {"name": "Houma no Tsurugi", "description": "Strike with all your might and magic\nrises from the blade like a heat haze."},
+  "spa": {"name": "Houma no Tsurugi", "description": "Golpea con todas tus fuerzas y la\nmagia brotará del filo como un vaho\nardiente."},
+  "fre": {"name": "Houma no Tsurugi", "description": "Frappez de toutes vos forces et la\nmagie montera de la lame comme une\nbrume de chaleur."},
+  "ger": {"name": "Houma no Tsurugi", "description": "Schlag mit aller Kraft zu und die\nMagie steigt wie flirrende Hitze\nvon der Klinge auf."},
+  "ita": {"name": "Houma no Tsurugi", "description": "Colpisci con tutta la forza e la\nmagia salirà dalla lama come aria\nrovente."}
+ },
+ "great_sword/tenma_no_tsurugi": {
+  "eng": {"name": "Tenma no Tsurugi", "description": "The love of a boy and a girl gives\nthis warrior princess's sword\nboundless power."},
+  "spa": {"name": "Tenma no Tsurugi", "description": "El amor de dos jóvenes da un poder\ninfinito a la espada de esta princesa\nguerrera."},
+  "fre": {"name": "Tenma no Tsurugi", "description": "L'amour de deux jeunes gens donne\nun pouvoir infini à l'épée de la\nprincesse guerrière."},
+  "ger": {"name": "Tenma no Tsurugi", "description": "Junge Liebe gibt dem Schwert der\nKriegerprinzessin endlose Kraft."},
+  "ita": {"name": "Tenma no Tsurugi", "description": "L'amore di due ragazzi dona forza\ninfinita alla spada della principessa\nguerriera."}
+ },
+ "great_sword/true_cutter_sword": {
+  "eng": {"name": "True Cutter Sword", "description": "All dragons bow to this blade. It\ncleaves sky, earth and even a\ndragon's roar!"},
+  "spa": {"name": "Corte verdadero", "description": "Los dragones se inclinan ante este\nfilo. ¡Parte cielo, tierra y hasta\nrugidos!"},
+  "fre": {"name": "Trancheuse ultime", "description": "Les dragons s'inclinent devant cette\nlame. Elle fend ciel, terre et même\nleurs cris !"},
+  "ger": {"name": "Wahrer Spalter", "description": "Alle Drachen beugen sich der\nKlinge. Sie spaltet Himmel, Erde\nund selbst ihr Brüllen!"},
+  "ita": {"name": "Taglio autentico", "description": "I draghi si inchinano alla lama che\nfende cielo, terra e persino il loro\nruggito!"}
+ },
+ "great_sword/heavenly_cutter_sword": {
+  "eng": {"name": "Heavenly Cutter Sword", "description": "All dragons bow to this blade. It\ncleaves sky, earth and even a\ndragon's roar!"},
+  "spa": {"name": "Corte celestial", "description": "Los dragones se inclinan ante este\nfilo. ¡Parte cielo, tierra y hasta\nrugidos!"},
+  "fre": {"name": "Trancheuse céleste", "description": "Les dragons s'inclinent devant cette\nlame. Elle fend ciel, terre et même\nleurs cris !"},
+  "ger": {"name": "Himmelsspalter", "description": "Alle Drachen beugen sich der\nKlinge. Sie spaltet Himmel, Erde\nund selbst ihr Brüllen!"},
+  "ita": {"name": "Taglio celeste", "description": "I draghi si inchinano alla lama che\nfende cielo, terra e persino il loro\nruggito!"}
+ },
+ "great_sword/chivalry": {
+  "eng": {"name": "Chivalry", "description": "Each scar on this sword honors a man\nwho kept his word beyond death."},
+  "spa": {"name": "Caballerosidad", "description": "Cada muesca honra a un hombre que\nmantuvo su palabra más allá de la\nmuerte."},
+  "fre": {"name": "Chevalerie", "description": "Chaque entaille honore un homme\nqui a tenu parole par-delà la mort."},
+  "ger": {"name": "Ritterlichkeit", "description": "Jede Scharte ehrt einen Mann, der\nsein Wort über den Tod hinaus\nhielt."},
+  "ita": {"name": "Cavalleria", "description": "Ogni tacca onora un uomo che\nmantenne la parola oltre la morte."}
+ },
+ "great_sword/amol_saiqa": {
+  "eng": {"name": "Amol Saiqa", "description": "Even metal melts in the flames of this\ngiant sword. Nothing can stop its\nedge."},
+  "spa": {"name": "Amol Saiqa", "description": "Hasta el metal se funde en las llamas\nde esta espada gigante. Nada frena\nsu filo."},
+  "fre": {"name": "Amol Saiqa", "description": "Même le métal fond dans les flammes\nde cette épée géante. Rien n'arrête\nson fil."},
+  "ger": {"name": "Amol Saiqa", "description": "Selbst Metall schmilzt in den\nFlammen des Riesenschwerts.\nNichts hält die Klinge auf."},
+  "ita": {"name": "Amol Saiqa", "description": "Anche il metallo fonde tra le fiamme\ndi questa spada gigante. Nulla ferma\nil suo filo."}
+ },
+ "gunlance/barons_blazon": {
+  "eng": {"name": "Baron's Blazon", "description": "Famitsu's keen silver blade cuts\nstraight to the heart of a story."},
+  "spa": {"name": "Blasón del barón", "description": "El filo de plata de Famitsu va\ndirecto al corazón de la noticia."},
+  "fre": {"name": "Blason du baron", "description": "La lame d'argent de Famitsu va\ndroit au cœur de l'actualité."},
+  "ger": {"name": "Baronswappen", "description": "Famitsus scharfe Silberklinge\ndringt bis zum Kern der Geschichte\nvor."},
+  "ita": {"name": "Stemma del barone", "description": "L'affilata lama d'argento di Famitsu\narriva al cuore della notizia."}
+ },
+ "gunlance/marquiss_blazon": {
+  "eng": {"name": "Marquis's Blazon", "description": "Famitsu's golden blade delivers the\nlatest news in a flash of lightning."},
+  "spa": {"name": "Blasón del marqués", "description": "El filo de oro de Famitsu trae las\núltimas noticias a la velocidad del\nrayo."},
+  "fre": {"name": "Blason du marquis", "description": "La lame d'or de Famitsu apporte les\ndernières nouvelles en un éclair."},
+  "ger": {"name": "Markgrafenwappen", "description": "Famitsus Goldklinge bringt die\nneuesten Nachrichten blitzschnell."},
+  "ita": {"name": "Stemma del marchese", "description": "La lama d'oro di Famitsu porta le\nultime notizie in un lampo."}
+ },
+ "gunlance/dukes_blazon": {
+  "eng": {"name": "Duke's Blazon", "description": "Famitsu's platinum blade shines like\na star and reveals the future of\ngaming."},
+  "spa": {"name": "Blasón del duque", "description": "El filo de platino de Famitsu brilla\ncomo un astro y revela el futuro del\nvideojuego."},
+  "fre": {"name": "Blason du duc", "description": "La lame de platine de Famitsu brille\ncomme un astre et révèle l'avenir\ndu jeu vidéo."},
+  "ger": {"name": "Herzogswappen", "description": "Famitsus Platinklinge glänzt wie ein\nStern und zeigt die Zukunft der\nSpiele."},
+  "ita": {"name": "Stemma del duca", "description": "La lama di platino di Famitsu brilla\ncome una stella e svela il futuro\ndei videogiochi."}
+ },
+ "gunlance/voltaic_works": {
+  "eng": {"name": "Voltaic Works", "description": "Swing this foreign forked Gunlance\nto rain down a thousand bolts of\nlightning."},
+  "spa": {"name": "Ingenio voltaico", "description": "Blande esta lanza pistola extranjera\nde dos puntas y caerá una lluvia de\nrayos."},
+  "fre": {"name": "Machine voltaïque", "description": "Brandissez ce lancecanon étranger\nà deux pointes pour faire pleuvoir\nmille éclairs."},
+  "ger": {"name": "Voltwerk", "description": "Schwinge diese fremde, gegabelte\nGewehrlanze und tausend Blitze\nregnen herab."},
+  "ita": {"name": "Congegno voltaico", "description": "Brandisci questa lancia-fucile\nstraniera a due punte per far\npiovere mille fulmini."}
+ },
+ "hammer/demon_visage": {
+  "eng": {"name": "Demon Visage", "description": "It bears the genes of the strongest\nman on earth. Is that red hair\nstanding up?!"},
+  "spa": {"name": "Rostro demoníaco", "description": "Lleva los genes del hombre más\nfuerte del mundo. ¡¿Se le eriza la\nmelena roja?!"},
+  "fre": {"name": "Visage du démon", "description": "Il porte les gènes du plus fort des\nhommes. Ces cheveux rouges se\ndressent-ils ?!"},
+  "ger": {"name": "Dämonenfratze", "description": "Er trägt die Gene des stärksten\nMannes der Welt. Sträubt sich da\nrotes Haar?!"},
+  "ita": {"name": "Volto demoniaco", "description": "Ha i geni dell'uomo più forte del\nmondo. Quei capelli rossi si stanno\nrizzando?!"}
+ },
+ "hammer/night_eternal": {
+  "eng": {"name": "Night Eternal", "description": "It bears the genes of the strongest\nman on earth. Is that red hair\nstanding up?!"},
+  "spa": {"name": "Demonio encarnado", "description": "Lleva los genes del hombre más\nfuerte del mundo. ¡¿Se le eriza la\nmelena roja?!"},
+  "fre": {"name": "Démon incarné", "description": "Il porte les gènes du plus fort des\nhommes. Ces cheveux rouges se\ndressent-ils ?!"},
+  "ger": {"name": "Dämon in Person", "description": "Er trägt die Gene des stärksten\nMannes der Welt. Sträubt sich da\nrotes Haar?!"},
+  "ita": {"name": "Demone incarnato", "description": "Ha i geni dell'uomo più forte del\nmondo. Quei capelli rossi si stanno\nrizzando?!"}
+ },
+ "hammer/thunder_works": {
+  "eng": {"name": "Thunder Works", "description": "A blow from the charged twin heads\nof this foreign Hammer leaves only\nash."},
+  "spa": {"name": "Ingenio del trueno", "description": "Un golpe de las dos cabezas\neléctricas de este martillo\nextranjero solo deja ceniza."},
+  "fre": {"name": "Machine tonnerre", "description": "Un coup des deux têtes électrifiées\nde ce marteau étranger ne laisse\nque des cendres."},
+  "ger": {"name": "Donnerwerk", "description": "Ein Schlag der beiden geladenen\nKöpfe dieses fremden Hammers\nlässt nur Asche übrig."},
+  "ita": {"name": "Congegno tonante", "description": "Un colpo delle due teste elettriche\ndi questo martello straniero lascia\nsolo cenere."}
+ },
+ "hammer/giga_thunder_works": {
+  "eng": {"name": "Giga Thunder Works", "description": "A blow from the charged twin heads\nof this foreign Hammer leaves only\nash."},
+  "spa": {"name": "Gigatrueno", "description": "Un golpe de las dos cabezas\neléctricas de este martillo\nextranjero solo deja ceniza."},
+  "fre": {"name": "Machine gigatonnerre", "description": "Un coup des deux têtes électrifiées\nde ce marteau étranger ne laisse\nque des cendres."},
+  "ger": {"name": "Gigadonnerwerk", "description": "Ein Schlag der beiden geladenen\nKöpfe dieses fremden Hammers\nlässt nur Asche übrig."},
+  "ita": {"name": "Gigatuono", "description": "Un colpo delle due teste elettriche\ndi questo martello straniero lascia\nsolo cenere."}
+ },
+ "hunting_horn/silver_spoon": {
+  "eng": {"name": "Silver Spoon", "description": "This Hunting Horn looks like a spoon.\nIts rustic tune stirs a youthful\nappetite."},
+  "spa": {"name": "Cuchara de plata", "description": "Parece una cuchara, pero el son\ncampestre de esta cornamusa abre\nun apetito juvenil."},
+  "fre": {"name": "Cuillère d'argent", "description": "Cette corne de chasse en forme de\ncuillère joue un air champêtre qui\nouvre l'appétit."},
+  "ger": {"name": "Silberlöffel", "description": "Dieses Jagdhorn sieht aus wie ein\nLöffel. Seine Hirtenweise weckt\njugendlichen Hunger."},
+  "ita": {"name": "Cucchiaio d'argento", "description": "Questo corno da caccia sembra un\ncucchiaio. La sua aria campestre\nstuzzica l'appetito."}
+ },
+ "hunting_horn/blitz_works": {
+  "eng": {"name": "Blitz Works", "description": "The strange notes of this foreign\nHunting Horn strike the heart like\nlightning."},
+  "spa": {"name": "Ingenio relámpago", "description": "Las notas de esta rara cornamusa\nextranjera atraviesan el corazón\ncomo un rayo."},
+  "fre": {"name": "Machine éclair", "description": "Les notes étranges de cette corne\nde chasse exotique frappent le\ncœur comme la foudre."},
+  "ger": {"name": "Blitzwerk", "description": "Die seltsamen Töne dieses fremden\nJagdhorns treffen das Herz wie ein\nBlitz."},
+  "ita": {"name": "Congegno lampo", "description": "Le strane note di questo corno da\ncaccia straniero colpiscono il\ncuore come un fulmine."}
+ },
+ "insect_glaive/clima_tact": {
+  "eng": {"name": "Clima-Tact", "description": "Only a master of the weather can\nwield this pirate navigator's trusted\ncompanion."},
+  "spa": {"name": "Clima-Tact", "description": "Solo quien domina el clima puede\nusar el fiel compañero de la\nnavegante pirata."},
+  "fre": {"name": "Clima-Tact", "description": "Seul un maître de la météo peut\nmanier le fidèle compagnon de la\nnavigatrice pirate."},
+  "ger": {"name": "Klima-Taktstock", "description": "Nur Wetterkundige können diesen\ntreuen Begleiter der\nPiratennavigatorin führen."},
+  "ita": {"name": "Clima-Tact", "description": "Solo chi conosce i segreti del clima\npuò usare il fedele compagno della\nnavigatrice pirata."}
+ },
+ "insect_glaive/aladins_wand": {
+  "eng": {"name": "Aladdin's Wand", "description": "This wand takes the shape of the\nRukh. Its noble spirit warms the\nbearer."},
+  "spa": {"name": "Báculo de Aladdín", "description": "Este báculo adopta la forma del\nRukh. Su noble espíritu da calor a\nquien lo lleva."},
+  "fre": {"name": "Bâton d'Aladin", "description": "Ce bâton prend la forme du Rukh.\nSon noble esprit réchauffe son\nporteur."},
+  "ger": {"name": "Aladins Stab", "description": "Dieser Stab hat die Form des Rukh.\nSein edler Geist wärmt den Träger."},
+  "ita": {"name": "Bastone di Aladdin", "description": "Questo bastone ha la forma del Rukh.\nIl suo nobile spirito scalda chi lo\nporta."}
+ },
+ "insect_glaive/conviction_glaive_j": {
+  "eng": {"name": "Conviction Glaive J", "description": "Hearing the cries of the innocent, a\nrebel pirate took aim at tyranny\nitself."},
+  "spa": {"name": "Glaive del juicio J", "description": "Al oír el clamor de los inocentes, un\npirata rebelde apuntó a la propia\ntiranía."},
+  "fre": {"name": "Insectoglaive juge J", "description": "Aux cris des innocents, un pirate\nrebelle a pris la tyrannie elle-même\npour cible."},
+  "ger": {"name": "Urteilsglefe J", "description": "Als er die Schreie der\nUnschuldigen hörte, nahm ein Pirat\ndie Tyrannei selbst ins Visier."},
+  "ita": {"name": "Falcione giudizio J", "description": "Al grido degli innocenti un pirata\nribelle prese di mira la tirannia\nstessa."}
+ },
+ "lance/brain_fox": {
+  "eng": {"name": "Brain Fox", "description": "This foreign prototype still has a\nfew bugs. For now it works as a\nLance."},
+  "spa": {"name": "Zorro sabio", "description": "Aún hay que pulir este prototipo\nextranjero. De momento sirve de\nlanza."},
+  "fre": {"name": "Renard savant", "description": "Ce prototype étranger a encore\nquelques défauts. Pour l'instant, il\nsert de lance."},
+  "ger": {"name": "Schlaufuchs", "description": "Der fremde Prototyp hat noch ein\npaar Macken. Als Lanze taugt er\nschon."},
+  "ita": {"name": "Volpe astuta", "description": "Questo prototipo straniero ha\nancora qualche difetto. Per ora\nfunge da lancia."}
+ },
+ "lance/discovery_corps_lance": {
+  "eng": {"name": "Discovery Corps Lance", "description": "This foreign prototype still has a\nfew bugs. For now it works as a\nLance."},
+  "spa": {"name": "Lanza especial", "description": "Aún hay que pulir este prototipo\nextranjero. De momento sirve de\nlanza."},
+  "fre": {"name": "Lance d'enquête", "description": "Ce prototype étranger a encore\nquelques défauts. Pour l'instant, il\nsert de lance."},
+  "ger": {"name": "Ermittlerlanze", "description": "Der fremde Prototyp hat noch ein\npaar Macken. Als Lanze taugt er\nschon."},
+  "ita": {"name": "Lancia speciale", "description": "Questo prototipo straniero ha\nancora qualche difetto. Per ora\nfunge da lancia."}
+ },
+ "long_sword/pirate_hunters_soul": {
+  "eng": {"name": "Pirate Hunter's Soul", "description": "A pirate swordsman devised this\ntechnique to become the best in the\nworld."},
+  "spa": {"name": "Alma de cazapiratas", "description": "Un espadachín pirata ideó esta\ntécnica para ser el mejor del\nmundo."},
+  "fre": {"name": "Âme du chasseur pirate", "description": "Un sabreur pirate a inventé cette\ntechnique pour devenir le meilleur\ndu monde."},
+  "ger": {"name": "Piratenjägerseele", "description": "Ein Pirat entwickelte diese Technik,\num der beste Schwertkämpfer der\nWelt zu werden."},
+  "ita": {"name": "Anima cacciapirati", "description": "Uno spadaccino pirata inventò\nquesta tecnica per diventare il\nmigliore al mondo."}
+ },
+ "long_sword/fox_select": {
+  "eng": {"name": "Fox Select", "description": "The noble crest on Famitsu's sword\npromises a future full of smiles and\nhope."},
+  "spa": {"name": "Emblema del zorro", "description": "El noble blasón de la espada de\nFamitsu promete un futuro de\nsonrisas y esperanza."},
+  "fre": {"name": "Blason du renard", "description": "Le noble blason de l'épée de Famitsu\npromet un avenir de sourires et\nd'espoir."},
+  "ger": {"name": "Fuchswappen", "description": "Das edle Wappen auf Famitsus\nSchwert verspricht eine Zukunft\nvoller Freude und Hoffnung."},
+  "ita": {"name": "Stemma della volpe", "description": "Il nobile stemma sulla spada di\nFamitsu promette un futuro di sorrisi\ne speranza."}
+ },
+ "long_sword/press_corps_blade": {
+  "eng": {"name": "Press Corps Blade", "description": "The noble crest on Famitsu's sword\npromises a future full of smiles and\nhope."},
+  "spa": {"name": "Filo de prensa", "description": "El noble blasón de la espada de\nFamitsu promete un futuro de\nsonrisas y esperanza."},
+  "fre": {"name": "Lame de presse", "description": "Le noble blason de l'épée de Famitsu\npromet un avenir de sourires et\nd'espoir."},
+  "ger": {"name": "Presseklinge", "description": "Das edle Wappen auf Famitsus\nSchwert verspricht eine Zukunft\nvoller Freude und Hoffnung."},
+  "ita": {"name": "Lama della stampa", "description": "Il nobile stemma sulla spada di\nFamitsu promette un futuro di sorrisi\ne speranza."}
+ },
+ "long_sword/tessaiga": {
+  "eng": {"name": "Tessaiga", "description": "A strange crest marks this blade.\nOne swing is said to fell a hundred\nmonsters."},
+  "spa": {"name": "Tessaiga", "description": "Un sello extraño marca el filo.\nDicen que de un tajo derriba a cien\nmonstruos."},
+  "fre": {"name": "Tessaïga", "description": "Un sceau étrange orne la lame. Un\nseul coup ferait tomber cent\nmonstres."},
+  "ger": {"name": "Tessaiga", "description": "Ein seltsames Wappen ziert die\nKlinge. Ein Hieb soll hundert Monster\nzu Fall bringen."},
+  "ita": {"name": "Tessaiga", "description": "Uno strano sigillo orna la lama. Si\ndice che un fendente abbatta cento\nmostri."}
+ },
+ "long_sword/tessaiga_d": {
+  "eng": {"name": "Tessaiga D", "description": "A strange crest marks this blade.\nOne swing is said to fell a hundred\nmonsters."},
+  "spa": {"name": "Tessaiga D", "description": "Un sello extraño marca el filo.\nDicen que de un tajo derriba a cien\nmonstruos."},
+  "fre": {"name": "Tessaïga D", "description": "Un sceau étrange orne la lame. Un\nseul coup ferait tomber cent\nmonstres."},
+  "ger": {"name": "Tessaiga D", "description": "Ein seltsames Wappen ziert die\nKlinge. Ein Hieb soll hundert Monster\nzu Fall bringen."},
+  "ita": {"name": "Tessaiga D", "description": "Uno strano sigillo orna la lama. Si\ndice che un fendente abbatta cento\nmostri."}
+ },
+ "long_sword/supreme_king_sword": {
+  "eng": {"name": "Supreme King Sword", "description": "The sacred sword that sealed Orochi\nshows its true form at the height of\nbattle."},
+  "spa": {"name": "Espada del rey", "description": "La espada sagrada que selló a\nOrochi revela su forma real en\npleno combate."},
+  "fre": {"name": "Épée du roi suprême", "description": "L'épée sacrée qui a scellé Orochi\nrévèle sa vraie forme au plus fort\ndu combat."},
+  "ger": {"name": "Königsschwert", "description": "Das heilige Schwert, das Orochi\nbannte, zeigt im hitzigsten Kampf\nseine wahre Form."},
+  "ita": {"name": "Spada del re supremo", "description": "La spada sacra che sigillò Orochi\nrivela la sua vera forma al culmine\ndella lotta."}
+ },
+ "switch_axe/pirate_axe_j": {
+  "eng": {"name": "Pirate Axe J", "description": "A pirate lord's soul sleeps in the\nleft eye of the flag on this Switch\nAxe."},
+  "spa": {"name": "Hacha pirata J", "description": "El alma de un rey pirata duerme en\nel ojo izquierdo de la bandera de\nesta hacha espada."},
+  "fre": {"name": "Hache pirate J", "description": "L'âme d'un pirate dort dans l'œil\ngauche du pavillon de cette\nmorpho-hache."},
+  "ger": {"name": "Piratenaxt J", "description": "Im linken Auge der Flagge dieser\nMorph-Axt schläft die Seele eines\nPiratenfürsten."},
+  "ita": {"name": "Ascia pirata J", "description": "L'anima di un pirata dorme\nnell'occhio sinistro della bandiera\ndi questa spad-ascia."}
+ },
+ "switch_axe/buccaneer_axe_j": {
+  "eng": {"name": "Buccaneer Axe J", "description": "A pirate lord's soul sleeps in the\nleft eye of the flag on this Switch\nAxe."},
+  "spa": {"name": "Hacha bucanera J", "description": "El alma de un rey pirata duerme en\nel ojo izquierdo de la bandera de\nesta hacha espada."},
+  "fre": {"name": "Hache corsaire J", "description": "L'âme d'un pirate dort dans l'œil\ngauche du pavillon de cette\nmorpho-hache."},
+  "ger": {"name": "Korsarenaxt J", "description": "Im linken Auge der Flagge dieser\nMorph-Axt schläft die Seele eines\nPiratenfürsten."},
+  "ita": {"name": "Ascia corsara J", "description": "L'anima di un pirata dorme\nnell'occhio sinistro della bandiera\ndi questa spad-ascia."}
+ },
+ "switch_axe/switch_fox": {
+  "eng": {"name": "Switch Fox", "description": "Sword or axe, the golden fox on\nthis Famitsu weapon holds every\neye."},
+  "spa": {"name": "Zorro cambiante", "description": "Sea espada o hacha, el zorro\ndorado de esta arma de Famitsu\natrae todas las miradas."},
+  "fre": {"name": "Renard morpho", "description": "Épée ou hache, le renard d'or de\ncette arme de Famitsu attire tous les\nregards."},
+  "ger": {"name": "Wandelfuchs", "description": "Ob Schwert oder Axt, der Goldfuchs\nauf Famitsus Waffe zieht alle Blicke\nauf sich."},
+  "ita": {"name": "Volpe mutante", "description": "Spada o ascia, la volpe d'oro su\nquest'arma di Famitsu attira ogni\nsguardo."}
+ },
+ "switch_axe/special_corps_axe": {
+  "eng": {"name": "Special Corps Axe", "description": "Sword or axe, the golden fox on\nthis Famitsu weapon holds every\neye."},
+  "spa": {"name": "Hacha especial", "description": "Sea espada o hacha, el zorro\ndorado de esta arma de Famitsu\natrae todas las miradas."},
+  "fre": {"name": "Hache du scoop", "description": "Épée ou hache, le renard d'or de\ncette arme de Famitsu attire tous les\nregards."},
+  "ger": {"name": "Sonderbericht-Axt", "description": "Ob Schwert oder Axt, der Goldfuchs\nauf Famitsus Waffe zieht alle Blicke\nauf sich."},
+  "ita": {"name": "Ascia speciale", "description": "Spada o ascia, la volpe d'oro su\nquest'arma di Famitsu attira ogni\nsguardo."}
+ },
+ "sword_and_shield/levindicator": {
+  "eng": {"name": "Levindicator", "description": "A dragon lives in this blade. Its\ngolden whiskers call down\nsky-splitting bolts."},
+  "spa": {"name": "Justicia del rayo", "description": "Un dragón habita esta espada. Sus\nbigotes dorados invocan rayos que\nrasgan el cielo."},
+  "fre": {"name": "Foudre vengeresse", "description": "Un dragon vit dans cette lame. Ses\nmoustaches d'or appellent la\nfoudre qui fend le ciel."},
+  "ger": {"name": "Blitzrächer", "description": "Ein Drache lebt in der Klinge. Seine\ngoldenen Barthaare rufen Blitze\nvom Himmel."},
+  "ita": {"name": "Vendetta del fulmine", "description": "Un drago vive nella lama. I suoi baffi\nd'oro invocano fulmini che\nsquarciano il cielo."}
+ },
+ "sword_and_shield/inazuma_works": {
+  "eng": {"name": "Inazuma Works", "description": "This foreign sword calls down\nlightning and cleaves the earth\nwith a flash."},
+  "spa": {"name": "Ingenio Inazuma", "description": "Esta espada extranjera invoca el\nrayo y parte la tierra con un\ndestello."},
+  "fre": {"name": "Machine Inazuma", "description": "Cette épée étrangère appelle la\nfoudre et fend la terre en un\néclair."},
+  "ger": {"name": "Inazumawerk", "description": "Dieses fremde Schwert ruft den\nBlitz herab und spaltet die Erde mit\neinem Schlag."},
+  "ita": {"name": "Congegno Inazuma", "description": "Questa spada straniera invoca il\nfulmine e spacca la terra in un\nlampo."}
+ },
+ "sword_and_shield/dragons_handle": {
+  "eng": {"name": "Dragon's Handle", "description": "Little remains but the hilt. In its\nmaster's hands it strikes harder\nthan any blade."},
+  "spa": {"name": "Empuñadura dragón", "description": "Apenas queda la empuñadura. En\nmanos de su dueño golpea más\nfuerte que cualquier filo."},
+  "fre": {"name": "Poignée du dragon", "description": "Il ne reste que la poignée. Entre\nles mains de son maître, elle vaut\ntoutes les lames."},
+  "ger": {"name": "Drachengriff", "description": "Fast nur der Griff ist übrig. In der\nHand des Meisters trifft er härter\nals jede Klinge."},
+  "ita": {"name": "Elsa del drago", "description": "Resta solo l'elsa. In mano al suo\npadrone colpisce più forte di ogni\nlama."}
+ },
+ "arms/braces_of_anat": {"jpn": {"name": "アナトアーム", "description": "氷のように青く燃える闇の力を\n宿した腕用装備。ひと振りで闇\nをも操る。"}, "eng": {"name": "Braces of Anat", "description": "A flick of the wrist commands\nthe icy blue fire of darkness."}},
+ "arms/guards_of_anat": {"jpn": {"name": "アナトガード", "description": "氷のように青く燃える闇の力を\n宿した腕用装備。ひと振りで闇\nをも操る。"}, "eng": {"name": "Guards of Anat", "description": "A flick of the wrist commands\nthe icy blue fire of darkness."}},
+ "arms/braces_of_rage": {"jpn": {"name": "レイジアーム", "description": "荒れ狂う闇の力を宿した腕用装\n備。歴戦の猛将すらひざまず\nく。"}, "eng": {"name": "Braces of Rage", "description": "Even a veteran commander\nkneels before the fury in\nthese dark armguards."}},
+ "arms/guards_of_rage": {"jpn": {"name": "レイジガード", "description": "荒れ狂う闇の力を宿した腕用装\n備。歴戦の猛将すらひざまず\nく。"}, "eng": {"name": "Guards of Rage", "description": "Even a veteran commander\nkneels before the fury in\nthese dark armguards."}},
+ "arms/varia_suit_guards": {"jpn": {"name": "バリアスーツガード", "description": "銀河を救った女戦士の腕用装\n備。ある条件下で自動回復機能\nが働く。"}},
+ "arms/zero_suit_gloves": {"jpn": {"name": "ゼロスーツグラブ", "description": "銀河を駆ける賞金稼ぎの腕用装\n備。あらゆる障害を乗り越えら\nれる。"}},
+ "arms/varia_suit_shield": {"jpn": {"name": "バリアスーツシールド", "description": "銀河に平和をもたらした女戦士\nの腕用装備。機能を自在に組み\n替えられる。"}},
+ "arms/zero_suit_hands": {"jpn": {"name": "ゼロスーツハンド", "description": "銀河の平和を守る女戦士の腕用\n装備。素早くしなやかな動きを\n可能にする。"}},
+ "body/mail_of_anat": {"jpn": {"name": "アナトメイル", "description": "氷のように青く燃える闇の力を\n宿した胴用装備。その威光は神\n々をも圧する。"}, "eng": {"name": "Mail of Anat", "description": "Dark flames of icy blue burn\nin this armor. Even the gods\nbow before its splendor."}},
+ "body/vest_of_anat": {"jpn": {"name": "アナトレジスト", "description": "氷のように青く燃える闇の力を\n宿した胴用装備。その威光は神\n々をも圧する。"}, "eng": {"name": "Vest of Anat", "description": "Dark flames of icy blue burn\nin this armor. Even the gods\nbow before its splendor."}},
+ "body/mail_of_rage": {"jpn": {"name": "レイジメイル", "description": "荒れ狂う闇の力を宿した胴用装\n備。一筋の光すら通さぬ深い闇\nに包まれる。"}, "eng": {"name": "Mail of Rage", "description": "A wild darkness cloaks this\narmor. No ray of light can\npierce it."}},
+ "body/vest_of_rage": {"jpn": {"name": "レイジレジスト", "description": "荒れ狂う闇の力を宿した胴用装\n備。一筋の光すら通さぬ深い闇\nに包まれる。"}, "eng": {"name": "Vest of Rage", "description": "A wild darkness cloaks this\narmor. No ray of light can\npierce it."}},
+ "body/varia_suit_armor": {"jpn": {"name": "バリアスーツアーマー", "description": "銀河を救った女戦士の胴用装\n備。身につけた者と融合する生\n体金属製。"}},
+ "body/zero_suit_body": {"jpn": {"name": "ゼロスーツボディ", "description": "銀河を駆ける賞金稼ぎの服を模\nした胴用装備。鳥人族の紋章が\n縫い込まれている。"}},
+ "body/varia_suit_barrier": {"jpn": {"name": "バリアスーツバリアー", "description": "銀河に平和をもたらした女戦士\nの胴用装備。着こなすには強い\n意志が必要。"}},
+ "body/zero_suit_wear": {"jpn": {"name": "ゼロスーツウェア", "description": "銀河の平和を守る女戦士の服。\n体にぴたりと合い、美しい姿を\n引き立てる。"}},
+ "head/helm_of_anat": {"jpn": {"name": "アナトヘルム", "description": "氷のように青く燃える闇の力を\n宿した頭用装備。万物を炎で包\nみ込む。"}, "eng": {"name": "Helm of Anat", "description": "Headgear ablaze with icy blue\nflames that could engulf\nall creation."}},
+ "head/cap_of_anat": {"jpn": {"name": "アナトキャップ", "description": "氷のように青く燃える闇の力を\n宿した頭用装備。万物を炎で包\nみ込む。"}, "eng": {"name": "Cap of Anat", "description": "Headgear ablaze with icy blue\nflames that could engulf\nall creation."}},
+ "head/helm_of_rage": {"jpn": {"name": "レイジヘルム", "description": "荒れ狂う闇の力を宿した頭用装\n備。目にした者はたちまち闇に\n引きずり込まれる。"}, "eng": {"name": "Helm of Rage", "description": "One glimpse of this headgear\ndraws the beholder into\nraging darkness."}},
+ "head/cap_of_rage": {"jpn": {"name": "レイジキャップ", "description": "荒れ狂う闇の力を宿した頭用装\n備。目にした者はたちまち闇に\n引きずり込まれる。"}, "eng": {"name": "Cap of Rage", "description": "One glimpse of this headgear\ndraws the beholder into\nraging darkness."}},
+ "head/varia_suit_visor": {"jpn": {"name": "バリアスーツバイザー", "description": "銀河を救った女戦士の頭用装\n備。バイザーにエネルギー残量\nなどが表示される。"}},
+ "head/zero_suit_wig": {"jpn": {"name": "ゼロスーツフェイス", "description": "銀河を駆ける賞金稼ぎの髪を模\nしたかつら。まばゆいばかりの\n金髪が輝く。"}},
+ "head/varia_suit_scope": {"jpn": {"name": "バリアスーツスコープ", "description": "銀河に平和をもたらした女戦士\nの頭用装備。暗闇でもよく見え\nる。"}},
+ "head/zero_suit_hairpiece": {"jpn": {"name": "ゼロスーツマスク", "description": "銀河の平和を守る女戦士の髪を\n模したかつら。美しい金髪が風\nになびく。"}},
+ "legs/greaves_of_anat": {"jpn": {"name": "アナトグリーヴ", "description": "氷のように青く燃える闇の力を\n宿した脚用装備。黒き輝きは銀\n河をも滅ぼす。"}, "eng": {"name": "Greaves of Anat", "description": "The dark gleam of this armor\ncould snuff out a galaxy."}},
+ "legs/leggings_of_anat": {"jpn": {"name": "アナトレギンス", "description": "氷のように青く燃える闇の力を\n宿した脚用装備。黒き輝きは銀\n河をも滅ぼす。"}, "eng": {"name": "Leggings of Anat", "description": "The dark gleam of this armor\ncould snuff out a galaxy."}},
+ "legs/greaves_of_rage": {"jpn": {"name": "レイジグリーヴ", "description": "荒れ狂う闇の力を宿した脚用装\n備。何もない闇の世界へといざ\nなう。"}, "eng": {"name": "Greaves of Rage", "description": "Each step draws the wearer\ncloser to a world of utter\ndarkness."}},
+ "legs/leggings_of_rage": {"jpn": {"name": "レイジレギンス", "description": "荒れ狂う闇の力を宿した脚用装\n備。何もない闇の世界へといざ\nなう。"}, "eng": {"name": "Leggings of Rage", "description": "Each step draws the wearer\ncloser to a world of utter\ndarkness."}},
+ "legs/varia_suit_leg_guards": {"jpn": {"name": "バリアスーツレガース", "description": "銀河を救った女戦士の脚用装\n備。機能を追加すればさらに高\nく跳べる。"}},
+ "legs/zero_suit_boots": {"jpn": {"name": "ゼロスーツブーツ", "description": "銀河を駆ける賞金稼ぎの脚用装\n備。鋭い蹴りが狙った場所に決\nまる。"}},
+ "legs/varia_suit_legs": {"jpn": {"name": "バリアスーツシェル", "description": "銀河に平和をもたらした女戦士\nの脚用装備。足場の悪い場所も\n難なく進める。"}},
+ "legs/zero_suit_tights": {"jpn": {"name": "ゼロスーツタイツ", "description": "銀河の平和を守る女戦士の脚用\n装備。あらゆる衝撃を吸収す\nる。"}},
+ "item/amulet_keepsake": {"jpn": {"name": "形見の魔除け", "description": "遠い昔に家族が残した魔除け。\n持ち主と、生き別れた双子の片\n割れを守る。"}, "eng": {"name": "Amulet Keepsake", "description": "A family charm that guards\nits owner and a twin lost\nlong ago."}},
+ "item/interpol_badge": {"jpn": {"name": "国際警察の手帳", "description": "凶悪犯を追う国際警察の捜査官\nの身分証。正義の光が宿ってい\nる。"}, "eng": {"name": "Interpol Badge", "description": "An international investigator's\nbadge. The light of justice\nshines in it."}},
+ "item/goddess_melody": {"jpn": {"name": "女神の調べ", "description": "女神の力が結晶となった杖。手\nにした者に永遠の加護を授け\nる。"}, "eng": {"name": "Goddess's Melody", "description": "A staff formed of divine power.\nIts bearer has the goddess's\nlasting protection."}},
+ "item/goddess_embrace": {"jpn": {"name": "女神の抱擁", "description": "女神の力が結晶となった冠。手\nにした者に永遠の名誉を授け\nる。"}, "eng": {"name": "Goddess's Embrace", "description": "A crown formed of divine\npower. Its bearer wins\neverlasting honor."}},
+ "item/anklet_memento": {"jpn": {"name": "思い出の足飾り", "description": "眺めていると、かけがえのない\nあの人の面影が浮かぶ足飾り。"}, "eng": {"name": "Anklet Memento", "description": "An anklet that brings a\nloved one's face to mind."}},
+ "item/clockwork_blueprint": {"jpn": {"name": "機械仕掛けの設計図", "description": "機械仕掛けの操虫棍の設計図。\n職人の直筆とあって高値がつ\nく。"}, "eng": {"name": "Clockwork Blueprint", "description": "Plans for a mechanical Insect\nGlaive, drawn by the maker."}},
+ "item/the_tale_of_poogie": {"jpn": {"name": "プーギー物語", "description": "数々の苦難を乗り越えて王と\nなったプーギーの物語。よく\nやったぞ、プーギー。"}, "eng": {"name": "The Tale of Poogie", "description": "The tale of a Poogie who\nbraved many trials to become\nking. Well done, Poogie!"}},
+ "item/goddess_grace": {"jpn": {"name": "女神の恵み", "description": "女神の力が結晶となった宝玉。\n手にした者に永遠の安らぎを授\nける。"}, "eng": {"name": "Goddess's Grace", "description": "A jewel formed of divine\npower. It grants its bearer\neternal peace."}},
+ "palico_body/f_chun_attire": {"jpn": {"name": "春麗ネコドレス", "description": "深いスリットが入ったドレス。\n華麗な足技も思いのまま！"}, "eng": {"name": "F Chun Attire", "description": "A dress with deep side slits\nfor spectacular high kicks."}},
+ "palico_body/f_dante_jacket": {"jpn": {"name": "ダンテネココート", "description": "自由自在に動ける真紅の上着。\n狩りはいつでもスタイリッシュ\nに決めるニャ。"}, "eng": {"name": "F Dante Jacket", "description": "A crimson jacket cut for\nfreedom of movement. Hunt\nin style, meow!"}},
+ "palico_body/f_blanka_pants": {"jpn": {"name": "ブランカネコパンツ", "description": "分厚く頑丈な毛皮のパンツ。優\nしい心を持つ野生児にぴったり\nの一着。"}, "eng": {"name": "F Blanka Pants", "description": "Thick fur pants for a wild\nfighter with a gentle heart."}},
+ "palico_body/armor_of_purrity": {"jpn": {"name": "純真ネコアーマー", "description": "純真なるオトモが身につけた鎧\nを模した胴用装備。結晶が身を\n守ってくれる。"}, "eng": {"name": "Armor of Purrity", "description": "A copy of a pure-hearted\nPalico's armor. Its crystals\nprotect the wearer."}},
+ "palico_head/f_chun_chignon": {"jpn": {"name": "春麗ネコシニヨン", "description": "オトモの敏感な耳を守る純白の\nお団子飾り。とても愛らしい\nデザインだ。"}, "eng": {"name": "F Chun Chignon", "description": "White hair buns that shield\na Palico's delicate ears."}},
+ "palico_head/f_dante_wig": {"jpn": {"name": "ダンテネコヘア", "description": "狩りの腕で名をはせた粋なオト\nモの銀髪。さあ、ショータイム\nだニャ。"}, "eng": {"name": "F Dante Wig", "description": "The silver locks of a famously\nstylish Palico hunter.\nShowtime, meow!"}},
+ "palico_head/helm_of_purrity": {"jpn": {"name": "純真ネコヘルム", "description": "純真なるオトモが身につけた兜\nを模した頭用装備。結晶が身を\n守ってくれる。"}, "eng": {"name": "Helm of Purrity", "description": "A copy of a pure-hearted\nPalico's helm. Its crystals\nprotect the wearer."}},
+ "palico_weapon/f_blanka_fish": {"jpn": {"name": "ブランカネコ大魚", "description": "武器にもなる巨大な魚。ひと狩\nり終えたら、おいしくいただく\nニャ。"}, "eng": {"name": "F Blanka Fish", "description": "A fish big enough to wield\nin battle. Dinner after the\nhunt, meow!"}},
+ "palico_weapon/alastor": {"jpn": {"name": "アラストル", "description": "力みなぎる伝説の魔剣。この剣\nで胸を貫かれても持ち主は生き\n延びるという。"}, "eng": {"name": "Alastor", "description": "A legendary blade. Its master\nonce survived a thrust\nthrough the heart."}},
+ "palico_weapon/sword_of_purrity": {"jpn": {"name": "純真ネコソード", "description": "純真なるオトモの愛剣。握るだ\nけで胸の奥から勇気がわいてく\nる。"}, "eng": {"name": "Sword of Purrity", "description": "A pure-hearted Palico's blade.\nJust gripping the hilt fills\nyou with courage."}},
+ "palico_weapon/f_chun_bracelets": {"jpn": {"name": "春麗ネコ腕輪", "description": "トゲのついたおしゃれな腕輪。\n身につけているだけで腕も鍛え\nられる。"}, "eng": {"name": "F Chun Bracelets", "description": "Stylish spiked bracelets that\nbuild muscle as you wear them."}},
+ "hunting_horn/emperors_speech": {"jpn": {"name": "皇帝の演説", "description": "プーギーをかたどった行進用の\n狩猟笛。ブーブーと鳴く音に心\nが弾む。"}, "eng": {"name": "Emperor's Speech", "description": "A Poogie-shaped marching\nhorn. Its cheerful oinks put\na spring in your step."}},
+ "insect_glaive/clockwork": {"jpn": {"name": "クロックワーク", "description": "世界初の機械仕掛けの操虫棍。\nその美しい造形は芸術品とまで\n称される。"}, "eng": {"name": "Clockwork", "description": "The first mechanical Insect\nGlaive. Hunters prize it as\na work of art."}},
+ "long_sword/wing_of_judgment": {"jpn": {"name": "裁きの翼", "description": "全能の神の翼が姿を変えた太\n刀。ひと振りでいかなる災いも\n鎮めるという。"}, "eng": {"name": "Wing of Judgment", "description": "A divine wing in the form of\na Long Sword. A single swing\ncan avert disaster."}}
+}

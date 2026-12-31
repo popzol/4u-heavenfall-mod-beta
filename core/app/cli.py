@@ -24,13 +24,15 @@ from core.app.edition import edition
 from core.game.executable.rebase import RebaseError
 from core.game.executable.versions import UnsupportedVersion
 from core.app.pipeline import run
-from core.app.settings import ButtonIcons, CameraDistance, Cheat3D, CheatAspect, CheatFps, HudScale
+from core.app.settings import MH4G_LANGUAGES, ButtonIcons, CameraDistance, Cheat3D, CheatAspect, CheatFps, HudScale
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="core", description=f"{edition().window_title}: the mod in a folder")
     parser.add_argument("--rom", type=Path, help="your decrypted game file; never modified (required)")
     parser.add_argument("--out", type=Path, help="output (mod) folder (required)")
+    parser.add_argument("--mh4g-language", choices=MH4G_LANGUAGES,
+                        help="Monster Hunter 4G text: Klark231's English translation (eng) or Japanese (jpn)")
     parser.add_argument("--xx-rom", type=Path,
                         help="MH XX's decrypted game file (optional, never modified): Layered Gear adds XX's looks")
     parser.add_argument("--layered-equipment", action=argparse.BooleanOptionalAction,
@@ -126,6 +128,8 @@ def main(argv=None) -> int:
     if args.cheat_aspect_ratio:
         chosen["cheat_aspect_allowed"] = True
     settings = presets.install_settings({**defaults, **chosen})
+    if args.mh4g_language:
+        settings.mh4g_language = args.mh4g_language
     try:
         result = run(args.rom, args.out, settings, code_path=args.code, xx_rom=args.xx_rom, port=args.port)
     except (UnsupportedVersion, RebaseError, ValueError) as error:     # not a game the mod can be built for

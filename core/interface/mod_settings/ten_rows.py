@@ -1,5 +1,6 @@
 """Mod Settings' lists of every size: the panes the START
-menu's widgets (`ui020`, each language's core_common.arc) lack to show a list of 1 to 10 rows in a frame of as many.
+menu's widgets (`ui020`, each language's core_common.arc) lack to show a list of 1 to 10 rows, and the menu's third
+page of 1 to 5, in a frame of as many.
 
 The game's small list has five lines (`ui020_mozi01`: m_10-m_14) and frames for two to five rows (2 and 3 in groups of
 their own, 4 and 5 in `ui020_subwaku00`); its big list has eight lines (`ui020_mozi04`: m_40-m_47) and one frame, of
@@ -14,6 +15,10 @@ the nulls and hides the game's frame and strips of the same list for as long as 
 * The big list: m_48 and m_49 below m_47; a frame `hf_waku10_<n>` for each size but the game's eight (1 to 7, 9 and
   10), the frame `ui020_waku10` (with its title strip) made as many rows shorter or taller; `hf_list10_10`, the strips
   of rows 0-9; `hf_shita10_10`, their icons' backings.
+* The menu's pages: the game has frames of 6, 7 and 8 rows, each in a group of its own (`ui020_listwaku02`, `00` and
+  `01`), and shows the strips and texts of as many. The third page has as many rows as are usable (mod_menu_draw):
+  a frame `hf_waku02_<n>` for 1 to 5 rows, the 6-row frame `ui020_waku02` made as many rows shorter; its strips
+  (`ui020_list00`) and texts are the game's.
 
 A frame's sides are a strip of `cmn_win00_ID` that repeats down its length: a side takes as many texels of it as it is
 tall (as the game's frames of each size do), as far as the texture goes, and is stretched past that (a few pixels of
@@ -34,6 +39,7 @@ PITCH = 18                              # a row's height in both lists (their te
 SMALL_ROWS, BIG_ROWS = 5, 8             # the game's lines in each list
 PAGE_ROWS = 10                          # a page of either list: mod_settings.py LIST_PAGE_ROWS, LIST_ROWS
 SMALL_GAME_SIZES = (2, 3, 4, 5)         # the small list's sizes with a frame of the game's (FUN_005e87b4)
+MENU_ROWS = 6                           # the game's smallest frame of a page (FUN_0061611c; mod_settings.c PAGE_ROWS)
 
 SMALL_GROUP, SMALL_TEXTS = "ui020_subwaku00", "ui020_mozi01"
 SMALL_FRAME_4, SMALL_FRAME = "ui020_waku01_00", "ui020_waku01_01"     # the game's 4- and 5-row frames
@@ -41,10 +47,12 @@ SMALL_STRIPS, SMALL_STRIPS_OURS = "ui020_list01_00", "hf_list01_10"
 BIG_GROUP, BIG_TEXTS, BIG_BACKS_GROUP = "ui020_listwaku00_001", "ui020_mozi04", "ui020_item_shita00"
 BIG_FRAME, BIG_STRIPS, BIG_BACKS = "ui020_waku10", "ui020_list10_00", "ui020_shita10"
 BIG_STRIPS_OURS, BIG_BACKS_OURS = "hf_list10_10", "hf_shita10_10"
+MENU_GROUP, MENU_FRAME, MENU_STRIPS = "ui020_listwaku02", "ui020_waku02", "ui020_list00"
 # the names mod_settings.c finds by their hash in a root group's first level, in its order (enum of the panes): the
-# small list's game frames, its strips and ours; the big list's frame, strips and backings, then our strips and backings
+# small list's game frames, its strips and ours; the big list's frame, strips and backings, then our strips and
+# backings; the menu's page's frame and strips
 NAMED = (SMALL_FRAME_4, SMALL_FRAME, SMALL_STRIPS, SMALL_STRIPS_OURS, BIG_FRAME, BIG_STRIPS, BIG_BACKS, BIG_STRIPS_OURS,
-         BIG_BACKS_OURS)
+         BIG_BACKS_OURS, MENU_FRAME, MENU_STRIPS)
 
 
 def small_frame(rows: int) -> str | None:
@@ -57,6 +65,11 @@ def big_frame(rows: int) -> str | None:
     return None if rows == BIG_ROWS else f"hf_waku10_{rows}"
 
 
+def menu_frame(rows: int) -> str | None:
+    """Our frame of the menu's page of `rows` rows (1 to 5), None for a size the game has a frame of."""
+    return f"hf_waku02_{rows}" if rows < MENU_ROWS else None
+
+
 def text_name(row: int, big: bool) -> str:
     """The text pane of a list's row: m_10 + row in the small list, m_40 + row in the big one."""
     return f"ui020_m_{(40 if big else 10) + row}"
@@ -64,8 +77,9 @@ def text_name(row: int, big: bool) -> str:
 
 def hashes() -> tuple[int, ...]:
     """The name hashes mod_settings_data holds: NAMED's in its order, then each size's frame of ours in the small list
-    and in the big one (sizes 1 to 10), 0 for a size whose frame is the game's."""
+    and in the big one (sizes 1 to 10), 0 for a size whose frame is the game's, then the page's (sizes 1 to 5)."""
     frames = [name for frame in (small_frame, big_frame) for name in map(frame, range(1, PAGE_ROWS + 1))]
+    frames += map(menu_frame, range(1, MENU_ROWS))
     return (*map(name_hash, NAMED), *(name_hash(name) if name else 0 for name in frames))
 
 
@@ -145,6 +159,9 @@ def build(data: bytes) -> bytes:
     texts = groups[BIG_TEXTS]
     _texts_below(layout, texts, _child(texts, text_name(BIG_ROWS - 1, True)), range(BIG_ROWS, PAGE_ROWS),
                  BIG_ROWS - 1)
+
+    menu = groups[MENU_GROUP]
+    _frames(layout, menu, _child(menu, MENU_FRAME), MENU_ROWS, menu_frame)
     return layout.to_bytes()
 
 
@@ -172,6 +189,6 @@ def ten_row_files(rom: GameFiles, files: Mapping[str, bytes] | None = None) -> I
 
 
 __all__ = ["ARC", "BIG_BACKS", "BIG_BACKS_OURS", "BIG_FRAME", "BIG_ROWS", "BIG_STRIPS", "BIG_STRIPS_OURS", "LAYOUT",
-           "NAMED", "PAGE_ROWS", "PITCH", "SMALL_FRAME", "SMALL_FRAME_4", "SMALL_GAME_SIZES", "SMALL_ROWS",
-           "SMALL_STRIPS", "SMALL_STRIPS_OURS", "big_frame", "build", "hashes", "patch_arc", "small_frame",
-           "ten_row_files", "text_name"]
+           "MENU_FRAME", "MENU_GROUP", "MENU_ROWS", "MENU_STRIPS", "NAMED", "PAGE_ROWS", "PITCH", "SMALL_FRAME",
+           "SMALL_FRAME_4", "SMALL_GAME_SIZES", "SMALL_ROWS", "SMALL_STRIPS", "SMALL_STRIPS_OURS", "big_frame",
+           "build", "hashes", "menu_frame", "patch_arc", "small_frame", "ten_row_files", "text_name"]

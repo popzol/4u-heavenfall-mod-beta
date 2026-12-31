@@ -10,6 +10,7 @@ GAME_SYMBOLS = {
     "gui_group_order": 0xAE63C8,  # FUN_00ae63c8(group, layer, priority): bits 27-31 and 19-26 of +0x18, then marked
     "pane_redraw": 0xAE6BCC,
     "gui_draw_group": 0xAE6D24,      # uLayout::draw calls this with group, context and state
+    "group_draw_walk": 0xAE56A4,     # gui_draw_group's pane walk (group, context, state, first pane)
     "node_children": 0xDE4030,    # FUN_00de4030(list, parent): up to 8 child nodes of a pane node, count at +0x20
     "trade_row_dim": 0xA7CB7C,    # FUN_00a7cb7c(obj, row): a ui407 list's grey row, its icon's brightness 0.65
     "gx_frame_wait": 0xBF5FEC,    # FUN_00bf5fec(gx): the frame's wait for the GPU, then the buffers' swap
@@ -18,6 +19,14 @@ GAME_SYMBOLS = {
     "set_quest_cleared": 0xC1F170,  # FUN_00c1f170(save, quest id)
     "free_box_slot": 0xC25918,      # FUN_00c25918(save): first free equipment box slot, or 0xFFFF
     "mark_obtained": 0xC1E274,      # FUN_00c1e274(save, equipment record, 0)
+    "box_piece": 0xC22860,          # read the selected equipment slot at the polisher
+    "box_piece_wear": 0xC1E064,     # change an equipped box index, reporting a change of weapon class
+    "worn_slot_clear": 0xA5B80C,    # remove one worn armor piece
+    "felyne_box_piece": 0xC217A0,   # Palico storage reader, also used by writers
+    "armor_ref_allows": 0x2F4C18,  # armor flags include the requested gender and weapon class
+    "deco_slot_count": 0x2F5C0C,   # decoration slots on an equipment reference
+    "felyne_sets_check": 0xC23930,  # title, after the hunter set check
+    "felyne_refresh_gear": 0xC225AC,  # refresh a Palico's worn pieces from its indices
     "equip_from_box": 0xC1B26C,     # FUN_00c1b26c(save, save + 0x5C, 0): worn pieces from their box indices
     "event_seen": 0x1A01B8,       # FUN_001a01b8(event object, event id): non-zero if already seen
     "area_number": 0x69DBF0,      # FUN_0069dbf0(stage, area): the area number scripts see (the Everwood's own)
@@ -367,6 +376,7 @@ GAME_SYMBOLS |= {
     "resource_add_ref": 0xBE2734,       # FUN_00be2734(resource): takes a reference
     "resource_release": 0xBE2768,       # FUN_00be2768(resource): drops one
     "mt_memcpy": 0x10ED68,              # FUN_0010ed68(dst, src, size)
+    "mt_memcpy_any": 0x2FF22C,          # FUN_002ff22c(dst, src, size): the same at any address (the one above, words)
     "mt_ceilf": 0xD131E8,               # FUN_00d131e8(s0): ceilf
     "mt_memset": 0x111DF8,              # __aeabi_memset(dst, size, byte)
     "mt_delete": 0x300B04,              # operator delete (one of its three copies)
@@ -421,7 +431,7 @@ GAME_SYMBOLS |= {
     "effect_update": 0xAFCA0C,          # uEffect's slot 10 (0x9BFCB0)
     "unit_angles": 0x6D4708,            # a unit's rotation from three angles (0x94A384)
     "unit_set_matrix": 0x24BE24,        # a unit's rotation and position (0x274508)
-    "gen_color_zero": 0x104DF90,        # a zero color word (0xDAE8E0; engine_pairs.json)
+    "gen_color_zero": 0x104DF90,        # a colour word, white once started (0xDAE8E0)
     "particle_generator_dti": 0x110C4F8,   # cParticleGenerator's DTI (0xE31028; the same initializer)
     "particle_node_dti": 0x110C7B8,     # cParticleNode's DTI (0xE31048)
     # the tied sounds
@@ -467,6 +477,7 @@ GAME_SYMBOLS |= {
     # a model's motion start (MH Generations 0x8A997C, "Slots
     "motion_start_4u": 0xB07B20,
                                         # 124 and 77"): its first instruction is hooked, proof_hook.MOTION_START
+    "motion_blend_4u": 0xB071D8,        # a frame of a motion's blend (MH XX's monsters 0x89B034): proof_hook.BLEND_HOOK
 }
 
 # The engine calls of core/monsters/porting/effect_player/drawn2.c
@@ -491,6 +502,7 @@ GAME_SYMBOLS |= {
     "enemy_bomb_effect_4u": 0x934BDC,   # a bomb's hit (MH Generations' slot 203, 0x8CE66C)
     "mef_request_4u": 0x390F9C,         # FUN_00390f9c(component, id, s32): a record of the monster's MEF
     "mef_update_4u": 0x3933EC,          # FUN_003933ec(component): the motion effects of the frames just played
+    "effect_request_4u": 0xC08628,      # an effect of MH4U's own from a request: a cut piece's landing (0xC2DC2C)
     "uchar_step_4u": 0xB07D60,          # uEnemy's slot 10 calls it after the enemy update (0x8A2124's place)
     "enemy_out_of_action": 0x94D7A8,    # MH Generations' slot 212 (0xAF0008; em050/pairs.py)
     "enemy_special_state": 0x95557C,    # 0x8F1D40 (the same constants)
@@ -509,6 +521,14 @@ GAME_SYMBOLS |= {
     "quest_list_load": 0x69B250,       # FUN_0069b250(holder, kind): the counters' list (if none) and categories
     "quest_set_load": 0x69AF48,        # FUN_0069af48(holder, set): the quest files of a set's table, if no list
     "quest_category_add": 0x69CAA8,    # FUN_0069caa8(holder, id, stars, file): one quest into its category
+    # The event board (gameplay/event_quests/event_board.c)
+    "quest_available": 0xA15B60,       # FUN_00a15b60(lobby, quest, card, offers): non-zero if it can be taken now
+    "quest_dlc_read_start": 0x6AE940,  # FUN_006ae940(holder, arena): the downloads' reading starts (1; 2: read before)
+    "quest_list_slot_set": 0x6B2EF0,   # FUN_006b2ef0(holder, place, id, file, size): a room's file in the last four
+    "quest_list_lobby_drop": 0x6B8AD4, # FUN_006b8ad4(holder): those four released, unless we are in a group
+    "board_own_sheet": 0x246DDC,       # FUN_00246ddc(S): the Quest Board's sheet of our group (-1: in none)
+    "quest_dlc_read_step": 0x69DFB0,   # FUN_0069dfb0(holder): a frame of it (more than 0: over)
+    "quest_file_is_genuine": 0x69D4C0, # FUN_0069d4c0(holder, file): a download's reward and monsters are its number's
     "counter_cards": 0x9DF900,         # FUN_009df900(lobby, counter): the quest counter's rank cards, a frame
     "counter_cards_open": 0xA19484,    # FUN_00a19484(lobby, counter, 1): which cards open (the game's hub switch)
     "counter_cards_look": 0xA59974,    # FUN_00a59974(lobby): the cards' places, pins, stars, names and board
@@ -540,6 +560,16 @@ GAME_SYMBOLS |= {
     # Gemma's forge in the Elder Hall (gameplay/elder_hall_forge/elder_hall_forge.s): the talk dispatcher's places
     "talk_smithy": 0x9EBD04,           # its case of The Man (ids 3, 0x48): `ldm r4, {r1, r2}`, the Smithy opened
     "talk_no_facility": 0x9EC138,      # its common exit for an NPC without a facility
+    # The Argosy Captain in Dundorma (gameplay/argosy_captain/argosy_captain.c)
+    "npc_shown": 0x9BE95C,             # FUN_009be95c(lobby, number, variant, town kind, a): a character is in town now
+    "lobby_npc_action_step": 0xC3EC6C, # FUN_00c3ec6c(uLobbyNpc): his action of this frame (record +0x64)
+    "town_npc_at": 0xAA74C0,           # FUN_00aa74c0(scene, slot): the character in one of a town's 25 slots, or 0
+    "npc_talk_sign_draw": 0xB85690,    # FUN_00b85690(uLobbyNpc, slot, shown): the balloon over his head (slots 0-19)
+    "town_map_zone": 0x9E0CF0,         # FUN_009e0cf0(scene, uLobbyNpc): the map's zone he stands in, or -1
+    "town_map_mark_show": 0xA3AA58,    # FUN_00a3aa58(scene, mark, town kind, shown): a zone's circle and balloon
+    "town_map_from_world": 0xA5BACC,   # FUN_00a5bacc(scene, place, out): x and y on the touch screen's map
+    "npc_story_marker": 0xA5AC48,      # FUN_00a5ac48(scene, number): the guild has a talk of the story (Dundorma)
+    "action_points_find": 0x2317DC,    # FUN_002317dc(a, doors, out, place): the door of a town a place is at, or 0
 }
 # Gypceros' feigned death (gameplay/feigned_death/feigned_death.c)
 GAME_SYMBOLS |= {
@@ -567,6 +597,20 @@ GAME_SYMBOLS |= {
 # The Caravan's quests unseen by players without the option (gameplay/caravan_hall/caravan_net.c)
 GAME_SYMBOLS |= {
     "net_send": 0xBB4A44,              # FUN_00bb4a44(net, buffer, size, dest, flags, channel): the transport's send
+    "net_send_on": 0xBB4A48,           # ... past its push, which felyne_wire.s does itself
+    "net_destination_includes": 0xD0903C,     # FUN_00d0903c(net, slot, dest): is a message to `dest` for that slot
+    "chat_line_on": 0x242964,          # FUN_00242960(session, type, message), a line of the chat: past its push
+    "guild_card_send_hall": 0x2482FC,  # FUN_002482fc(session, slot): the own Guild Card to a member of the hall
+    # A hall with both games (equipment/exclusives/online_town.c)
+    "session_player_message": 0x247A3C,     # FUN_00247a3c(S, type, message, received): a gear message put on its hunter
+    "felyne_send": 0x2454F8,           # FUN_002454f8(S): "my Palico's gear changed" (kind 8), to every other member
+    "card_book_update": 0xC1EB84,      # FUN_00c1eb84(save, card): a card already in the book made the new one
+    # What a worn piece gives (equipment/exclusives/online_plain.c, equipment/skill_trees/points.c)
+    "armor_record": 0x2F5874,          # FUN_002f5874(manager, piece): an armor piece's record, or 0
+    "equip_skill_points": 0x2F2D90,    # FUN_002f2d90(manager, piece, tree): the points one worn piece gives a tree
+    "decoration_record": 0x2F0EBC,     # FUN_002f0ebc(manager, number): a decoration's record, or 0
+    # The room for MH4G's letters and a shiny monster's textures (interface/japanese_text/letters.c, gameplay/shiny)
+    "texture_memory": 0x10571C8,       # the variable holding the texture memory manager (+4: the Resource heap)
     "net_system": 0x10572DC,           # the variable holding the network system (+0x64 the transport)
     "net_active": 0xFB813C,            # the variable the hall's senders test first (0: no send)
     "station_list": 0xD0A624,          # FUN_00d0a624(system): the stations (+0x8474 our member number)
@@ -601,8 +645,8 @@ GAME_SYMBOLS |= {
     "player_connected": 0x240834,      # FUN_00240834(S, p): quest player p still in the session
     "hunter_alive": 0xB3B344,          # FUN_00b3b344(hunter): HP above 0, not group 9, the quest not over
     "hunter_exit_reset": 0xAF7EF8,     # FUN_00af7ef8(sPlayer, 1): an area exit's first step
-    "hunter_exit_stop": 0xB6D468,      # FUN_00b6d468(hunter): ... its second
-    "hunter_exit_clear": 0xB24204,     # FUN_00b24204(hunter): ... its third
+    "hunter_exit_stop": 0xB6D468,      # FUN_00b6d468(hunter, float time): ... its second: safe from hits for it
+    "hunter_exit_clear": 0xB24204,     # FUN_00b24204(hunter, float time): ... its third: the same (another timer)
     "hunter_exit_action": 0xB6D478,    # FUN_00b6d478(hunter, 8): ... its action
     "load_held": 0x2AF7EC,             # FUN_002af7ec(gm): an area change's load is held off
     "area_request": 0x2B16AC,          # FUN_002b16ac(gm, area, door): an area change requested (gm + 0xCC0 bit 1)
@@ -631,7 +675,8 @@ GAME_SYMBOLS |= {
     "board_post": 0x23A3CC,            # FUN_0023a3cc(board, most hunters, a, b, message, length, ...): a post sent
     "everwood_open": 0xA13CB0,         # FUN_00a13cb0(lobby, rank, any place): the map's place 7 + rank is open (any
                                        # place 0: also a village's place kind and no story Everwood quest pending)
-    "lobby_beep": 0x28A724,            # FUN_0028a724(): the refusal's sound
+    "everwood_story_quest": 0xA1C340,  # FUN_00a1c340(lobby): pending story Everwood quest (1250/1251/1450; 0xFFFF none)
+    "lobby_beep": 0x28A724,            # FUN_0028a724(): closes ui006's windows, before a refusal's sound (it has none)
     "info_frame": 0xA6C234,            # FUN_00a6c234(lobby): the map's expedition window, a frame (1: Depart pressed)
     "board_enter": 0x242F48,           # FUN_00242f48(S, quest, 0, hub): a quest posted to the Quest Board (1: done)
     # The Quest Counter's taking of a quest, which a posted expedition's poster goes through
@@ -650,4 +695,10 @@ GAME_SYMBOLS |= {
     "msgwin_is_open": 0x2985E8,        # FUN_002985e8(id): the window is open
     "msgwin_text": 0x28A5CC,           # FUN_0028a5cc(): the active window's text, as its table entry says
     "msgwin_state": 0x109A350,         # the windows' state: +0xE0 the active window's table entry, +0xED the depth
+}
+# Movie packet buffer guard (game/executable/movie_guard.c; docs/bugs/B1001-B1050.md B1023)
+GAME_SYMBOLS |= {
+    "movie_demux_read_packet": 0xD6FAF4,  # reads the next movie demux packet (9: out of memory, 0x11: ended)
+    "movie_stream_find": 0xCFCA08,        # finds a movie stream entry by stream id
+    "molive_array_alloc": 0xDE5080,       # grows or reserves a movie ring or linear buffer from Resource
 }

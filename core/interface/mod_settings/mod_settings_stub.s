@@ -39,7 +39,8 @@
     .global stub_page, stub_action, stub_pick, stub_desc, stub_frame, stub_close, stub_bar
 
     .equ ACTION, 0x14           @ mod_settings.py ACTION
-    .equ ACTIONS, 5             @ ACTION, the touch rows' three and the Jukebox's (touch_rows.h JUKEBOX_ROW_ACTION)
+    .equ ACTIONS, 6             @ ACTION, the touch rows' three, the Jukebox's (touch_rows.h JUKEBOX_ROW_ACTION) and the
+                                @ page's last line's (mod_settings.c SCREEN_ACTION)
     .equ KIND, 0x2F             @ mod_settings.py KIND
     .equ HIDE, 0xFF             @ FUN_0060fc2c hides the description
 

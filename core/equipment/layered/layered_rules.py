@@ -233,18 +233,27 @@ def check_zones(looks: Looks, gen, rows: list[FelyneRow]) -> None:
     its own; weapons by (class, model), Felynes by number."""
     names = ([look.key for look in looks.armor], [s.look.key for s in gen.sets] if gen is not None else [])
     rooms = (ZONE_ROOM["armor_mh4u"], ZONE_ROOM["armor_xx"])
-    for keys, room, bits in zip(names, rooms, armor_bits(looks, gen)):
-        owner: dict[int, str] = {}
+    from core.equipment.layered.exclusive_looks import XX_OFFSET, XX_TWINS, active_base
+    owner: dict[int, str] = {}
+    for offset, keys, room, bits in zip((0, ZONE_ARMOR_XX * 8), names, rooms, armor_bits(looks, gen)):
         for key, bit in zip(keys, bits):
-            if not 0 <= bit < room * 8:
+            twin = (active_base() == "mh4u" and not offset and bit - XX_OFFSET in XX_TWINS
+                    and key == f"{bit - XX_OFFSET}-{bit - XX_OFFSET}")
+            if not twin and not 0 <= bit < room * 8:
                 raise LayeredRulesError(f"{key}: its owned bit {bit} is past the {room * 8} of its zone")
+            bit += offset
             if bit in owner:
                 raise LayeredRulesError(f"{key} and {owner[bit]} share the owned bit {bit}")
             owner[bit] = key
     catalogs = [looks.weapons] + ([gen.weapons] if gen is not None else [])
+    worn = set()
     for weapons in catalogs:
         for key in STATE_WEAPONS:
             for look in weapons[key]:
+                if active_base():
+                    if (key, look.model) in worn:
+                        raise LayeredRulesError(f"{look.key}: repeated purchase bit for {key} {look.model}")
+                    worn.add((key, look.model))
                 if look.model >= ZONE_WEAPON_MODELS[key]:
                     raise LayeredRulesError(
                         f"{look.key}: model {look.model} is past the {ZONE_WEAPON_MODELS[key]} of {key}")
@@ -452,7 +461,13 @@ def _ported(tables, looks: Looks, gen, rows: list[FelyneRow]) -> dict[tuple, set
             if s.models.get(part.key) == pair:
                 found["armor", 1, 0, position] |= conditions
     by_number = {row.number: position for position, row in enumerate(rows)}
+    from core.equipment.exclusives.models import active_base
+    from core.equipment.exclusives.pieces import pieces_for
+    imports = {(p.part, p.new_id) for p in pieces_for(active_base(), extended=True)
+               if p.extended} if active_base() else set()
     for table, i in palico:
+        if (table.key, i) in imports:
+            continue  # the imported row already has the source recipe's gate
         model = tables.palico[table.key][i]["model"]
         if model in by_number and model != FALLBACK_MODEL:
             found["felyne", 0, 0, by_number[model]] |= rules.palico(table.key, i)
@@ -569,7 +584,8 @@ def _relic_entries(entries: list[int], mh4u: list, keys: Collection[str]) -> lis
 def layered_rules(looks: Looks | None = None, gen=None, felynes: FelyneLooks = NO_LOOKS, *, tables=None,
                   item_ids: Mapping[str, int] | None = None, curated: Mapping | None = None,
                   names: Mapping[int, str] | None = None, prices: Mapping | None = None,
-                  relics: Relics | None = None, ported: Collection[str] | None = None, by_rank: bool = True) -> bytes:
+                  relics: Relics | None = None, ported: Collection[str] | None = None, by_rank: bool = True,
+                  gifts: Collection[str] = ()) -> bytes:
     """The block layered_rules for the run's looks (`looks`, `gen` the pack's, `felynes`). `tables`: the run's
     equipment tables (EquipmentTables.read of the executable with the ported monsters' gear): their new pieces add
     their forge conditions. `item_ids`: the English names of the new items of the ported monsters in the run, with their
@@ -577,7 +593,9 @@ def layered_rules(looks: Looks | None = None, gen=None, felynes: FelyneLooks = N
     (default: lookups.item_names); `prices`: the price table (default: generated/layered_prices.json); `relics`: the
     free looks cut down or dropped (default: relic_trim); `ported`: the keys of the ported monsters in the run (None:
     every look with `ported` items that
-    resolve counts as his); `by_rank`: the looks open by rank (`rank_unlocks`), False every rank from the start."""
+    resolve counts as his); `by_rank`: the looks open by rank (`rank_unlocks`), False every rank from the start;
+    `gifts`: the keys of the looks that cost nothing and are listed from the start whatever their price and forge rule
+    are, so the screens have them as bought."""
     looks = looks or load_looks()
     curated = curated or load_curated()
     prices = prices if prices is not None else load_prices()
@@ -724,6 +742,7 @@ def layered_rules(looks: Looks | None = None, gen=None, felynes: FelyneLooks = N
     for where in overrides:
         if where in relic_places:
             override(where)
+    cost.update({keys[key]: ((), 0) for key in gifts if key in keys})
 
     recipes: list[tuple[tuple[int, int], ...]] = [()]      # the materials, each list once; the empty one first
     index: dict[tuple, int] = {(): 0}
@@ -748,6 +767,8 @@ def layered_rules(looks: Looks | None = None, gen=None, felynes: FelyneLooks = N
     def rule(kind: str, where: tuple, forge, look_key: str | None = None) -> int:
         if look_key in dropped.get(where[0], ()):
             return lists.add(())
+        if look_key in gifts:
+            return lists.add((ALWAYS_WORD,))
         if look_key in relics_kept:       # when the hunter had it: bought (no ported piece's rule, no list of its own)
             return lists.add(_words(forge or (), None, None, set()))
         extra = ported.get((kind, *where[1:]), set())

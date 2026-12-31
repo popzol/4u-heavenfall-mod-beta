@@ -46,7 +46,8 @@ SCREEN_WIDTH, SCREEN_HEIGHT = 320, 240                    # the touch screen's r
 
 SLACK_LIMIT, WEIGHT_LIMIT = 50, 16                        # the curated slack (pixels) and weights, at most
 SKIP_LIMIT = 4                                            # the names the block can hold (skip_names)
-ALLOWED = {"delete", "ok", "start", "slack", "across_weight", "centre_weight", "tab_hover", "skip",
+COLOURS = ("tab_hover", "tab_selected_hover")
+ALLOWED = {"delete", "ok", "start", "slack", "across_weight", "centre_weight", *COLOURS, "skip",
            "backdrop_width"}                              # backdrop_width: the hud side reads it
 
 
@@ -56,8 +57,9 @@ class Keyboard:
     (x, y) the finger starts nearest to, and how the D-pad picks the next control: a candidate lies in a direction when
     its extent ends no more than `slack` pixels before the hover's edge; its score is the gap ahead plus
     `across_weight` times the gap across plus `centre_weight` times the distance between the middles across.
-    `tab_hover` is the colour (as the game stores it, 0xAABBGGRR; written RRGGBB in the file) the hovered mode tab is
-    tinted with, and `skip` the names of controls the finger never rests on."""
+    `tab_hover` is the colour (as the game stores it, 0xAABBGGRR; written RRGGBB in the file) the hovered mode tab's
+    name is tinted with, `tab_selected_hover` the same on the selected tab, which is light, and `skip` the names of
+    controls the finger never rests on."""
     delete: str
     ok: str
     start: tuple[int, int]
@@ -65,6 +67,7 @@ class Keyboard:
     across_weight: int
     centre_weight: int
     tab_hover: int
+    tab_selected_hover: int
     skip: tuple[str, ...]
 
 
@@ -73,7 +76,7 @@ def keyboard_settings(path: Path = SETTINGS_FILE) -> Keyboard:
     record = json.loads(Path(path).read_text(encoding="utf-8")).get("keyboard")
     if not isinstance(record, dict):
         raise ValueError("single_screen.json, keyboard: a record with delete, ok, start, slack, across_weight, "
-                         "centre_weight, tab_hover and skip")
+                         "centre_weight, tab_hover, tab_selected_hover and skip")
     names = []
     for key in ("delete", "ok"):
         name = record.get(key)
@@ -94,10 +97,12 @@ def keyboard_settings(path: Path = SETTINGS_FILE) -> Keyboard:
         if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
             raise ValueError(f"single_screen.json, keyboard, {key}: a whole number of {low} to {high}")
         numbers.append(value)
-    colour = record.get("tab_hover")
-    if not isinstance(colour, str) or len(colour) != 6 or any(c not in "0123456789abcdefABCDEF" for c in colour):
-        raise ValueError("single_screen.json, keyboard, tab_hover: a colour written RRGGBB (six hex digits)")
-    red, green, blue = (int(colour[at:at + 2], 16) for at in (0, 2, 4))
+    colours = []
+    for key in COLOURS:
+        colour = record.get(key)
+        if not isinstance(colour, str) or len(colour) != 6 or any(c not in "0123456789abcdefABCDEF" for c in colour):
+            raise ValueError(f"single_screen.json, keyboard, {key}: a colour written RRGGBB (six hex digits)")
+        colours.append(0xFF000000 | int.from_bytes(bytes.fromhex(colour), "little"))
     skip = record.get("skip")
     if (not isinstance(skip, list) or len(skip) > SKIP_LIMIT
             or any(not isinstance(n, str) or not n.isascii() or not 0 < len(n) < NAME_SIZE for n in skip)):
@@ -106,8 +111,7 @@ def keyboard_settings(path: Path = SETTINGS_FILE) -> Keyboard:
     unknown = sorted(set(record) - ALLOWED)
     if unknown:
         raise ValueError(f"single_screen.json, keyboard: unknown key {', '.join(unknown)}")
-    return Keyboard(names[0], names[1], (start[0], start[1]), *numbers, 0xFF000000 | blue << 16 | green << 8 | red,
-                    tuple(skip))
+    return Keyboard(names[0], names[1], (start[0], start[1]), *numbers, *colours, tuple(skip))
 
 
 def supports_keyboard(code: bytes) -> bool:
@@ -138,7 +142,7 @@ def patch_keyboard(code: bytes, keyboard: Keyboard | None = None, layout: Layout
     at = layout.symbol(BLOCK, "nav_slack") - block.address     # doubled pixels, as the block counts
     struct.pack_into("<iii", data, at, 2 * keyboard.slack, keyboard.across_weight, keyboard.centre_weight)
     at = layout.symbol(BLOCK, "tab_colour") - block.address
-    struct.pack_into("<II", data, at, keyboard.tab_hover, len(keyboard.skip))     # tab_colour, skip_count
+    struct.pack_into("<3I", data, at, keyboard.tab_hover, keyboard.tab_selected_hover, len(keyboard.skip))
     at = layout.symbol(BLOCK, "skip_names") - block.address
     for index, name in enumerate(keyboard.skip):
         data[at + index * NAME_SIZE:at + (index + 1) * NAME_SIZE] = name.encode("ascii").ljust(NAME_SIZE, b"\0")

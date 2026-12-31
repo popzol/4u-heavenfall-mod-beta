@@ -56,7 +56,7 @@ ICON_WRAPPERS = 24              # HUD_ICON_WRAPPERS: ui250's (22), named after t
                                 # are told apart, their place the one every group is scaled about)
 MAX_WRAPPERS = MAP_WRAPPERS + ICON_WRAPPERS
 ELEMENT_DATA = struct.Struct("<7fB2bB")         # struct hud_element_data
-HEADER = struct.Struct(f"<{MAX_WRAPPERS}I4f")   # struct hud_data: the wrappers' hashes, the visible pixels
+HEADER = struct.Struct("<64I4f")               # struct hud_data: hashes by bucket, then visible pixels
 TAIL = struct.Struct(f"<{MAX_SIZES}B6BH")       # the sizes, their count, the sample, the quest's mode, the moves, help
 WRAPPER = "hf_minimap"          # the nulls around each minimap root group's children (hud_minimap_frame): this, "_"
                                 # and the root group's place among those wrapped, since a layout's names are its own
@@ -189,12 +189,21 @@ def data_block(elements: Collection[str], factor: float = 1.0, edge: tuple[float
         raise HudElementsError(f"no HUD element or record {sorted(unknown)}: the elements are {list(ELEMENT_IDS)}")
     width, height = edge
     sizes, move = tuning["sizes"], tuning["move"]
-    data = HEADER.pack(*wrapper_hashes(), HALF_WIDTH - HALF_WIDTH * width, HALF_WIDTH + HALF_WIDTH * width,
+    hashes = [0] * 64
+    index = bytearray(64)
+    for k, h in enumerate(wrapper_hashes()):
+        bucket = h & 63
+        if index[bucket]:
+            raise HudElementsError(f"minimap wrapper index collision at {bucket} for {wrapper_name(k)}")
+        hashes[bucket] = h
+        index[bucket] = k + 1
+    data = HEADER.pack(*hashes, HALF_WIDTH - HALF_WIDTH * width, HALF_WIDTH + HALF_WIDTH * width,
                        HALF_HEIGHT - HALF_HEIGHT * height, HALF_HEIGHT + HALF_HEIGHT * height)
     data += TAIL.pack(*sizes, *[0] * (MAX_SIZES - len(sizes)), len(sizes), sample_note_set(code), QUEST_MODE,
                       move["hold_frames"], move["ramp_frames"], move["max_speed"], message_index("hud_edit_help"))
     by_id = {ELEMENT_IDS[key]: (records or {}).get(key) or element_data(key, factor, edge) for key in elements}
     data += b"".join(by_id.get(i, bytes(ELEMENT_DATA.size)) for i in range(ELEMENTS))
+    data += index
     if len(data) != HUD_ELEMENTS_DATA_SIZE:
         raise HudElementsError(f"hud_elements_data is {HUD_ELEMENTS_DATA_SIZE} bytes, the block makes {len(data)}")
     return data

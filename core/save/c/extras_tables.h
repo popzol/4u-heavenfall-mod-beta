@@ -75,7 +75,7 @@
 #define HF_EXTRAS_PLACE 0x7fffu
 #define HF_EXTRAS_CAT_SIZE 0xcu
 #define HF_EXTRAS_CAT_CAPACITY 0x33u
-#define HF_EXTRAS_USER_IMAGE_SIZE 0x6000u
+#define HF_EXTRAS_USER_IMAGE_SIZE 0x9000u
 #define HF_EXTRAS_CARD_IMAGE_SIZE 0x5000u
 #define HF_EXTRAS_USER_CATS_AT 0x800u
 #define HF_EXTRAS_USER_ENTRIES_AT 0x1000u
@@ -90,6 +90,7 @@
 #define HF_EXTRAS_WHOLE (-6)
 #define HF_EXTRAS_WHOLE_NEWER (-7)
 #define HF_EXTRAS_NONE (-8)
+#define HF_EXTRAS_WAITS (-9)
 
 /* X(file, kind, at, size, count, stride, groups, rule, first, check_at, check_size, value, image_at), in the order
  * split and join take them (core/save/extras.py Field) */

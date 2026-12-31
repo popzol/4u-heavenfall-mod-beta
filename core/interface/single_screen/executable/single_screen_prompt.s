@@ -22,9 +22,8 @@
 @                panel groups (help_mask: help00 and help01) on the
 @                top screen at the place's x, y, the buttons, the cross and the rest on the bottom at (0, 0) (a place
 @                with NO_PANEL leaves the panel down too, and only its extra groups, e.g. "Mi set"'s key hints, go up).
-@ The modes after the first are decided by one scan of the GUI manager's group list (manager = *(gui + 0x100), list =
-@ *(manager + 0x154), 0x600 pointers; gui_shown_bits, single_screen_scan.c B230): each shown group (bit 0x400 of group +
-@ 0x44) is looked up by its name hash in
+@ The modes after the first are decided from the GUI manager's draw list (manager = *(gui + 0x100);
+@ gui_shown_bits, single_screen_scan.c, B1049). Each shown group is looked up by its name hash in
 @ scan_table (hash, bits; a 0 hash ends it, the patcher's: at most 128 names), the bits of what is shown are or'd, plus
 @ flag_mask when the word screens_open (a forge-style screen is on) is set, and open_mask without the stay bit when
 @ the byte mod_settings_state + MOD_SETTINGS_OPEN is (the START menu's Mod Settings is open, which has a place of its
@@ -49,7 +48,6 @@
     .equ GROUPS, 10
     .equ YES, 3
     .equ NO, 6
-    .equ SLOTS, 0x600
     .equ MODE_BOTTOM, 0
     .equ MODE_PROMPT, 1
     .equ MODE_MENU, 2
@@ -179,14 +177,10 @@ out:
 @ Scratch: r0-r3, ip, r7, r8; r5 the GUI.
 decide:
     mov     r9, #0                    @ the bits of what is shown
-    ldr     r0, [r5, #0x100]
-    cmp     r0, #0
+    ldr     r1, [r5, #0x100]          @ gui_shown_bits(table, manager)
+    cmp     r1, #0
     beq     flag
-    ldr     r0, [r0, #0x154]
-    cmp     r0, #0
-    beq     flag
-    mov     r1, r0                    @ gui_shown_bits(table, list): the bits of the shown groups' names
-    ldr     r0, =scan_table           @ (single_screen_scan.c; it keeps r4-r11)
+    ldr     r0, =scan_first           @ (single_screen_scan.c; it keeps r4-r11)
     mov     r8, lr
     bl      gui_shown_bits
     mov     lr, r8
@@ -343,6 +337,9 @@ extra_count:
     .global extra_table
 extra_table:
     .space  320                       @ the patcher's: up to 20 {place index, ui006 table index, float x, y} (16 bytes each)
+    .global scan_first
+scan_first:
+    .space  256                       @ first entry plus one for each high byte, zero for none
     .global scan_table
 scan_table:
     .space  1032                      @ the patcher's: up to 128 {name hash, bits} and a 0 hash (8 bytes each)

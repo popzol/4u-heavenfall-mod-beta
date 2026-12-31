@@ -46,6 +46,7 @@ class RunRecord:
     revision: int = 0           # 0: the original run; +1 per fix
     checksum: Checksum | None = None
     history: list[Revision] = field(default_factory=list)
+    letters_sha: str = ""  # local files for repair, independent of the shared gameplay checksum
 
     def to_dict(self) -> dict:
         values = {"version": self.version, "revision": self.revision}
@@ -53,6 +54,8 @@ class RunRecord:
             values.update(checksum=self.checksum.code, quests_sha=self.checksum.quests,
                           equipment_sha=self.checksum.equipment)
         values["history"] = [vars(entry) for entry in self.history]
+        if self.letters_sha:
+            values["letters_sha"] = self.letters_sha
         return values
 
     @classmethod
@@ -64,7 +67,8 @@ class RunRecord:
         history = [Revision(int(entry["revision"]), str(entry.get("date", "")), str(entry.get("code", "")),
                             [str(change) for change in entry.get("changes", [])])
                    for entry in values.get("history", [])]
-        return cls(str(values.get("version", "")), int(values.get("revision", 0)), checksum, history)
+        return cls(str(values.get("version", "")), int(values.get("revision", 0)), checksum, history,
+                   str(values.get("letters_sha", "")))
 
 
 def quests_digest(quests: dict[str, Quest]) -> str:
@@ -93,8 +97,16 @@ def compute_checksum(quests: dict[str, Quest], equipment_code: bytes | None, set
     return Checksum(quests_sha, equipment_sha, f"{short[:4]}-{short[4:8]}")
 
 
-def save_run(path: Path, settings: Settings, record: RunRecord) -> None:
+def recorded_settings(settings: Settings) -> dict:
+    """Keep earlier settings files and spoiler headers unchanged when the second game is unused."""
     values = settings.to_dict()
+    if not settings.exclusives:
+        values.pop("exclusives")
+    return values
+
+
+def save_run(path: Path, settings: Settings, record: RunRecord) -> None:
+    values = recorded_settings(settings)
     values[RECORD_KEY] = record.to_dict()
     Path(path).write_text(json.dumps(values, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 

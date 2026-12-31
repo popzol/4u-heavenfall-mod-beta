@@ -22,20 +22,24 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import zipfile
 import zlib
 from collections import deque
 from collections.abc import Callable, Iterable
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
+from uuid import uuid4
 
 from core.app.edition import edition, load_android_app
 from core.game.data.paths import CURATED_DIR
 from core.game.executable import titles
-from core.game.executable.containers import ExtractError, open_container
+from core.game.executable.containers import NO_EXECUTABLE, TRUNCATED, ExtractError, open_container
 from core.game.executable.extract import NO_CRYPTO, read_ncch
 from core.install import self_update
+from core.install.deploy import retrying
 from core.install.songs import export_songs, font_of, take_in_songs
 from core.music.custom.library import Library
 
@@ -79,6 +83,7 @@ SAVE_APP_FOLDER = "MH4UHeavenfallPC"    # the folder of the port's own saves in 
 ZEROS = "0" * 32                        # the console's SD card ids the program's sdmc/ uses
 SAVE_TITLES = (titles.MH4U_USA[8:], titles.MH4U_EUR[8:])        # the save titles of its sdmc/, the American first
 INSTALLED_CONTENT = ".app"             # the update an emulator installed: a bare NCCH, linked as `<name>.cxi`
+UPDATE_FORMATS = (*LINKABLE, INSTALLED_CONTENT)
 # How the game and its update reach the port's game folder (the player's choice): LINK hard links them where the disk
 # allows (a copy where it does not), COPY always copies them
 LINK, COPY = "link", "copy"
@@ -252,6 +257,8 @@ def read_header(path: str | Path) -> Header:
         raise
     with f:
         _, ncch = read_ncch(f, decrypted=False)
+        if ncch[0x18F] & NO_CRYPTO and not any(ncch[0x1A4:0x1A8]):  # neither a game nor its update can lack ExeFS
+            raise ExtractError.of(NO_EXECUTABLE)
     return Header(ncch[PROGRAM_ID:PROGRAM_ID + 8][::-1].hex(), bool(ncch[0x18F] & NO_CRYPTO),
                   ncch[EXEFS_HASH:EXEFS_HASH + 32].hex())
 
@@ -266,6 +273,8 @@ def _file_problems(path: str | Path, expected: dict[str, str], what: str, allowe
     try:
         header = read_header(path)
     except ExtractError as error:
+        if error.kind in (TRUNCATED, NO_EXECUTABLE):
+            return [f"{name}: {error}"]
         return [f"{name} is not a game file the port can read ({error})"]
     except OSError as error:
         return [f"{name} cannot be read ({error.strerror or error})"]
@@ -290,7 +299,7 @@ def game_problems(path: str | Path) -> list[str]:
 def update_problems(path: str | Path) -> list[str]:
     """What is wrong with the file chosen as the 1.1 update: its title must be the update of one of the two regions and
     its code that region's (ExeFS hash), whatever the version its CIA says."""
-    return _file_problems(path, UPDATE_TITLES, UPDATE_WHAT, (*LINKABLE, INSTALLED_CONTENT), UPDATE_EXEFS)
+    return _file_problems(path, UPDATE_TITLES, UPDATE_WHAT, UPDATE_FORMATS, UPDATE_EXEFS)
 
 
 def file_region(path: str | Path) -> str | None:
@@ -562,9 +571,13 @@ def variant_of(options: dict) -> str:
 def write_atomic(path: Path, data: bytes) -> None:
     """`path` written whole or not at all, never with Windows' line ends."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_name(path.name + ".tmp")
-    temp.write_bytes(data)
-    os.replace(temp, path)
+    temp = path.with_name(f"{uuid4().hex}.tmp")
+    try:
+        temp.write_bytes(data)
+        os.replace(temp, path)
+    except OSError:
+        temp.unlink(missing_ok=True)
+        raise
 
 
 # ---- links and copies ------------------------------------------------------------------------------------------------
@@ -596,43 +609,36 @@ def files_size(paths: Iterable[str | Path]) -> int:
     return total
 
 
-def link_or_copy(source: Path, dest: Path, link: Callable[[Path, Path], None] = os.link, copy: bool = False) -> bool:
-    """`dest` made from `source`: a hard link (no space used), else a copy; True when it is a link. `copy`: a copy even
-    where a link could be made (the player chose Copy). A name that is already what is asked (the same file for a link;
-    a separate copy of the same size and time for a copy, or where no link can be made) is left as it is, and one of
-    the other kind is replaced. `dest` is replaced as a whole (a temporary name, then renamed over it): a file hard
-    linked to the player's own is never opened for writing."""
+def link_or_copy(source: Path, dest: Path, link: Callable[[Path, Path], None] = os.link, copy: bool = False,
+                 before_replace: Callable[[Path], None] | None = None) -> bool:
+    """Make a hard link where possible, else a separate copy. Replace a name as a whole, never write through a link
+    to the player's file. Leave an existing link or verified copy of the requested kind in place."""
     dest.parent.mkdir(parents=True, exist_ok=True)
-    copied = False                  # dest is a separate copy of source already
-    if dest.exists():
-        try:
-            if os.path.samefile(source, dest):
-                if not copy:
-                    return True
-            else:
-                a, b = source.stat(), dest.stat()
-                copied = a.st_size == b.st_size and int(a.st_mtime) == int(b.st_mtime)
-                if copied and copy:
-                    return False
-        except OSError:
-            pass
-    part = dest.with_name(dest.name + ".part")
-    part.unlink(missing_ok=True)
+    if copy and already(source, dest, copy=True):
+        return False
+    if not copy and dest.exists() and os.path.samefile(source, dest):
+        return True
+    part = dest.with_name(f"{uuid4().hex}.part")
     linked = False
     if not copy:
         try:
             link(source, part)
             linked = True
         except OSError:
-            if copied:
-                return False        # no link here (another disk): the copy already there stays
+            if already(source, dest):
+                return False
     try:
         if not linked:
             shutil.copy2(source, part)
+        if before_replace is not None:
+            before_replace(dest)
         os.replace(part, dest)
     except OSError as error:
         part.unlink(missing_ok=True)
         raise PcPortError(f"{source.name} could not be copied to {dest.parent} ({error.strerror or error})") from error
+    except BaseException:
+        part.unlink(missing_ok=True)
+        raise
     return linked
 
 
@@ -649,8 +655,7 @@ def copy_bytes(pairs: Iterable[tuple[Path, Path]], copy: bool = False) -> int:
         try:
             if not copy and same_volume(source, dest):
                 continue
-            if dest.exists() and dest.stat().st_size == source.stat().st_size and not (
-                    copy and os.path.samefile(source, dest)):           # (a link to be replaced by a copy takes room)
+            if already(source, dest, copy=copy):
                 continue
             total += source.stat().st_size
         except OSError:
@@ -680,6 +685,20 @@ def check_space(pairs: list[tuple[Path, Path]], folder: Path, copies: list[tuple
 def command(exe: Path, args: list[str]) -> list[str]:
     """How the program is started (a test starts a stand-in)."""
     return [str(exe), *args]
+
+
+def _require_mh4g_support(port: Path, launcher: Callable) -> None:
+    """Check before replacing any installed files. Older ports reject --mh4g."""
+    try:
+        version = subprocess.run(launcher(port / EXE, ["--version"]), cwd=port, capture_output=True,
+                                 text=True, encoding="utf-8", errors="replace", timeout=10, check=True,
+                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if not self_update.is_newer("1.4.0", version.stdout):
+            return
+    except (OSError, ValueError, subprocess.SubprocessError):
+        pass
+    raise PcPortError("MH4G needs PC port 1.4.0 or later. Open the port once so it updates itself, "
+                      "then close it and install again.")
 
 
 def run_program(port: Path, args: list[str], report,
@@ -731,6 +750,7 @@ class PortRequest:
     save: Path | None = None         # an emulator's save folder to import (one of emulator_saves)
     language: str = ""               # the installer's language (es or en): the program's `@@error` lines follow it
     files: str = LINK                # how the game and the update reach the game folder: LINK or COPY
+    mh4g: Path | None = None         # optional source of gear and event quests, read in place
 
 
 @dataclass
@@ -751,6 +771,8 @@ def game_files(request: PortRequest) -> list[tuple[Path, Path]]:
     for source in (request.game, request.update):
         suffix = source.suffix.lower()
         name = source.name if suffix in LINKABLE else source.stem + ".cxi"      # an installed .app is a bare NCCH
+        if pairs and name.casefold() == pairs[0][1].name.casefold():
+            name = source.stem + ".update" + Path(name).suffix
         pairs.append((source, folder / name))
     return pairs
 
@@ -780,7 +802,7 @@ def read_record(port: Path) -> Record:
     try:
         raw = json.loads((port / HEAVENFALL_FOLDER / RECORD_FILE).read_text(encoding="utf-8"))
         return Record(*([x for x in raw.get(key, ()) if isinstance(x, str)] for key in ("game", "pack")))
-    except (OSError, ValueError, AttributeError):
+    except (OSError, ValueError, AttributeError, TypeError):
         return Record()
 
 
@@ -788,35 +810,41 @@ def relative(port: Path, path: Path) -> str:
     return path.relative_to(port).as_posix()
 
 
-def already(source: Path, dest: Path) -> bool:
-    """`dest` is `source` already: the same file (a hard link), or a separate copy of it (the same size and time, as
-    link_or_copy leaves one, and the same first bytes: two dumps of the same size differ in their headers)."""
+def already(source: Path, dest: Path, copy: bool = False) -> bool:
+    """A usable existing link or copy. Copy replaces a hard link, except when the input is the destination itself.
+    Check the game header too: CIA metadata and cartridge padding can put it beyond the first bytes."""
     try:
+        if not dest.is_file():
+            return False
         if os.path.samefile(source, dest):
-            return True
+            return not copy or source.resolve() == dest.resolve()
         a, b = source.stat(), dest.stat()
         if a.st_size != b.st_size or int(a.st_mtime) != int(b.st_mtime):
             return False
+        if dest.suffix.lower() not in LINKABLE:
+            return True  # keep the cheap size and time check for thousands of HD pictures
         with open(source, "rb") as one, open(dest, "rb") as other:
-            return one.read(HEAD_BYTES) == other.read(HEAD_BYTES)
-    except OSError:
+            if one.read(HEAD_BYTES) != other.read(HEAD_BYTES):
+                return False
+        with open_container(source) as one, open_container(dest) as other:
+            return read_ncch(one) == read_ncch(other)
+    except (OSError, ExtractError):
         return False
 
 
 def players_own(port: Path, pairs: Iterable[tuple[Path, Path]], made: Iterable[str]) -> list[Path]:
     """The destinations of `pairs` holding a file this installer did not make (not among `made`, the record's paths)
     that is not its source already: the player's own, which a link or a copy would replace (B590)."""
-    made = set(made)
-    return [dest for source, dest in pairs
-            if dest.exists() and relative(port, dest) not in made and not already(source, dest)]
+    made = {port / name for name in made}
+    return [dest for source, dest in pairs if dest.exists() and dest not in made and not already(source, dest)]
 
 
 def remove_made(port: Path, paths: Iterable[str]) -> None:
-    """The files of `paths` (from the record) taken out of the port's game folder, with the folders that empties. A path
-    that leaves the game folder, or a file that is gone, is skipped: the record is data of the player's disk."""
-    folder = (port / GAME_FOLDER).resolve()
+    """Remove obsolete pack files and empty folders, skipping paths outside the port's textures."""
+    folder = (port / GAME_FOLDER).resolve() / TEXTURES
     for text in paths:
-        path = (port / text).resolve()
+        path = port / text
+        path = path.parent.resolve() / path.name  # unlink a replaced picture's name, never a link's target
         if not path.is_relative_to(folder) or path == folder:
             continue
         try:
@@ -838,7 +866,7 @@ def other_game_files(request: PortRequest, earlier: Iterable[str] = ()) -> list[
     folder = request.port / GAME_FOLDER
     known = {*GAME_TITLES.values(), *UPDATE_TITLES.values()}
     ours = {dest.name.lower() for _, dest in game_files(request)}
-    ours |= {Path(text).name.lower() for text in earlier if Path(text).parent.as_posix() == GAME_FOLDER}
+    ours |= {Path(text).name.lower() for text in earlier if Path(text).parent == Path(GAME_FOLDER)}
     others = []
     for path in sorted(folder.glob("*")) if folder.is_dir() else []:
         if path.is_file() and path.suffix.lower() in LINKABLE and path.name.lower() not in ours:
@@ -849,6 +877,45 @@ def other_game_files(request: PortRequest, earlier: Iterable[str] = ()) -> list[
             if kind in known:
                 others.append(path.name)
     return others
+
+
+@contextmanager
+def _mount_backup(port: Path):
+    """Move only names being replaced to the same disk. Keep them until --mount accepts the new game and options."""
+    backup = Path(tempfile.mkdtemp(prefix=".heavenfall-backup-", dir=port))
+    changed: dict[Path, Path | None] = {}
+
+    def save(path: Path) -> None:
+        if not path.exists() and not path.is_symlink():
+            changed[path] = None
+            return
+        saved = backup / path.relative_to(port)
+        saved.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            if path.is_dir():
+                raise IsADirectoryError(path)
+            retrying(lambda: os.replace(path, saved))
+        except OSError as error:
+            raise PcPortError(f"could not move {path}. Close any program using it and try again.") from error
+        changed[path] = saved
+
+    try:
+        yield save
+    except BaseException:
+        failed = False
+        for path, saved in reversed(changed.items()):
+            try:
+                if saved is None:
+                    retrying(lambda path=path: path.unlink(missing_ok=True))
+                else:
+                    retrying(lambda path=path, saved=saved: os.replace(saved, path))
+            except OSError:
+                failed = True
+        if failed:
+            raise PcPortError(f"could not restore the previous installation. Check the backup in {backup}.") from None
+        shutil.rmtree(backup, ignore_errors=True)
+        raise
+    shutil.rmtree(backup, ignore_errors=True)
 
 
 def install(request: PortRequest, report, *, launcher: Callable[[Path, list[str]], list[str]] = command,
@@ -880,57 +947,72 @@ def install(request: PortRequest, report, *, launcher: Callable[[Path, list[str]
     if own := players_own(request.port, game_pairs, earlier.game):
         raise PcPortError(f"{request.port / GAME_FOLDER} already holds a file named {own[0].name} that this installer "
                           f"did not put there: move it elsewhere, or choose that file")
-    own_pictures = set(players_own(request.port, pack_pairs, earlier.pack))
+    earlier_pack = {request.port / name for name in earlier.pack}
+    pack_pairs = [(p, dest) for p, dest in pack_pairs if dest in earlier_pack or not dest.exists()]
     copy = request.files == COPY
     check_space(pack_pairs + ([] if copy else game_pairs), request.port, game_pairs if copy else [])
 
     if not has_program(request.port):
         report.stage("download")
         outcome.program = program(request.port, request.language)
+    if request.mh4g is not None:
+        _require_mh4g_support(request.port, launcher)
 
     report.stage("rom")
     folder = request.port / GAME_FOLDER
     folder.mkdir(parents=True, exist_ok=True)
     record = Record(pack=list(earlier.pack))
-    for source, dest in game_pairs:
-        ours = not dest.exists() or relative(request.port, dest) in earlier.game
-        if link_or_copy(source, dest, link, copy=copy):
-            outcome.linked += 1
-        else:
-            outcome.copied += 1
-        if ours:
-            record.game.append(relative(request.port, dest))
-    remove_made(request.port, set(earlier.game) - {relative(request.port, dest) for _, dest in game_pairs})
-    record.save(request.port)
-    write_atomic(request.port / GAME_FOLDER_FILE, (str(folder) + "\n").encode("utf-8"))
-    write_atomic(request.port / HEAVENFALL_FOLDER / OPTIONS_FILE, options_text(request.options).encode("utf-8"))
+    earlier_games = {request.port / name for name in earlier.game if Path(name).parent == Path(GAME_FOLDER)}
+    keep = {path.resolve() for pair in game_pairs for path in pair}
+    with _mount_backup(request.port) as save:
+        for path in earlier_games:
+            if path.suffix.lower() in LINKABLE and path.resolve() not in keep and path.is_file():
+                save(path)
+        for source, dest in game_pairs:
+            ours = not dest.exists() or dest in earlier_games
+            if not ours:  # an identical file already belonging to the player stays in place
+                linked = os.path.samefile(source, dest)
+            else:
+                linked = link_or_copy(source, dest, link, copy=copy, before_replace=save)
+            if linked:
+                outcome.linked += 1
+            else:
+                outcome.copied += 1
+            if ours:
+                record.game.append(relative(request.port, dest))
+        settings = request.port / HEAVENFALL_FOLDER
+        save(settings / RECORD_FILE)
+        save(request.port / GAME_FOLDER_FILE)
+        save(settings / OPTIONS_FILE)
+        record.save(request.port)
+        write_atomic(request.port / GAME_FOLDER_FILE, (str(folder) + "\n").encode("utf-8"))
+        write_atomic(settings / OPTIONS_FILE, options_text(request.options).encode("utf-8"))
 
-    report.stage("quests")
-    args = ["--mount", "--game-folder", str(folder)]
-    if variant := variant_of(request.options):
-        args += ["--variant", variant]
-    if request.xx is not None:
-        args += ["--xx", str(request.xx)]
-    run_program(request.port, args, report, launcher, request.language)
+        report.stage("quests")
+        args = ["--mount", "--game-folder", str(folder)]
+        if variant := variant_of(request.options):
+            args += ["--variant", variant]
+        if request.xx is not None:
+            args += ["--xx", str(request.xx)]
+        if request.mh4g is not None:
+            args += ["--mh4g", str(request.mh4g)]
+        run_program(request.port, args, report, launcher, request.language)
 
     report.stage("write")
     textures = folder / TEXTURES / request.pack.name if request.pack is not None else None
     if request.pack is not None:        # (no pack chosen: the earlier copy and its record stay as they are)
         record.pack = []
     for done, (source, dest) in enumerate(pack_pairs):
-        if dest in own_pictures:        # the player's own picture under a name of the pack's: left as it is (B590)
-            report.progress(done + 1, len(pack_pairs))
-            continue
-        ours = not dest.exists() or relative(request.port, dest) in earlier.pack
         if link_or_copy(source, dest, link):
             outcome.linked += 1
         else:
             outcome.copied += 1
-        if ours:
-            record.pack.append(relative(request.port, dest))
+        record.pack.append(relative(request.port, dest))
         report.progress(done + 1, len(pack_pairs))
     if request.pack is not None:
-        remove_made(request.port, set(earlier.pack) - {relative(request.port, dest) for _, dest in pack_pairs})
+        obsolete = earlier_pack - {dest for _, dest in pack_pairs}
+        remove_made(request.port, (relative(request.port, path) for path in obsolete
+                                   if path.is_relative_to(folder / TEXTURES)))
         record.save(request.port)
     if textures is not None:
         outcome.pictures = adapt_pictures(request, textures, adapt, open_game, report)

@@ -1,0 +1,14 @@
+{
+  "window_frames": {
+    "value": 16,
+    "description": "With Mod Settings' Screen Shake at No (core/gameplay/screen_shake/), how many frames before and after the one shown (sixtieths of a second, 1 to 16) a camera clip is averaged over, the nearest weighing most. Fewer leave some of the shakes drawn in the game's clips; more round off its quick turns."
+  },
+  "cut_units": {
+    "value": 100,
+    "description": "A clip that goes from one shot to another inside itself: a step of the eye in one frame longer than this (stage units, 100 a metre) that stands alone (cut_alone) is a cut, and the average never crosses it."
+  },
+  "cut_alone": {
+    "value": 8,
+    "description": "How many times longer than the steps just before and after it a step of the eye must be to stand alone (over 1). A quick turn or a shake has long steps beside its longest one; a cut has none."
+  }
+}

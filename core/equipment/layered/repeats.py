@@ -91,7 +91,9 @@ def without_repeats(gen: GenLooks, alike: Mapping | None = None) -> GenLooks:
         sets.append(s)
     kept_weapons = {key: [look for look in looks if look.key not in weapons.get(key, ())]
                     for key, looks in gen.weapons.items()}
-    return replace(gen, sets=sets, weapons=kept_weapons)
+    from core.equipment.layered import exclusive_looks
+    result = replace(gen, sets=sets, weapons=kept_weapons)
+    return exclusive_looks.without_twins(result) if exclusive_looks.active_base() else result
 
 
 def pack_models(gen: GenLooks) -> set[tuple[str, int]]:

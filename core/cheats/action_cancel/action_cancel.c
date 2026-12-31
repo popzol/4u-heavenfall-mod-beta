@@ -45,7 +45,8 @@ typedef unsigned char u8;
 #define PAD_HELD    0x8C        /* the pad's raw buttons held */
 #define PAD_PRESSED 0x94        /* ... and pressed this frame */
 #define STICKS      0xFF0000    /* the Circle Pad (0xF0000) and the C-stick (0xF00000) tilted */
-#define BUTTON_L    0x100
+#define PAD_GAME_HELD 0x30C     /* u16: the game's buttons held, where ZL is already L */
+#define GAME_L      0x8
 #define FACE        0xF000      /* X 0x1000, A 0x2000, B 0x4000, Y 0x8000 */
 #define BUTTON_B    0x4000
 
@@ -91,7 +92,7 @@ static void cancel(void *hunter)
     pad = (const u8 *)pad_control;
     held = *(const u32 *)(pad + PAD_HELD);
     pressed = *(const u32 *)(pad + PAD_PRESSED);
-    if (flex ? !(held & STICKS) && ((held & BUTTON_L) || !(pressed & FACE)) : !(pressed & BUTTON_B))
+    if (flex ? !(held & STICKS) && ((*(const u16 *)(pad + PAD_GAME_HELD) & GAME_L) || !(pressed & FACE)) : !(pressed & BUTTON_B))
         return;
     if (held & STICKS)
         hunter_face_stick(hunter);

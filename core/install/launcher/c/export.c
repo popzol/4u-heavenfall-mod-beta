@@ -23,8 +23,10 @@
 #define CHEAT_FLAG "hfcheat"               /* launcher.h HF_CHEAT_FLAG_NAME: the cheats' switch moves with the save */
 #define RECORD_MAGIC "HFE1"
 #define RECORD_MAX 2048u
-/* the move: three slots' user, card, sidecars and Layered Sets files */
-#define MAX_EXPORT (HF_SAVE_SLOTS * (4 + HF_EXPORT_SIDES))
+/* the move: three slots' user, card, sidecars, Layered Sets, Quest Pool and Shiny Dex files */
+#define MAX_EXPORT (HF_SAVE_SLOTS * (2 + 2 * HF_BRING_PAIRS + HF_EXPORT_SIDES))
+/* the record's line: a letter, a name of 7 (every file an export writes), a flag, a size of 6 digits, a hash */
+typedef char record_holds_every_file[MAX_EXPORT * 40 + 64 <= RECORD_MAX ? 1 : -1];
 #define MOVE_MAX 48                        /* the move's record: the oldest lines are forgotten past this */
 
 enum { IN_SAVE = 's', IN_EXTDATA = 'e' };
@@ -40,7 +42,7 @@ static uint64_t fnv64(const uint8_t *p, uint32_t n) {
     return h;
 }
 
-static void copy_name(char out[HF_BRING_NAME], const char *name) { snprintf(out, HF_BRING_NAME, "%s", name); }
+static void copy_name(char out[HF_BRING_NAME], const char *name) { snprintf(out, HF_BRING_NAME, "%.*s", HF_BRING_NAME - 1, name); }
 
 void hf_export_side_name(int slot, int k, char out[HF_BRING_NAME]) {
     if (k < 2) hf_bring_user_extras(slot, k, out);
@@ -68,12 +70,13 @@ static int extras_code(int code) {
 }
 
 /* One kind's image split from `work` (the file, cleaned in place); `image` zeroed first. */
-static int split(uint32_t kind, uint8_t *work, int slot, uint8_t *image, uint32_t generation) {
+static int split(uint32_t kind, uint8_t *work, int slot, uint8_t *image, uint32_t generation,
+                 const uint8_t *sets, struct hf_links *links) {
     uint32_t image_size = kind == HF_EXTRAS_USER ? HF_EXTRAS_USER_IMAGE_SIZE : HF_EXTRAS_CARD_IMAGE_SIZE;
     int code;
     memset(image, 0, image_size);
     code = kind == HF_EXTRAS_USER
-               ? hf_extras_split_user(work, USER_SIZE, (uint32_t)slot, NULL, 0, image, image_size, generation)
+               ? hf_clean_split(work, (uint32_t)slot, NULL, image, generation, USER_IDENTITY_AT, sets, links, NULL)
                : hf_extras_split_card(work, CARD_SIZE, (uint32_t)slot, NULL, 0, image, image_size, generation);
     return code < 0 ? extras_code(code) : 0;
 }
@@ -83,7 +86,8 @@ static int split(uint32_t kind, uint8_t *work, int slot, uint8_t *image, uint32_
  * named in `foreign` for hfkeepN. A file with nothing to set apart has no image: both files go. `work` becomes the
  * file as MH4U knows it (extras.clean). */
 static int kind_images(uint32_t kind, uint8_t *work, int slot, const HfExportSide *in, HfExportSide *out,
-                       const uint8_t *foreign[4], int *foreigns) {
+                       const uint8_t *foreign[4], int *foreigns, uint8_t *sets) {
+    struct hf_links links = {0};
     int base = kind == HF_EXTRAS_USER ? 0 : 2, g, mine[2] = {0, 0}, has, rc;
     uint32_t size = kind == HF_EXTRAS_USER ? USER_SIZE : CARD_SIZE, newest = 0;
     uint32_t image_size = kind == HF_EXTRAS_USER ? HF_EXTRAS_USER_IMAGE_SIZE : HF_EXTRAS_CARD_IMAGE_SIZE;
@@ -91,7 +95,8 @@ static int kind_images(uint32_t kind, uint8_t *work, int slot, const HfExportSid
     memcpy(identity, work + (kind == HF_EXTRAS_USER ? USER_IDENTITY_AT : CARD_IDENTITY_AT), IDENTITY_SIZE);
     for (g = 0; g < 2; g++) {
         const HfExportSide *s = &in[base + g];
-        int valid = present(s) && hf_extras_image_kind(s->bytes, s->size) == (int)kind;
+        int valid = present(s) && (s->size == image_size || (kind == HF_EXTRAS_USER && s->size == 0x6000)) && hf_extras_image_kind(s->bytes, s->size) == (int)kind;
+        if (s->bytes && !valid) return HF_EXPORT_E_CORRUPT;
         mine[g] = valid && hf_extras_owned_by(s->bytes, identity, (uint32_t)slot) == 1;
         if (valid && !mine[g]) foreign[(*foreigns)++] = s->bytes;
         if (mine[g] && hf_extras_generation(s->bytes) > newest) newest = hf_extras_generation(s->bytes);
@@ -103,7 +108,12 @@ static int kind_images(uint32_t kind, uint8_t *work, int slot, const HfExportSid
         return HF_EXPORT_E_MEMORY;
     }
     memcpy(before, work, size);
-    rc = split(kind, work, slot, image, newest);   /* the file cleaned either way (extras.clean) */
+    rc = split(kind, work, slot, image, newest, sets, &links);   /* the file cleaned either way (extras.clean) */
+    if (!rc && kind == HF_EXTRAS_USER && !has) {
+        has = (sets && links.count) || memcmp(work,before,HF_SELECTOR) || memcmp(work+HF_SELECTOR+28,before+HF_SELECTOR+28,
+                                                       USER_SIZE-HF_SELECTOR-28);
+        if (!has) memcpy(work,before,USER_SIZE);
+    }
     if (!rc && !has) {
         for (g = 0; g < 2; g++)
             if (present(&in[base + g])) out[base + g].change = HF_EXPORT_DELETE;
@@ -113,7 +123,7 @@ static int kind_images(uint32_t kind, uint8_t *work, int slot, const HfExportSid
         if (newest == 0xFFFFFFFFu) rc = HF_EXPORT_E_FULL;
         else {
             memcpy(work, before, size);
-            rc = split(kind, work, slot, image, newest + 1);
+            rc = split(kind, work, slot, image, newest + 1, sets, &links);
         }
     }
     free(before);
@@ -122,6 +132,7 @@ static int kind_images(uint32_t kind, uint8_t *work, int slot, const HfExportSid
         return rc;
     }
     if (image) {
+        if (sets) hf_clean_links(sets, &links, 0);
         out[base].change = HF_EXPORT_WRITE;
         out[base].bytes = image;
         out[base].size = image_size;
@@ -147,8 +158,22 @@ static int kept_file(const HfExportSide *in, const uint8_t *users[], int nu, con
     if (!(kept = (uint8_t *)calloc(1, HF_SIDECAR_KEPT_EXTRAS_SIZE))) return HF_EXPORT_E_MEMORY;
     if (present(in))
         memcpy(kept, in->bytes, in->size < HF_SIDECAR_KEPT_EXTRAS_SIZE ? in->size : HF_SIDECAR_KEPT_EXTRAS_SIZE);
-    if (nu) memcpy(kept, newest_of(users, nu), HF_SIDECAR_USER_EXTRAS_SIZE);
-    if (nc) memcpy(kept + HF_SIDECAR_USER_EXTRAS_SIZE, newest_of(cards, nc), HF_SIDECAR_CARD_EXTRAS_SIZE);
+    if (in->size == 0xb000) {
+        memmove(kept + HF_SIDECAR_USER_EXTRAS_SIZE, kept + 0x6000, HF_SIDECAR_CARD_EXTRAS_SIZE);
+        memset(kept + 0x6000, 0, HF_SIDECAR_USER_EXTRAS_SIZE - 0x6000);
+    }
+    for (int k=0;k<2;k++) {
+        const uint8_t *next;
+        uint8_t *old=kept+(k ? HF_SIDECAR_USER_EXTRAS_SIZE : 0);
+        uint32_t size=k ? HF_SIDECAR_CARD_EXTRAS_SIZE : HF_SIDECAR_USER_EXTRAS_SIZE;
+        if (!(k ? nc : nu)) continue;
+        next=k ? newest_of(cards,nc) : newest_of(users,nu);
+        uint32_t used = !k && next[4] < 3 ? 0x6000 : size;
+        if (!memcmp(old,next,used)) continue;
+        for (uint32_t j=0;j<size;j++)
+            if (old[j]) { free(kept); return HF_EXPORT_E_FULL; }
+        memcpy(old,next,used);
+    }
     out->change = HF_EXPORT_WRITE;
     out->bytes = kept;
     out->size = HF_SIDECAR_KEPT_EXTRAS_SIZE;
@@ -218,9 +243,10 @@ static int comes_back(const uint8_t *user, const uint8_t *card, const uint8_t *u
         memcpy(u, user, USER_SIZE);
         if (c) memcpy(c, card, CARD_SIZE);
         if (any && hf_bring_join(u, USER_SIZE, c, c ? CARD_SIZE : 0, slot, images, sizes, images + 2, sizes + 2, heav,
-                                 heav_size, &left))
+                                 heav_size, &left, NULL))
             bad = 1;
         if (!bad) {
+            if (hf_clean_mode(u+HF_SELECTOR,u+USER_IDENTITY_AT,slot)==3) memset(u+HF_SELECTOR,0,28);
             hf_bring_unmark(u, USER_SIZE);
             if (c) hf_bring_unmark(c, CARD_SIZE);
             back = left == 0 && !memcmp(u, user_plain, USER_SIZE) && (!c || !memcmp(c, card_plain, CARD_SIZE));
@@ -237,7 +263,7 @@ int hf_export_files(const HfBlowfish *bf, const uint8_t *user, uint32_t user_siz
     uint8_t *user_plain = NULL, *card_plain = NULL, *user_work = NULL, *card_work = NULL;
     const uint8_t *users[4], *cards[4];
     uint32_t user_seed = 0, card_seed = 0;
-    int k, nu = 0, nc = 0, rc = 0;
+    int k, nu = 0, nc = 0, rc = 0, whole = 0;
     if (!out) return HF_EXPORT_E_ARG;
     memset(out, 0, sizeof *out);
     if (!bf || !user || !in || slot < 1 || slot > HF_SAVE_SLOTS) return out->code = HF_EXPORT_E_ARG;
@@ -260,6 +286,8 @@ int hf_export_files(const HfBlowfish *bf, const uint8_t *user, uint32_t user_siz
         rc = HF_EXPORT_E_CORRUPT;
         goto done;
     }
+    hf_clean_coil(user_plain);   /* An older Bring could leave MH4U waist 848 in the own save. */
+    hf_heav_encode_palicos(user_plain);
     hf_bring_unmark(user_plain, USER_SIZE);   /* the whole mark, the card's "not joined" word */
     if (card) hf_bring_unmark(card_plain, CARD_SIZE);
     if ((rc = heav_file(user_plain, card_plain, slot, &in[4], &out->side[4]))) goto done;
@@ -269,13 +297,25 @@ int hf_export_files(const HfBlowfish *bf, const uint8_t *user, uint32_t user_siz
         memcpy(card_work, card_plain, CARD_SIZE);
         hf_heav_clean(card_work, CARD_SIZE);
     }
-    if ((rc = kind_images(HF_EXTRAS_USER, user_work, slot, in, out->side, users, &nu)) ||
-        (card && (rc = kind_images(HF_EXTRAS_CARD, card_work, slot, in, out->side, cards, &nc))))
+    rc = kind_images(HF_EXTRAS_USER,user_work,slot,in,out->side,users,&nu,
+                     card_work ? card_work+HF_EXTRAS_CARD_SETS_AT : NULL);
+    if (rc == HF_EXPORT_E_FULL) {
+        memcpy(user_work,user_plain,USER_SIZE);
+        hf_heav_clean(user_work,USER_SIZE);
+        memset(user_work+HF_SELECTOR,0,28);
+        hf_clean_mark(user_work+HF_SELECTOR,3,user_work+USER_IDENTITY_AT,slot,0,NULL);
+        whole = 1;
+        nu=0;
+        rc=0;
+    }
+    if (rc || (card && (rc = kind_images(HF_EXTRAS_CARD, card_work, slot, in, out->side, cards, &nc, NULL))))
         goto done;
 
     out->set_aside = nu + nc;
     if ((rc = kept_file(&in[5], users, nu, cards, nc, &out->side[5]))) goto done;
-    if (hf_heav_mh4u_clean(user_work, USER_SIZE) != 1 || (card && hf_heav_mh4u_clean(card_work, CARD_SIZE) != 1)) {
+    /* Whole retains Beta's fields, never fields reserved for the full edition. */
+    if ((whole ? hf_heav_has(user_work, USER_SIZE) != 0 : hf_heav_mh4u_clean(user_work, USER_SIZE) != 1) ||
+        (card && hf_heav_mh4u_clean(card_work, CARD_SIZE) != 1)) {
         rc = HF_EXPORT_E_NOT_CLEAN;
         goto done;
     }
@@ -422,15 +462,24 @@ int hf_export_writable(int container, const char *name) {
     if (container != HF_BRING_MH4U_EXTDATA) return 0;
     for (i = 0; i < 10; i++)
         if (!strcmp(name, in_extdata[i])) return 1;
+    {
+        char shared[HF_BRING_NAME];
+        hf_bring_heav_extras(0, shared);        /* what the inbox left behind */
+        if (!strcmp(name, shared)) return 1;
+    }
     for (slot = 1; slot <= HF_SAVE_SLOTS; slot++) {
         for (k = 0; k < HF_EXPORT_SIDES; k++) {
             char side[HF_BRING_NAME];
             hf_export_side_name(slot, k, side);
             if (!strcmp(name, side)) return 1;
         }
-        for (k = 0; k < 2; k++) {   /* the slot's Layered Sets files */
+        for (k = 0; k < 2; k++) {   /* the slot's Layered Sets, Quest Pool and Shiny Dex files */
             char sets[HF_BRING_NAME];
             hf_bring_set_name(slot, k, sets);
+            if (!strcmp(name, sets)) return 1;
+            hf_bring_pool_name(slot, k, sets);
+            if (!strcmp(name, sets)) return 1;
+            hf_bring_dex_name(slot, k, sets);
             if (!strcmp(name, sets)) return 1;
         }
     }
@@ -592,7 +641,11 @@ static int read_sides(const HfSaveIo *io, int slot, HfExportSide in[HF_EXPORT_SI
     for (k = 0; k < HF_EXPORT_SIDES; k++) {
         hf_export_side_name(slot, k, in[k].name);
         rc = hf_save_load(io, HF_BRING_MH4U_EXTDATA, in[k].name, &in[k].bytes, &in[k].size);
-        if (rc == 1) continue;
+        if (rc == 1) {
+            /* The generic loader also skips empty files. Never overwrite a listed, torn bank. */
+            uint32_t size;
+            if (k >= 4 || io->size(io->ctx, HF_BRING_MH4U_EXTDATA, in[k].name, &size) == 1) continue;
+        }
         if (rc) {
             failed_on(out, in[k].name);
             return rc == HF_BRING_E_MEMORY ? HF_EXPORT_E_MEMORY : HF_EXPORT_E_READ;
@@ -606,12 +659,12 @@ static void free_sides(HfExportSide in[HF_EXPORT_SIDES]) {
     for (k = 0; k < HF_EXPORT_SIDES; k++) free(in[k].bytes);
 }
 
-/* The own hunter of `slot` exported, its changes added to `c` (card, sidecars, his Layered Sets files, then `userN`).
- * 0, or HF_EXPORT_E_*. */
+/* The own hunter of `slot` exported, its changes added to `c` (card, sidecars, his Layered Sets, Quest Pool and Shiny Dex files,
+ * then `userN`). 0, or HF_EXPORT_E_*. */
 static int slot_changes(const HfSaveIo *io, const HfBlowfish *bf, int slot, Change *c, int *n, HfExportResult *out) {
     HfExportSide in[HF_EXPORT_SIDES];
     HfExported ex;
-    HfBringSet sets[2];
+    HfBringSet sets[HF_BRING_SETS];
     char user_name[HF_BRING_NAME], card_name[HF_BRING_NAME];
     uint8_t *user = NULL, *card = NULL, identity[HF_BRING_IDENTITY];
     uint32_t user_size = 0, card_size = 0;
@@ -636,7 +689,7 @@ static int slot_changes(const HfSaveIo *io, const HfBlowfish *bf, int slot, Chan
         return rc;
     }
     rc = hf_export_files(bf, user, user_size, card, card_size, slot, in, &ex);
-    /* the hunter's Layered Sets files go with him into MH4U's extdata (export.py set_changes) */
+    /* the hunter's Layered Sets, Quest Pool and Shiny Dex files go with him into MH4U's extdata (export.py set_changes) */
     if (!rc && !hf_bring_identity(bf, user, user_size, identity) &&
         hf_bring_set_changes(io, HF_BRING_HEAVENFALL, HF_BRING_MH4U_EXTDATA, slot, identity, sets, &count, out->failed)) {
         hf_export_free(&ex);
@@ -698,8 +751,32 @@ static int own_hunter(const HfSaveIo *io, const HfBlowfish *bf, int slot, uint8_
     return 0;
 }
 
+/* 1 when pieces of MH4U's hunter of `slot` wait in the files a Take would replace (bring.py pieces_wait). His card has no
+ * say in it. Files that cannot be read: 0, another check says so. */
+static int pieces_wait(const HfSaveIo *io, const HfBlowfish *bf, int slot, HfExportResult *out) {
+    static uint8_t *const none[2] = {NULL, NULL};
+    static const uint32_t no_size[2] = {0, 0};
+    HfExportSide in[HF_EXPORT_SIDES];
+    char name[HF_BRING_NAME];
+    uint8_t *user = NULL;
+    uint32_t size = 0, left = 0, waiting = 0;
+    int rc = 0;
+    name_of(name, "user", slot);
+    if (!hf_save_load(io, HF_BRING_MH4U_SAVE, name, &user, &size)) {
+        if (!read_sides(io, slot, in, out) && size == USER_SIZE && !hf_save_decrypt(bf, user, size, 0, NULL)) {
+            uint8_t *const images[2] = {in[0].bytes, in[1].bytes};
+            const uint32_t sizes[2] = {in[0].size, in[1].size};
+            rc = hf_bring_join(user, size, NULL, 0, slot, images, sizes, none, no_size, in[4].bytes, in[4].size, &left,
+                               &waiting);
+        }
+        free_sides(in);
+    }
+    free(user);
+    return rc == HF_BRING_E_WAITING || (!rc && waiting);
+}
+
 int hf_export_slot(const HfSaveIo *io, const HfBlowfish *bf, int slot, unsigned flags, HfExportResult *out) {
-    Change c[4 + HF_EXPORT_SIDES];
+    Change c[2 + HF_BRING_SETS + HF_EXPORT_SIDES];
     uint8_t *mine = NULL;
     int rc, n = 0, i, damaged;
     if (!out) return HF_EXPORT_E_ARG;
@@ -712,6 +789,7 @@ int hf_export_slot(const HfSaveIo *io, const HfBlowfish *bf, int slot, unsigned 
     rc = mh4u_taken(io, bf, slot, mine, &out->other, &out->newer, &damaged);
     free(mine);
     if (rc < 0) return fail(out, HF_EXPORT_E_READ);
+    if (rc && !out->other && pieces_wait(io, bf, slot, out)) return fail(out, HF_EXPORT_E_WAITING);
     if (rc && !(flags & HF_EXPORT_REPLACE)) return fail(out, HF_EXPORT_E_TAKEN);
     memset(c, 0, sizeof c);
     if ((rc = slot_changes(io, bf, slot, c, &n, out))) {
@@ -721,11 +799,70 @@ int hf_export_slot(const HfSaveIo *io, const HfBlowfish *bf, int slot, unsigned 
     return apply(io, c, n, 1, out);
 }
 
+#ifdef HF_EXPORT_HAS_CORE
+/* The StreetPass inbox as MH4U gets it (export.py _inbox): `box`, the own `cardbox`, without the Guild Quests MH4U
+ * cannot play, and `*apart` the sidecar that keeps them (NULL: none was there). A file of another size, or one that does
+ * not decrypt, goes as it is. 0, or HF_EXPORT_E_*. */
+static int inbox(uint8_t *box, uint32_t size, uint8_t **apart) {
+    HfBlowfish *bf;
+    uint8_t *plain, *back;
+    uint32_t seed = 0;
+    int rc = 0, code;
+    *apart = NULL;
+    if (size != HF_FILE_CARDBOX_SIZE) return 0;
+    bf = (HfBlowfish *)malloc(sizeof *bf);
+    plain = (uint8_t *)malloc(size);
+    back = (uint8_t *)malloc(size);
+    if (!bf || !plain || !back || !(*apart = (uint8_t *)calloc(1, HF_HEAV_SIZE))) {
+        rc = HF_EXPORT_E_MEMORY;
+        goto done;
+    }
+    hf_blowfish_init(bf);
+    memcpy(plain, box, size);
+    if (hf_save_decrypt(bf, plain, size, 0, &seed) || hf_heav_has(plain, size) != 1) goto done;
+    code = hf_heav_append(plain, size, *apart, HF_HEAV_SIZE, 0);
+    if (code != HF_HEAV_APPENDED) {
+        rc = code == HF_EXTRAS_E_FULL ? HF_EXPORT_E_FULL : HF_EXPORT_E_ARG;
+        goto done;
+    }
+    memcpy(back, plain, size);
+    hf_heav_clean(plain, size);
+    if (hf_heav_mh4u_clean(plain, size) != 1) rc = HF_EXPORT_E_NOT_CLEAN;
+    memcpy(box, plain, size);
+    if (!rc && (hf_heav_join(plain, size, *apart, HF_HEAV_SIZE) != 0 || memcmp(plain, back, size)))
+        rc = HF_EXPORT_E_NOT_BACK;
+    hf_save_encrypt(bf, box, size, 0, seed & 0xFFFF);
+    free(bf);
+    free(plain);
+    free(back);
+    if (rc) {
+        free(*apart);
+        *apart = NULL;
+    }
+    return rc;
+done:
+    free(bf);
+    free(plain);
+    free(back);
+    free(*apart);
+    *apart = NULL;
+    return rc;
+}
+#else
+static int inbox(uint8_t *box, uint32_t size, uint8_t **apart) {
+    (void)box, (void)size;
+    *apart = NULL;
+    return 0;
+}
+#endif
+
 int hf_export_common(const HfSaveIo *io, HfExportResult *out) {
     static const char *const shared[] = {HF_FILE_CARDBOX_NAME, HF_FILE_QUEST1_NAME, HF_FILE_QUEST2_NAME,
                                          HF_FILE_QUEST3_NAME,  HF_FILE_QUEST4_NAME, HF_FILE_QUEST5_NAME,
                                          HF_FILE_OTOMO1_NAME,  HF_FILE_SYSTEM_NAME};
-    Change c[8];
+    Change c[9];
+    uint8_t *apart = NULL;
+    uint32_t apart_size = 0;
     int i, n = 0, rc = 0;
     if (!out) return HF_EXPORT_E_ARG;
     memset(out, 0, sizeof *out);
@@ -739,6 +876,20 @@ int hf_export_common(const HfSaveIo *io, HfExportResult *out) {
         if (rc == 0) {
             c[n].container = i == 7 ? HF_BRING_MH4U_SAVE : HF_BRING_MH4U_EXTDATA;
             copy_name(c[n++].name, shared[i]);
+            if (i == 0) {   /* the inbox: what MH4U cannot play stays behind, in the shared sidecar */
+                char name[HF_BRING_NAME];
+                if ((rc = inbox(c[0].bytes, c[0].size, &apart))) {
+                    failed_on(out, shared[i]);
+                    break;
+                }
+                hf_bring_heav_extras(0, name);
+                if (apart || io->size(io->ctx, HF_BRING_MH4U_EXTDATA, name, &apart_size) == 0) {
+                    c[n].container = HF_BRING_MH4U_EXTDATA;
+                    copy_name(c[n].name, name);
+                    c[n].bytes = apart;
+                    c[n++].size = apart ? HF_SIDECAR_HEAV_SIZE : 0;
+                }
+            }
         } else if (rc == 1) {
             rc = 0;
         } else {
@@ -943,11 +1094,12 @@ int hf_move_bring(const HfSaveIo *io, const HfBlowfish *bf, HfMove *out) {
     for (slot = 1; slot <= HF_SAVE_SLOTS && !rc; slot++) {
         uint8_t *user, *card, identity[HF_BRING_IDENTITY];
         uint32_t user_size, card_size;
-        HfBringSet sets[2];
+        HfBringSet sets[HF_BRING_SETS];
         int got, k, count = 0;
         if (!found[slot - 1]) continue;
         got = hf_bring_prepare(io, bf, HF_BRING_EARLIER, slot, &user, &user_size, &card, &card_size, &r);
-        if (!got && !hf_bring_identity(bf, user, user_size, identity) &&   /* his Layered Sets files, as Bring */
+        /* his Layered Sets, Quest Pool and Shiny Dex files, as Bring */
+        if (!got && !hf_bring_identity(bf, user, user_size, identity) &&
             (got = hf_bring_set_changes(io, HF_BRING_MH4U_EXTDATA, HF_BRING_HEAVENFALL, slot, identity, sets, &count,
                                         r.failed))) {
             free(user);

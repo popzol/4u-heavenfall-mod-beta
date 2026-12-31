@@ -76,6 +76,10 @@ from core.game.executable.blocks.constants import (  # noqa: F401
     ITEM_MARKS,
     ITEM_MARKS_DATA_SIZE,
     ITEM_MARKS_STATE_SIZE,
+    JAPANESE_KEYBOARD_STATE_SIZE,
+    JAPANESE_TEXT,
+    LETTERS_DATA_SIZE,
+    LETTERS_STATE_SIZE,
     JUKEBOX,
     JUKEBOX_BATTLE,
     JUKEBOX_BATTLE_ROWS,
@@ -117,6 +121,8 @@ from core.game.executable.blocks.constants import (  # noqa: F401
     RAGE_EXIT,
     RAGE_EXIT_SLOTS,
     RARE_EXCHANGE,
+    SCREEN_SHAKE,
+    SCREEN_SHAKE_DATA_SIZE,
     SEND_ALL_BOX,
     SEND_ALL_BOX_DATA_SIZE,
     SINGLE_SCREEN,
@@ -163,6 +169,11 @@ from core.game.executable.blocks.pack_slots import (  # noqa: F401
     CARAVAN_NET,
     CARAVAN_NET_DATA_SIZE,
     CARAVAN_NET_STATE_SIZE,
+    CHARGE_BLADE_DATA_SIZE,
+    CHARGE_BLADE_FX_LISTS,
+    CHARGE_BLADE_FX_PATH,
+    CHARGE_BLADE_FX_SIZE,
+    CHARGE_BLADE_STATE_SIZE,
     CHEATS_ALLOWED_SIZE,
     CHEATS_GATE,
     ENTRY_STUBS,
@@ -223,6 +234,8 @@ from core.game.executable.blocks.pack_slots import (  # noqa: F401
     MISTY_FOG_DEBUG,
     MOD_MAILBOX,
     MOD_MAILBOX_SIZE,
+    MOVIE_GUARD,
+    MOVIE_GUARD_DATA_SIZE,
     NEW_ID_WHY,
     NEW_MAP_RESIDENT,
     PACKED_FIRST,
@@ -278,6 +291,8 @@ from core.game.executable.blocks.symbols_ports_a import GAME_SYMBOLS as _SYMBOLS
 from core.game.executable.blocks.symbols_ports_b import GAME_SYMBOLS as _SYMBOLS_PORTS_B
 from core.game.executable.blocks.symbols_ports_c import GAME_SYMBOLS as _SYMBOLS_PORTS_C
 from core.game.executable.blocks.symbols_ports_d import GAME_SYMBOLS as _SYMBOLS_PORTS_D
+from core.game.executable.blocks.symbols_edit_box import GAME_SYMBOLS as _SYMBOLS_EDIT_BOX
+from core.game.executable.blocks.symbols_edit_trip import GAME_SYMBOLS as _SYMBOLS_EDIT_TRIP
 
 GAME_SYMBOLS = {
     **_SYMBOLS_CORE,
@@ -285,6 +300,8 @@ GAME_SYMBOLS = {
     **_SYMBOLS_PORTS_B,
     **_SYMBOLS_PORTS_C,
     **_SYMBOLS_PORTS_D,
+    **_SYMBOLS_EDIT_BOX,
+    **_SYMBOLS_EDIT_TRIP,
 }
 
 

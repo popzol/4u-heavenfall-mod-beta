@@ -384,8 +384,8 @@ typedef u32 (*owner_alive_fn)(void *owner);
 #define SMGR_LIVE0         0x4EB4                    /* the live shells (0 a free place) */
 #define SMGR_LIVE(i)       (SMGR_LIVE0 + 4 * (i))
 #define SMGR_LIVE_MAX      0x90
-#define SMGR_LIMIT(k)      (0x50F4 + 4 * (k))        /* two owners with a limit on their shells (0x92410C, which */
-#define SMGR_LIMITS        2                         /*   his module never calls) */
+#define SMGR_LIMIT(k)      (0x50F4 + 4 * (k))        /* two owners with a limit on their shells */
+#define SMGR_LIMITS        2                         /*   (0x92410C) */
 #define SMGR_LISTS         0x50FC                    /* and their lists of live places (std::vector<u8>, 0xFF free) */
 #define SMGR_LIST(k)       (SMGR_LISTS + LIST_SIZE * (k))
 #define LIST_DATA          0x00                      /* u8 *: the entries */

@@ -42,7 +42,8 @@ int hf_to_different(const HfToSide *beta, const HfToSide *mh4u);
 int hf_to_side(const HfBlowfish *bf, const uint8_t *raw, uint32_t size, HfToSide *out);
 
 /* 1 when a plain (decrypted) `userN` is plain MH4U's: the right size and MH4U knows every byte (core/save/c/heav.c
- * hf_heav_mh4u_clean: nothing set apart for the extras' sidecars, no whole mark, nothing an older Heavenfall left).
+ * hf_heav_beta_clean: nothing set apart for the extras' sidecars, no whole mark, nothing an older Heavenfall left; a
+ * Guild Quest MH4U refuses does not count: Heavenfall Beta's game never takes one out).
  * The only clean check of "Take my save to MH4U". A build without the save core (core/save/c) says 0 for every
  * file. */
 int hf_to_clean(const uint8_t *plain, uint32_t size);

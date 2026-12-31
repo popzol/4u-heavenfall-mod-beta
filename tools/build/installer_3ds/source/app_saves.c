@@ -1130,6 +1130,7 @@ static int bring_said(const HfBringResult *r, int common, const Bring *b) {
     case HF_BRING_E_NO_HUNTER: text = HT_BRING_NO_HUNTER; break;
     case HF_BRING_E_NO_JOIN: text = HT_BRING_USE_PC; break;
     case HF_BRING_E_CORRUPT: text = HT_BRING_CORRUPT; break;
+    case HF_BRING_E_WAITING: text = HT_BRING_WAITING; break;
     case HF_BRING_E_NOTHING: text = HT_BRING_NOTHING; break;
     case HF_BRING_E_BACKUP: text = HT_SAVE_BACKUP_FAILED; break;
     case HF_BRING_E_WRITE:
@@ -1556,6 +1557,7 @@ static int to_said(const HfExportResult *r, int undo, const Bring *b) {
     case HF_EXPORT_E_CORRUPT: text = HT_TO_MH4U_BAD_FILE; break;
     case HF_EXPORT_E_NOT_CLEAN: text = HT_TO_MH4U_NOT_CLEAN; break;
     case HF_EXPORT_E_NOT_BACK: text = HT_TO_MH4U_NOT_BACK; break;
+    case HF_EXPORT_E_WAITING: text = HT_BRING_WAITING; break;
     case HF_EXPORT_E_FULL: text = HT_TO_MH4U_FULL; break;
     case HF_EXPORT_E_NO_JOIN: text = HT_BRING_USE_PC; break;
     case HF_EXPORT_E_BACKUP: text = HT_SAVE_BACKUP_FAILED; break;

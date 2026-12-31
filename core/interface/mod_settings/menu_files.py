@@ -8,23 +8,29 @@ and row strips the game lacks) and, with the item wheel, Edit Slots' picture in 
 (interface/radial_menu/radial_draw.py).
 """
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
+from core.game.files.text.common_texts import CommonTexts
 from core.interface.hud.build import GameFiles
-from core.interface.mod_settings.mod_texts import copied_texts, mod_settings_texts
+from core.interface.mod_settings.mod_texts import copied_texts, menu_texts, mod_settings_texts
 from core.interface.mod_settings.ten_rows import ten_row_files
 
 
-def menu_page_files(rom: GameFiles, files: Mapping[str, bytes] | None = None, wheel: bool = False) -> dict[str, bytes]:
+def menu_page_files(rom: GameFiles, files: Mapping[str, bytes] | None = None, wheel: bool = False,
+                    more: Callable[[Callable[[str], bytes]], CommonTexts] | None = None,
+                    *, exclusives: bool = False) -> dict[str, bytes]:
     """{RomFS path: core_common.arc} of the five languages with the page's texts and ui020's panes of every list size,
     and with Edit Slots' picture when the mod has the item wheel (`wheel`); each made on the copy in `files` (an
-    earlier step's) or on the game's."""
+    earlier step's) or on the game's. `more`: the texts of the page a run makes from the files themselves (one whose
+    lines are measured in the font), given their reader and put last."""
     files = dict(files or {})
     def read(path: str) -> bytes:
         return files.get(path) or rom.read(path)
 
-    edits = mod_settings_texts()
+    edits = mod_settings_texts(menu_texts(exclusives=exclusives))
     edits.update(copied_texts(read))
+    if more is not None:
+        edits.update(more(read))
     made = edits.files(read)
     made |= dict(ten_row_files(rom, {**files, **made}))
     if wheel:

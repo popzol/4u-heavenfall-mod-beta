@@ -1,6 +1,8 @@
 """Executable and pack variable declarations (`VARIABLES`)."""
 
 from core.game.executable.blocks.spec import PORT, TOWN, VariableSpec
+from core.game.executable.blocks.exclusives import EXCLUSIVE_VARIABLES
+from core.game.executable.blocks.felyne_wire import FELYNE_WIRE, ONLINE_STATE, ONLINE_STATE_SIZE
 from core.game.executable.blocks.constants import (
     ANTI_FLINCH,
     BUTTON_ICONS,
@@ -27,6 +29,9 @@ from core.game.executable.blocks.constants import (
     INSTANT_GATHER_STATE_SIZE,
     ITEM_MARKS,
     ITEM_MARKS_STATE_SIZE,
+    JAPANESE_KEYBOARD_STATE_SIZE,
+    JAPANESE_TEXT,
+    LETTERS_STATE_SIZE,
     JUKEBOX,
     JUKEBOX_MENU_SIZE,
     JUKEBOX_STATE_SIZE,
@@ -50,6 +55,7 @@ from core.game.executable.blocks.constants import (
     WEAPON_TREE_STATE_SIZE,
     XX_GIMMICK_STATE_SIZE,
 )
+from core.game.executable.blocks.edit_character import EDIT_CHARACTER_VARIABLES
 from core.game.executable.blocks.pack_slots import (
     BETA_SIDECAR,
     BETA_SIDECAR_CARD_SIZE,
@@ -72,6 +78,7 @@ from core.game.executable.blocks.pack_slots import (
     LAYERED_SETS,
     LAYERED_SETS_IMAGE_SIZE,
     LAYERED_SETS_STATE_SIZE,
+    CHARGE_BLADE_STATE_SIZE,
     DUAL_BLADES_STATE_SIZE,
     INSECT_GLAIVE_STATE_SIZE,
     INSECT_GLAIVE_KINSECT_STATE_SIZE,
@@ -124,14 +131,20 @@ VARIABLES = (
     # HUD Layout's choices, their owner and the editor (hud_elements.h struct hud_state); patch_hud_elements reserves it
     VariableSpec("hud_elements_state", MOD_SETTINGS, HUD_ELEMENTS_STATE_SIZE, region="ext_vars"),
     # mod_options.c struct mod_options_state: its 108 bytes as before, then the card zone's values (card_values)
-    VariableSpec("mod_options_state", MOD_SETTINGS, 124, region="ext_vars"),
+    VariableSpec("exclusive_requested_set", MOD_SETTINGS, 2 * 88, region="ext_vars"),
+    VariableSpec("mod_options_state", MOD_SETTINGS, 128, region="ext_vars"),
     VariableSpec("appearance_peek_state", MOD_SETTINGS, 4, region="ext_vars"),   # appearance_peek.c struct peek_state
     # touch_rows.c struct touch_rows_state: the page's line table, its touch rows, a panel's list, the pick waiting for
     # the menu to close
     VariableSpec("touch_rows_state", MOD_SETTINGS, TOUCH_ROWS_STATE_SIZE, region="ext_vars"),
     # Absolute vertical extension of the picture and single-screen chat controls.
     VariableSpec("aspect_side_rise", ASPECT_RATIO, 4, region="ext_vars"),
+    VariableSpec("aspect_view_centred", ASPECT_RATIO, 4, region="ext_vars"),  # ... a view it leaves in the middle
     VariableSpec("chat_state", SINGLE_SCREEN, 20, region="ext_vars"),
+    # keyboard.c struct japanese_keyboard_state: whether the Japanese keyboard is on, and what the usual one had
+    VariableSpec("japanese_keyboard_state", JAPANESE_TEXT, JAPANESE_KEYBOARD_STATE_SIZE, region="ext_vars"),
+    # letters.c struct letters_state: the second font while it is in memory, and what the game's texts show
+    VariableSpec("letters_state", JAPANESE_TEXT, LETTERS_STATE_SIZE, region="ext_vars"),
     # appearance_peek.c took view 0 from the main GUI manager; the game GUI engine (single-screen mode) then does not
     # give it back
     VariableSpec("top_screen_hidden", MOD_SETTINGS, 4),
@@ -143,6 +156,7 @@ VARIABLES = (
     VariableSpec("fast_text_state", "fast_text", 8),        # fast_text.s: calls while B is held, last result
     VariableSpec("fast_gathering_state", "fast_gathering", 4),  # fast_gathering.s: the mPlayerSpeed it last wrote
     VariableSpec("select_kick_state", "select_kick", 4),     # select_kick.c: Select held (1), seen by the menu (2)
+    VariableSpec("select_kick_keep", "select_kick", 4, region="ext_vars"),  # ... a screen takes Select
     # death_camera_skip.c, intro_skip.c -> select_kick.c: frames left in which START belongs to the death camera or to
     # the touch screen's Skip
     VariableSpec("death_camera_skip_state", "skip_death_camera", 4),
@@ -157,6 +171,8 @@ VARIABLES = (
     VariableSpec("layered_state", "layered_equipment", 0x3C),
     VariableSpec("layered_ui", "layered_equipment", 0x68),     # layered.h: struct ui
     VariableSpec("layered_preview", "layered_equipment", 0x68),  # layered.h: struct preview
+    # Default colour lookups for four models per armour part and gender (layered_selector.c).
+    VariableSpec("layered_palette_cache", "layered_equipment", 5 * 2 * 4 * 4, region="ext_vars"),
     # single_screen_prompt.s reads it (HELP_FLAGS): non-zero while a forge-style screen of Layered Gear is on, which
     # closes the help strips (layered.h screens_open); the Rare Materials Exchange does not use it
     VariableSpec("screens_open", SINGLE_SCREEN, 4),
@@ -166,6 +182,8 @@ VARIABLES = (
     # single_screen_frames.c: non-zero once the frames' late pass (before the render, in front of the game GUI engine)
     # ran since the last pad update, whose pass it then skips
     VariableSpec("frames_late", SINGLE_SCREEN, 4),
+    # Single-screen render only. Pass candidate slot numbers directly to the GUI engine.
+    VariableSpec("game_gui_frame_slots", SINGLE_SCREEN, 200, region="ext_vars"),
     VariableSpec("layered_debug", "layered_equipment", 8),     # layered_selector.c: struct debug (probes)
     # struct select: the title's hunter select screen, its hunters wear their slots' looks (bss_tail is full: its
     # 8 bytes came from layered_debug, whose counters became u16)
@@ -401,6 +419,7 @@ VARIABLES = (
     # ... and the Long Sword's move's state (long_sword.c struct ls_state): written and read only by long_sword.c
     VariableSpec("long_sword_state", ULTIMATE, LONG_SWORD_STATE_SIZE, region="ext_vars"),
     VariableSpec("dual_blades_state", ULTIMATE, DUAL_BLADES_STATE_SIZE, region="ext_vars"),
+    VariableSpec("charge_blade_state", ULTIMATE, CHARGE_BLADE_STATE_SIZE, region="ext_vars"),
     # ... and the Insect Glaive's move's (insect_glaive.c struct ig_state, one per player slot): written and read only
     # by insect_glaive.c
     VariableSpec("insect_glaive_state", ULTIMATE, INSECT_GLAIVE_STATE_SIZE, region="ext_vars"),
@@ -417,8 +436,9 @@ VARIABLES = (
     # Seamless co-op (seamless_coop.c struct seamless_coop_state): the next motion's destination and, by session slot,
     # whether the member's position message carries the mark and its visibility. After the product's other variables
     VariableSpec("seamless_coop_state", SEAMLESS_COOP, 20, region="ext_vars"),
-    # The Caravan's network part (caravan_net.c struct caravan_net_state): each session slot's bits and hunter id as
-    # its message 0x4D said, our bits, the members that lack our post, the quest list last scanned
+    # The Caravan's network part (caravan_net.c struct caravan_net_state): each session slot's bits, hunter id and
+    # Guild Quest species as its message 0x4D said, our bits, the members that lack our post, the quest list last read,
+    # the chains of hunts
     VariableSpec("caravan_net_state", CARAVAN_NET, CARAVAN_NET_STATE_SIZE, region="ext_vars"),
     # Expeditions posted as quests (expedition_post.h struct expedition_post_state): the poster's record and rare bit
     # while this console plays another hunter's expedition; resident: the quest's reads outlive the town's pack
@@ -434,6 +454,12 @@ VARIABLES = (
     VariableSpec("story_notices_state", STORY_NOTICES, STORY_NOTICES_STATE_SIZE, region="ext_vars"),
     # Gypceros' feigned death: whether it plays, his set id and the tune (feigned_death.c)
     VariableSpec("feigned_death_state", "feigned_death", 12, region="ext_vars"),
+    *EXCLUSIVE_VARIABLES,
+    # Edit Character's state (blocks/edit_character.py)
+    *EDIT_CHARACTER_VARIABLES,
+    # A hall with both games (equipment/exclusives/online.h struct exclusives_online): a bit per session slot
+    VariableSpec("felyne_unknown", "felyne_gear", 2 * (600 + 51 * 3), region="ext_vars"),
+    VariableSpec(ONLINE_STATE, FELYNE_WIRE, ONLINE_STATE_SIZE, region="ext_vars"),
     # The debug fog control's steps and live text (a diagnostics file's only), after every other variable
     VariableSpec("misty_fog_debug_state", MISTY_FOG_DEBUG, FOG_DEBUG_STATE_SIZE, region="ext_vars"),
     # The Debug menu's screen and cursor (debug_menu.c struct debug_menu_state; a Debug option's build only), after the
@@ -443,6 +469,10 @@ VARIABLES = (
     VariableSpec("monster_debug_state", MONSTER_DEBUG, 184, region="ext_vars"),
     # Optional paired protocol. Keep the original one-game publication at the same address.
     VariableSpec("monster_compare_state", MONSTER_DEBUG, 160, region="ext_vars"),
+    # The ordered stimulus and the hunter's gate (stimulus.h struct tl_stimulus)
+    VariableSpec("monster_stimulus_state", MONSTER_DEBUG, 16, region="ext_vars"),
+    # The shared log (diagnostics/monster_debug/monster_log.h struct monster_log)
+    VariableSpec("monster_log_ring", MONSTER_DEBUG, 16 + 2 * 32 + 128 * 20, region="ext_vars"),
     # The diagnostics rings (diagnostics/trio_diag.c struct trio_log; a diagnostics file's only), after the others
     VariableSpec("trio_diag_log", TRIO_DIAG, TRIO_DIAG_LOG_SIZE, align=0x10, region="ext_vars"),
     # The online sync log's ring (diagnostics/sync_diag.c struct sync_log), after the trio's

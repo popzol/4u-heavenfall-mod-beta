@@ -140,7 +140,8 @@ class RomFS:
             dirs = read_exactly(f, dir_meta_size, "the RomFS")
             f.seek(level3 + file_meta_offset)
             files = read_exactly(f, file_meta_size, "the RomFS")
-        return {"title_id": title_id, "level3": level3, "data_offset": data_offset, "dirs": dirs, "files": files}
+        return {"title_id": title_id, "level3": level3, "data_offset": data_offset, "dirs": dirs, "files": files,
+                "data_size": start + romfs_size * MEDIA_UNIT - level3 - data_offset}
 
     @staticmethod
     def _name(table: bytes, at: int, length: int) -> str:
@@ -164,7 +165,11 @@ class RomFS:
         index = self._tables.get("index")
         if index is None:
             index = {}
+            data_size = self._tables["data_size"]
             for name, offset in self._walk_entries(0, ""):
+                start, size = struct.unpack_from("<QQ", self.files, offset + 8)
+                if start + size > data_size:
+                    raise ExtractError.of(DAMAGED_ROMFS, f"{name} extends past the RomFS")
                 index.setdefault(name, offset)
             self._tables["index"] = index
         return index.get(_normal(path))

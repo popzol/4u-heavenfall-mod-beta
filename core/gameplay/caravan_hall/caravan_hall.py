@@ -5,9 +5,9 @@ then be posted and played together; a Caravan quest taken or posted in a Hall to
 and of its Quest Board sheet's tab in orange. caravan_hall.c does it from hooks in the
 town's pack; this patcher places its blocks: the code, the row, the launcher's byte and the quest holder's field
 (caravan_hall_data, resident), the combined load list (caravan_hall_list: the Hall's list as the run has it, moved by
-gameplay/quests/new_quests.py or not, then the Caravan's quests it lacks) and the panel's and marks' data
-(caravan_hall_marks: the panes' name hashes, the colour, the rule's quests and towns, the panel's place and lines). Run
-it after new_quests. The panes come from layout.py (a run with the game's files: `marks`).
+gameplay/quests/new_quests.py and gameplay/event_quests/event_board.py or not, then the Caravan's quests it lacks) and
+the panel's and marks' data (caravan_hall_marks: the panes' name hashes, the colour, the rule's quests and towns, the
+panel's place and lines). Run it after both. The panes come from layout.py (a run with the game's files: `marks`).
 Canonical (update) addresses; the version maps do the base games and MH4G.
 """
 
@@ -17,9 +17,8 @@ import struct
 
 from core.game.executable import session
 from core.game.files import game_layout
-from core.game.executable.canonical import TRAP
 from core.game.executable.code_space import (
-    BASE_ADDRESS, COND_ALWAYS, COND_EQ, REGIONS, CodeSpaceError, Layout, bl_target, load_layout,
+    BASE_ADDRESS, COND_ALWAYS, COND_EQ, CodeSpaceError, Layout, bl_target, load_layout,
 )
 from core.game.files.gui.lyt import name_hash
 from core.interface.game_gui import geometry
@@ -27,9 +26,8 @@ from core.gameplay.caravan_hall import layout as panes
 from core.gameplay.caravan_hall.village_lists import patch_village_lists, supports_village_lists
 from core.gameplay.difficulty.data import load_tuning
 from core.gameplay.expedition_post.expedition_post import QUEST_IDS
-from core.gameplay.quests.quest_lists import (
-    CARAVAN_LIST, CARAVAN_LIST_LENGTH, HALL_LIST, HALL_LIST_LENGTH, HALL_LIST_WORDS,
-)
+from core.gameplay.quests.hall_list import hall_ids, quest_ids
+from core.gameplay.quests.quest_lists import CARAVAN_LIST, CARAVAN_LIST_LENGTH, EVENT_FIRST
 
 BLOCK = "caravan_hall"
 DATA = "caravan_hall_data"
@@ -45,7 +43,6 @@ JOIN = "caravan_hall_join"              # the join card's variable (caravan_hall
 NO_OPTION = 0xFF                        # caravan_hall.c NO_OPTION: no row
 ABSENT = 0xFE                           # caravan_hall.c ABSENT: the build has no Caravan in the Hall (only expeditions)
 CARAVAN_LAST = 9999                     # the Caravan's quests: ids up to 9999 (the game's test, 0x6A22FC)
-NEW_QUEST_LIST = "hall_quest_list"      # new_quests.py's block, the Hall's list when the run has new quests
 # The quest holder's field of the id table its list was loaded from (the list of files the next word), in the update's
 # layout (both MH4U base games' too) and in MH4G's, whose quest manager's fields from + 0xDxxx on sit 0x808 lower
 # (its FUN_0069af48 stores the table at + 0xDDFC): the data block's word, which the rebase writes
@@ -126,17 +123,6 @@ def _word(code: bytes, address: int) -> int:
     return struct.unpack_from("<I", code, address - BASE_ADDRESS)[0]
 
 
-def _ids(data: bytes, offset: int, length: int) -> list[int]:
-    """The u16 ids at `offset` of `data` up to their 0 (at most `length`)."""
-    ids = []
-    for k in range(length):
-        quest = struct.unpack_from("<H", data, offset + 2 * k)[0]
-        if quest == 0:
-            break
-        ids.append(quest)
-    return ids
-
-
 def supports_caravan_hall(code: bytes) -> bool:
     """Whether `code` has the quest lists' load, the categories and the counter's cards as the update's executable."""
     return (len(code) >= CARAVAN_LIST + 2 * CARAVAN_LIST_LENGTH - BASE_ADDRESS and
@@ -145,29 +131,11 @@ def supports_caravan_hall(code: bytes) -> bool:
             all(_word(code, at) == word for at, (word, _) in HUB_LOADS.items()))
 
 
-def hall_ids(code: bytes, layout: Layout) -> list[int]:
-    """The Hall's load list as `code` has it: the game's table, or new_quests' block (read from the run's image of the
-    town's pack, inside session.recording()). A version whose word naming the table is a hole of its map (MH4G: TRAP
-    in the canonical image, which new quests cannot move) loads the game's table, the same ids (a run of the map)."""
-    table = _word(code, HALL_LIST_WORDS[0])
-    if table in (HALL_LIST, TRAP):
-        return _ids(code, HALL_LIST - BASE_ADDRESS, HALL_LIST_LENGTH)
-    block = layout.block(NEW_QUEST_LIST)
-    if table != block.address:
-        raise CodeSpaceError(f"the Hall's quest list is at {table:#x}: neither the game's nor {NEW_QUEST_LIST}")
-    region = REGIONS[block.region]
-    notes = session.current()
-    image = notes.packs.get(region.pack) if notes is not None else None
-    if image is None:
-        raise CodeSpaceError(f"{NEW_QUEST_LIST} is in pack {region.pack}: run the patcher inside session.recording()")
-    return _ids(image, block.address - region.start, len(block.data) // 2)
-
-
 def combined_ids(code: bytes, layout: Layout, expeditions: bool = False) -> list[int]:
     """The combined load list: the Hall's list, then the Caravan's quests (ids up to CARAVAN_LAST) it lacks, and with
     `expeditions` the posted expeditions' quests (expedition_post.QUEST_IDS) too."""
     hall = hall_ids(code, layout)
-    caravan = _ids(code, CARAVAN_LIST - BASE_ADDRESS, CARAVAN_LIST_LENGTH)
+    caravan = quest_ids(code, CARAVAN_LIST - BASE_ADDRESS, CARAVAN_LIST_LENGTH)
     known = set(hall)
     ids = [*hall, *(quest for quest in caravan if quest <= CARAVAN_LAST and quest not in known)]
     return [*ids, *(quest for quest in QUEST_IDS if expeditions and quest not in ids)]
@@ -176,10 +144,12 @@ def combined_ids(code: bytes, layout: Layout, expeditions: bool = False) -> list
 def village_ids(code: bytes, layout: Layout) -> tuple[int, list[int]]:
     """A village's load list: how many of the Caravan's own quests start it, and the list (the Caravan's table as the
     game has it, the posted expeditions' quests among them, then the Hall's quests it lacks): the categories of the
-    quest girl's counter take the Caravan's own, the game's own counter's; the Hall's are there for the posts."""
-    caravan = _ids(code, CARAVAN_LIST - BASE_ADDRESS, CARAVAN_LIST_LENGTH)
+    quest girl's counter take the Caravan's own, the game's own counter's; the Hall's are there for the posts. The
+    event quests are not: a post carries an event quest's file whole."""
+    caravan = quest_ids(code, CARAVAN_LIST - BASE_ADDRESS, CARAVAN_LIST_LENGTH)
     known = set(caravan)
-    return len(caravan), [*caravan, *(quest for quest in hall_ids(code, layout) if quest not in known)]
+    return len(caravan), [*caravan, *(quest for quest in hall_ids(code, layout)
+                                      if quest not in known and quest < EVENT_FIRST)]
 
 
 def expedition_ids(code: bytes, layout: Layout) -> list[int]:

@@ -9,7 +9,7 @@
  * go to stubs that make the call and then give the number of the cat's look (equipment/layered/layered_equipment.py,
  * FELYNE_CALLS names each one). Three families, by what tells which cat it is:
  *   lobby    an actor (its status + STATUS_RECORD: the record it was made from, whole). Its kind says what it is:
- *            KIND_NAKED and past KIND_LAST_PREVIEW wear nothing, the facility's preview kinds only the screen's look.
+ *            KIND_NAKED and past KIND_LAST_PREVIEW wear nothing. Previews wear the screen's look or the own card's.
  *   quest    a compact record (0x68 bytes, no look) or an actor made from one: its slot in the game control tells it. Alone,
  *            slot 0 the main cat and 1 the second; with two players, the local player's slot the main cat.
  *   record   the record itself (a cutscene's, the hunter select screen's).
@@ -206,6 +206,14 @@ static int known(u32 part, u32 model)
     return model < F->ids && F->known[part][model >> 3] >> (model & 7) & 1;
 }
 
+/* The number this build has the look `model` of `part` under, or 0 (layered.h look_twin). */
+static u32 look_here(u32 part, u32 model)
+{
+    if (model && !known(part, model))
+        model = look_twin(0, model);
+    return known(part, model) ? model : 0;
+}
+
 /* The number of `part` in a look word that came from another player, or 0 (a word without the mark, a number lacking). */
 static u32 word_look(u32 word, u32 part)
 {
@@ -216,8 +224,7 @@ static u32 word_look(u32 word, u32 part)
 /* The number of the record's look of `part`, or 0. */
 static u32 look_of(const u8 *record, u32 part)
 {
-    u32 model = number_in(numbers_of(record), part);
-    return known(part, model) ? model : 0;
+    return look_here(part, number_in(numbers_of(record), part));
 }
 
 /* What a cat wears of `part` under its looks `look` and body look `body`: a whole suit of MH XX wears the helm of its
@@ -270,8 +277,16 @@ static u32 actor_look(const u8 *actor, u32 part)
         return worn_of(record, part);
     u32 kind = status[STATUS_KIND];
     if (kind >= KIND_FIRST_PREVIEW) {
-        if (kind > KIND_LAST_PREVIEW || !felyne_ui.preview)
+        if (kind > KIND_LAST_PREVIEW)
             return 0;
+        if (!felyne_ui.preview) {
+            u32 slot = word_of(record) - FELYNE_CARD_SLOT;
+            if (slot >= FELYNE_MAX_ACTIVE || !save_control || !enabled())
+                return 0;
+            record = slot ? felyne_second_record() : felyne_main_record(save_control);
+            if (!record)
+                return 0;
+        }
     } else if (kind == KIND_NAKED) {
         return 0;
     } else if (!enabled() && !(kind == 0 && record[OWNER_AT])) {   /* another player's cat: its word is there only when valid */
@@ -630,20 +645,21 @@ u32 felyne_online_word(void)
     return marked(numbers);
 }
 
-/* Does this build have every number of a word that came from another player (a marked word with a look, none lacking)? */
-int felyne_word_known(u32 word)
+/* A word that came from another player in this build's numbers; 0 if it has no look or one lacking. */
+u32 felyne_word_here(u32 word)
 {
     if (word >> 30 != LOOK_MARK || !(word & LOOK_NUMBERS))
         return 0;
     for (u32 part = 0; part < FELYNE_PARTS; part++) {
-        u32 model = number_in(word & LOOK_NUMBERS, part);
-        if (model && !known(part, model))
+        u32 model = number_in(word & LOOK_NUMBERS, part), here = look_here(part, model);
+        if (model && !here)
             return 0;
+        word ^= (model ^ here) << (part * FELYNE_NUMBER_BITS);
     }
-    return 1;
+    return word;
 }
 
-/* A built record of another player's cat takes its owner's word. */
+/* A temporary lobby record takes a remote look or an own Guild Card slot. */
 void felyne_give_word(u8 *record, u32 word)
 {
     set_word(record, word);

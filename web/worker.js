@@ -52,7 +52,7 @@ function mounted(file, folder = GAME_FOLDER) {
 }
 
 function check({ file, language }) {
-  self.postMessage({ type: "checked", result: engine.check(mounted(file), language) });
+  self.postMessage({ type: "checked", language, result: engine.check(mounted(file), language) });
 }
 
 function checkXx({ file, language }) {

@@ -45,6 +45,7 @@ OTHER_OBJECTS: dict[str, str] = {
     "sound_latch_code": "a model's words (a probe's log)",
     "felyne_joints": "a model's joints (uModel)",
     "item_obtained": "the save data's words",
+    "felyne_save": "the save object's byte at +0xF220, the Palico box's expansions (an add of 0xF000 first)",
     "quest_counter": "the quest's scene object",
     "jukebox": "its own state",
     "beta_sidecar_code": "its own state",
@@ -55,13 +56,13 @@ OTHER_OBJECTS: dict[str, str] = {
 # the matches that are another object's in a block that also reads the GUI object's fields (or that has the offsets of
 # the table): block -> {offset: (count, whose)}
 _OWNER = "ui006's owner (prompt_owner): the button kinds are bound at +0x21F"
+_VIEWS = "its own data block (bestiary_data): the views' glow and memory line (bestiary.c struct bs_view)"
+_SKILLS = "the three lists it writes (points.c): 20 skills at +0x200, then their points and trees"
+_BLIGHTS = "the hunter's work (dragonheart.c W_THUNDER, W_ICE): the blights' times"
+_MEAL = "the game control (edit_trip.c INFO_MEAL): the last four bytes of the meal's"
 _MARKS = ("its own state (item_marks.c marks_state): the tracked icons' stars and keepsake glow, 0x24 bytes each from "
           "+0x208")
-_SUM = "its own sum of the skills' points (equipment/skill_trees/points.h struct skill_sum)"
-_WORK = "the hunter's work (dragonheart.c W_THUNDER, W_ICE): the blights' timers"
 ELSEWHERE: dict[str, dict[int, tuple[int, str]]] = {
-    "skill_points": {0x228: (1, _SUM), 0x23C: (1, _SUM)},
-    "dragonheart": {0x214: (1, _WORK), 0x218: (1, _WORK)},
     "single_screen_prompt": {0x21F: (1, _OWNER)},
     "single_screen_frames": {0x21F: (1, _OWNER)},
     "item_marks_code": {0x214: (4, _MARKS), 0x218: (2, _MARKS), 0x21C: (2, _MARKS), 0x220: (1, _MARKS),

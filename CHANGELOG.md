@@ -2,12 +2,41 @@
 
 What Heavenfall Beta gives you. The program's own changes are under "The program".
 
-## Unreleased
+## 0.5.1
+
+### Your hunter and your Palico
+- Change Appearance can change your hunter's name, gender, looks and voice for free, as at character creation.
+- Your main Palico's name, looks and voice can be changed there too.
+
+### Interface
+- You can read Japanese players’ names, chat and Guild Cards in every build.
+- Choose 日本語 in MH4U’s keyboard language menu to type kana. Each language shows its own name.
+- With enough memory, you can convert kana to kanji in MH4U.
+- Mod Settings can stop every screen shake: heavy hits, monsters' steps and cutscenes alike.
+- Highlighting Mod Settings in the START menu shows the installed Heavenfall Beta version in its description.
+
+### Performance
+- The minimap, damage numbers, smaller HUD and top-screen menus take less time to draw during hunts.
+- The PC port and the Android app 1.4.0 give the game more memory when your device has enough RAM.
+
+### The program
+- The desktop updater and 3DS launcher keep your newer mod when an older release appears.
+- Retrying an interrupted install keeps songs you added by hand (emulator only).
+- Switching PC regions uses the game and update you chose, even when their filenames match.
+- If an update or the PC port's setup fails, the installer puts your previous files and options back.
+- The installer warns you about incomplete game files, and opens even if its saved choices are damaged.
+- The Install page lets you remove Monster Hunter XX again and keeps it out until you add it.
 
 ### Fixes
+- Downloaded event quests stay on the event board after you look at the Caravan quests in the Hall.
+- Armor from Monster Hunter XX also sounds as you walk in towns, not only in quests.
+- Your Guild Card now shows both Palicoes in their Layered Gear.
+- Layered and Combined Sets now show their looks even if your hunter has never worn Layered Gear.
 - The web installer lets you remove Monster Hunter XX's game at any time, even while it makes the mod.
 - Changing an option or the game's language while the web installer works no longer leaves you the old choice.
-- The program's Install page can remove Monster Hunter XX's game again, and no longer adds it back by itself.
+- Online, story Everwood expeditions can start from a village, and Velocidrome and Yian Kut-Ku can be posted together.
+- The Android app and the PC port no longer close at a Dundorma story cutscene on wide screens.
+- Video cutscenes no longer crash when playback falls behind on Old 3DS or slower devices.
 
 ## 0.5.0
 

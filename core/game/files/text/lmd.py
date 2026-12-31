@@ -7,9 +7,11 @@ Layout:
     0x08  u32 message count: the game asks for a message by its index here
     0x0C  u32 node count
     0x10  u32 string count
-    0x14  u32 offset of the labels: per message (u32 hash, u32 flag << 22 | first node)
+    0x14  u32 offset of the labels: per message (u32 hash, u32 flag << 22 | first node): the flag is how many pages
+          the message has (in 3,560 of the 3,561 of the game's characters)
     0x18  u32 offset of the nodes, 16 bytes each (u32 kind, u32 value, 2 x u32 0): kind 1 shows string `value`,
-          22 ends the message, 2 is a number filled in by the game, 5 / 0x40000005 start / end a colour...
+          22 ends the message, 2 is a number filled in by the game, 11 starts the next page of a talk, 5 / 0x40000005
+          start / end a colour...
     0x1C  u32 offset of the string table: (u32 offset, u32 length, u32 length) per string; UTF-16LE text
           ending with a NUL. The two lengths are equal in most files.
     0x20  u32 offset of the file's name (ASCII, NUL-terminated, at a 4-byte boundary, at the end)
@@ -19,6 +21,7 @@ between the string table and the name are kept as they are (strings are not alwa
 written back without changes is identical.
 """
 
+import re
 import struct
 import zlib
 from dataclasses import dataclass, field
@@ -26,10 +29,14 @@ from dataclasses import dataclass, field
 LMD_TYPE_HASH = 0x62440501
 MAGIC = b"lmd\0"
 HEADER = 0x24
-TEXT, END, NUMBER = 1, 22, 2
+TEXT, END, NUMBER, PAGE = 1, 22, 2, 11
+COLOUR, COLOUR_END = 5, 0x40000005
+RED = 0xFF0000FF        # the names the game's characters stress, and the captain's own
+PAGE_LINES = 3          # the talk box's
 SLOT_NUMBER = 100  # a number node's value: the text renderer's string slot 0 (FUN_005a99a8)
 SLOT_MARK = "{slot}"  # in a text given to add_message / set_message: a number node at that place
-DEFAULT_FLAG = 1  # the label flag of most messages of the game
+DEFAULT_FLAG = 1  # the label flag of a message of one page, as most of the game's
+_RED_WORDS = re.compile(r"<red>(.*?)</red>", re.S)   # in the pages given to add_talk
 
 
 class LmdError(ValueError):
@@ -142,6 +149,43 @@ class Lmd:
         self.nodes.append((END, 0, 0, 0))
         return index
 
+    def add_talk(self, pages: list[str], tail: list[tuple[int, int, int, int]] | None = None) -> int:
+        """Append a character's talk of `pages` (up to PAGE_LINES lines each, the words between <red> and </red> in the
+        game's red), then the nodes of `tail` (whole pages) as they are. Returns its index."""
+        if long := [page for page in pages if page.count("\n") >= PAGE_LINES]:
+            raise LmdError(f"a page of more than {PAGE_LINES} lines: {long[0]!r}")
+        index = self._add_label()
+        for number, page in enumerate(pages):
+            if number:
+                self.nodes.append((PAGE, 0, 0, 0))
+            for position, text in enumerate(_RED_WORDS.split(page)):
+                if position % 2:
+                    self.nodes.append((COLOUR, RED, 0, 0))
+                if text:
+                    self.nodes.append((TEXT, len(self.entries) + len(self.added), 0, 0))
+                    self.added.append(text)
+                if position % 2:
+                    self.nodes.append((COLOUR_END, 0, 0, 0))
+        count = len(pages)
+        if tail:
+            self.nodes += [(PAGE, 0, 0, 0), *tail]
+            count += 1 + sum(node[0] == PAGE for node in tail)
+        self.nodes.append((END, 0, 0, 0))
+        hash_, flag = self.labels[index]
+        self.labels[index] = (hash_, count << 22 | flag & 0x3FFFFF)
+        return index
+
+    def add_talk_after_name(self, pages: list[str], source: int) -> int:
+        """Append a talk of `pages` that goes on as message `source` does after the page where the speaker names himself
+        (its first red words). Returns its index."""
+        first = self.labels[source][1] & 0x3FFFFF
+        nodes = self.nodes[first:next(i for i in range(first, len(self.nodes)) if self.nodes[i][0] == END)]
+        name = next((i for i, node in enumerate(nodes) if node[:2] == (COLOUR, RED)), None)
+        after = next((i for i, node in enumerate(nodes) if name is not None and i > name and node[0] == PAGE), None)
+        if after is None:
+            raise LmdError(f"{self.name} {source}: no page after one with red words")
+        return self.add_talk(pages, nodes[after + 1:])
+
     def _add_label(self) -> int:
         """A new label whose hash no other label has. The hashes are kept between calls (a file given hundreds of
         messages gathered them anew each time: a tenth of the interface files' time), taken again whenever the label
@@ -160,6 +204,11 @@ class Lmd:
         hashes.add(label)
         self.__dict__["_label_hashes"] = (self.labels, index + 1, hashes)
         return index
+
+
+def new_lmd(name: str, version: int = 0x1010B) -> Lmd:
+    """An LMD called `name` with no message yet."""
+    return Lmd(version, [], [], [], b"", HEADER, name)
 
 
 def parse_lmd(data: bytes) -> Lmd:

@@ -397,7 +397,8 @@ def engine_table(arrangement: Arrangement, mode: str, targets: Mapping[str, tupl
         other = by_hash.setdefault(name_hash(name), name)
         if other != name:
             raise ValueError(f"{name} and {other} have one name hash")
-    ordered = [by_hash[h] for h in sorted(by_hash)]
+    hashes = sorted(by_hash)
+    ordered = [by_hash[h] for h in hashes]
     if len(ordered) > MAX_NAMES:
         raise ValueError(f"{len(ordered)} group names, the engine holds {MAX_NAMES}")
     index = {name: n for n, name in enumerate(ordered)}
@@ -508,22 +509,30 @@ def engine_table(arrangement: Arrangement, mode: str, targets: Mapping[str, tupl
         photo_hashes += [name_hash(name) for name in screen.photo]
     card = next((i for i, screen in enumerate(screens, 1) if screen.id == "guild_card"), 0)
     grid = b""
+    card_hashes = ()
     if mode == "single_screen" and card and awards.GRID in index and awards.DETAIL in index and "ui502" in layouts:
-        grid = awards.awards_table(layouts["ui502"], card, index)
-    index, index_bits = name_index([name_hash(name) for name in ordered])
+        grid, card_hashes = awards.awards_table(layouts["ui502"], card, index)
+    index, index_bits = name_index(hashes)
+    # One bit per 12-bit prefix for walk(). The watched group and the card artwork can
+    # be missing from the index. The keyboard looks at every group regardless of name.
+    watched = name_hash(watch) if watch else 0
+    prefixes = bytearray(512)
+    for hash_ in (*hashes, *card_hashes, watched):
+        prefixes[hash_ >> 23] |= 1 << ((hash_ >> 20) & 7)
     sections = [names_bytes, target_bytes, direct_bytes, screen_records, struct.pack(f"<{len(terms)}H", *terms),
                 defaults, bytes(entries), bytes(photo_records) + struct.pack(f"<{len(photo_hashes)}I", *photo_hashes),
                 grid, index]
-    offsets, at = [], HEADER.size
+    offsets, at = [], HEADER.size + len(prefixes)
     for section in sections:
         at = -(-at // 4) * 4
         offsets.append(at)
         at += len(section)
     header = HEADER.pack(MAGIC, len(ordered), target_count, direct_count, len(screens), len(terms), len(block_ids),
                          count, *offsets[:7], *(geometry.screen_centre(s)[0] for s in OWN_SCREENS),
-                         name_hash(watch) if watch else 0, offsets[7], len(photo_screens), toggle, dismiss,
+                         watched, offsets[7], len(photo_screens), toggle, dismiss,
                          offsets[9], index_bits, offsets[8] if grid else 0)
     out = bytearray(header)
+    out += prefixes
     for offset, section in zip(offsets, sections):
         out += bytes(offset - len(out)) + section
     return bytes(out)

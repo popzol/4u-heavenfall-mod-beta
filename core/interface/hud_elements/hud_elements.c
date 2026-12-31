@@ -80,6 +80,10 @@ extern u8 hud_object[];                 /* the quest HUD's object */
 #define GROUPS 0x154                    /* the manager: its group list, */
 #define GROUP_COUNT 0x160               /* and its length */
 #define GROUP_LIMIT 0x2000
+#define ICON_START 463                  /* ui250 in the quest layouts */
+#define STAGE_START 498                 /* the stage map, then the area map at 500 */
+#define GAME_END 722                    /* quest_layouts.py FREE_INDICES */
+#define EXTRA_START 0x5C0               /* the copied face and extra layouts, including the rocket sign */
 #define GROUP_FLAGS 0x44                /* a group: bits 14-17 its view, */
 #define VIEW_SHIFT 14
 #define VIEW_BOTTOM 7                   /* the touch screen's */
@@ -98,7 +102,7 @@ extern u8 hud_object[];                 /* the quest HUD's object */
 
 _Static_assert(sizeof(struct hud_choice) == 6, "hud_elements.py CHOICE");
 _Static_assert(sizeof(struct hud_element_data) == 32, "hud_elements.py ELEMENT_DATA");
-_Static_assert(sizeof(struct hud_data) == 424, "blocks.py HUD_ELEMENTS_DATA_SIZE");
+_Static_assert(sizeof(struct hud_data) == 616, "blocks.py HUD_ELEMENTS_DATA_SIZE");
 _Static_assert(sizeof(struct hud_state) == 116, "blocks.py HUD_ELEMENTS_STATE_SIZE");
 
 static void clear(void *at, u32 bytes)
@@ -400,17 +404,22 @@ void hud_map_variants(int map)
         minimap_variants(map);
 }
 
-/* The wrapper a group's first pane is: its place in the data's hashes, -1 for none */
-static int wrapper_of(u32 group)
+/* The patcher checks that the 32 wrapper hashes have distinct low six bits. Other panes
+ * can share those bits, so always compare the full hash before placing the pane. */
+static inline __attribute__((always_inline)) int wrapper_of(u32 pane)
 {
-    u32 pane = W(group, GROUP_FIRST);
     if (!pane)
         return -1;
     u32 hash = W(pane, 0);
-    for (int k = 0; k < HUD_WRAPPERS; k++)
-        if (D->wrappers[k] == hash)
-            return k;
-    return -1;
+    u32 bucket = hash & 63;
+    /* Empty buckets also return -1 for an unnamed pane (zero hash and zero index). */
+    return D->wrappers[bucket] == hash ? D->wrapper_index[bucket] - 1 : -1;
+}
+
+static int slot_wrapper(u32 slots, u32 index)
+{
+    u32 group = W(slots, 4 * index);
+    return group ? wrapper_of(W(group, GROUP_FIRST)) : -1;
 }
 
 static int on_top(u32 group)
@@ -439,35 +448,61 @@ void hud_minimap_frame(void)
         return;
     if (count > GROUP_LIMIT)
         count = GROUP_LIMIT;
+    /* Check both loaders' first wrappers anew. With this order only ui250, the maps and the extra
+       layouts can have wrappers. A partial load or a different layout keeps the full walk. */
+    u32 first = 0, end = count;
+    if (count == 0x600 && slot_wrapper(slots, ICON_START) == HUD_MAP_WRAPPERS &&
+        slot_wrapper(slots, STAGE_START) == 0) {
+        first = ICON_START;
+        end = GAME_END;
+    }
     /* The corner is the map's (its layouts' groups' place this frame, a shown one on the top screen): the game places
        some of the icons' groups elsewhere (the player's arrow over the visible circle, 50 px aside: B200), so each
        group is scaled about that same point of the screen. With no map layout shown, each about its own place. */
     int mapped = 0;
     float map_x = 0.0f, map_y = 0.0f;
-    for (u32 i = 0; i < count && !mapped; i++) {
-        u32 group = W(slots, 4 * i);
-        int k = group ? wrapper_of(group) : -1;
-        if (k >= 0 && k < HUD_MAP_WRAPPERS && on_top(group) && (W(group, GROUP_FLAGS) & GROUP_SHOWN)) {
-            mapped = 1;
-            map_x = group_x(group);
-            map_y = group_y(group);
+    if (scale != 1.0f) {
+        /* Icons can precede the visible map. Revisit them in order, skipping the unrelated prefix. */
+        u32 start = first;
+        first = end;
+        for (u32 i = start; i < end; i++) {
+            u32 group = W(slots, 4 * i);
+            int k = group ? wrapper_of(W(group, GROUP_FIRST)) : -1;
+            if (k < 0)
+                continue;
+            if (first == end)
+                first = i;
+            if (k < HUD_MAP_WRAPPERS && on_top(group) && (W(group, GROUP_FLAGS) & GROUP_SHOWN)) {
+                mapped = 1;
+                map_x = group_x(group);
+                map_y = group_y(group);
+                break;
+            }
         }
     }
-    for (u32 i = 0; i < count; i++) {
-        u32 group = W(slots, 4 * i);
-        if (!group || wrapper_of(group) < 0)
-            continue;
-        u32 pane = W(group, GROUP_FIRST);
-        if (!on_top(group)) {
-            place(group, pane, 0.0f, 0.0f, 1.0f);       /* restore native size when the panel moves below */
-            continue;
+    for (;;) {
+        for (u32 i = first; i < end; i++) {
+            u32 group = W(slots, 4 * i);
+            if (!group)
+                continue;
+            u32 pane = W(group, GROUP_FIRST);
+            if (wrapper_of(pane) < 0)
+                continue;
+            if (!on_top(group)) {
+                place(group, pane, 0.0f, 0.0f, 1.0f);       /* restore native size when the panel moves below */
+                continue;
+            }
+            /* about the corner; a layout's x grows to the left and its y upwards */
+            float corner_x = e->anchor_x + (mapped ? map_x - group_x(group) : 0.0f);
+            float corner_y = e->anchor_y + (mapped ? map_y - group_y(group) : 0.0f);
+            if (scale == 1.0f)                              /* native size: +0, never -0, when not moved */
+                place(group, pane, 0.0f - dx, 0.0f - dy, 1.0f);
+            else
+                place(group, pane, corner_x * (1.0f - scale) - dx, corner_y * (1.0f - scale) - dy, scale);
         }
-        /* about the corner; a layout's x grows to the left and its y upwards */
-        float corner_x = e->anchor_x + (mapped ? map_x - group_x(group) : 0.0f);
-        float corner_y = e->anchor_y + (mapped ? map_y - group_y(group) : 0.0f);
-        if (scale == 1.0f)                              /* native size: +0, never -0, when not moved */
-            place(group, pane, 0.0f - dx, 0.0f - dy, 1.0f);
-        else
-            place(group, pane, corner_x * (1.0f - scale) - dx, corner_y * (1.0f - scale) - dy, scale);
+        if (end == count)
+            break;
+        first = EXTRA_START;
+        end = count;
     }
 }

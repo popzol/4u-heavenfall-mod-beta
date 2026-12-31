@@ -65,6 +65,8 @@ def _ncch_offset(f) -> int:
     f.seek(0)
     header = f.read(0x200)
     if header[0x100:0x104] == b"NCSD":
+        if len(header) < 0x200:
+            raise ExtractError.of(TRUNCATED)
         return struct.unpack_from("<I", header, 0x120)[0] * MEDIA_UNIT
     if header[0x100:0x104] in NCCH_MAGICS:
         return 0
@@ -77,10 +79,22 @@ def read_ncch(f, decrypted: bool = True) -> tuple[int, bytes]:
     offset = _ncch_offset(f)
     f.seek(offset)
     header = f.read(0x200)
-    if len(header) < 0x200 or header[0x100:0x104] != b"NCCH":
+    if len(header) < 0x200:
+        raise ExtractError.of(TRUNCATED)
+    if header[0x100:0x104] != b"NCCH":
         raise ExtractError.of(NOT_A_GAME_FILE, "no NCCH partition")
     if decrypted and not header[0x18F] & NO_CRYPTO:
         raise ExtractError.of(ENCRYPTED)
+    # The logical stream is the selected CIA content or the decompressed image. Do not require cartridge padding.
+    if header[0x18F] & NO_CRYPTO:
+        units = struct.unpack_from("<I", header, 0x104)[0]
+        for at in (0x1A0, 0x1B0):  # ExeFS and RomFS
+            start, size = struct.unpack_from("<II", header, at)
+            if size:
+                units = max(units, start + size)
+        if offset + units * MEDIA_UNIT > f.seek(0, 2):
+            raise ExtractError.of(TRUNCATED)
+        f.seek(offset + len(header))
     return offset, header
 
 

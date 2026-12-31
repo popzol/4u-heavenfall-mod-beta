@@ -39,6 +39,10 @@
     .global _start
 
     .equ RUNNING, 1                   @ keyboard + 0x520
+    .equ LIT, 1                       @ keyboard_finger + 4: the hovered control has the lit look, 0 not yet,
+    .equ PRESSED, 2                   @ or it was touched just now
+    .equ WAITS, 3                     @ or the keys are out for some frames (japanese_text/keyboard.c): no control has it
+    .equ CHOSEN, 4                    @ a control's state (+0x14): the chosen one of its group (tabs, script keys...)
     .equ HELD_A, 0x2000               @ the game's raw button bits
     .equ HELD_B, 0x4000
     .equ HELD_START, 0x8
@@ -65,7 +69,9 @@ keyboard_finger_hook:
     cmp     r10, #0
     beq     done
     ldr     r11, =keyboard_finger
-    ldr     r0, [r11]
+    ldm     r11, {r0, r1}
+    cmp     r1, #WAITS
+    beq     mask
     bl      in_list
     cmp     r0, #0
     bne     have
@@ -96,10 +102,10 @@ have:
     beq     buttons
     mov     r9, r0                    @ the new hover
     ldr     r0, [r11, #4]
-    cmp     r0, #0
-    ldrne   r0, [r11]
-    movne   r1, #1
-    blne    set_look                  @ the released look on the control it leaves
+    cmp     r0, #LIT
+    ldreq   r0, [r11]
+    moveq   r1, #1
+    bleq    set_look                  @ the released look on the control it leaves
     str     r9, [r11]
     mov     r0, #0
     str     r0, [r11, #4]
@@ -120,26 +126,36 @@ start_key:
 press:
     cmp     r0, #0
     beq     mask
+    ldr     r1, [r11]                 @ the hovered control itself: the game's own looks take over, and the lit one comes
+    cmp     r0, r1                    @ back after the release. A chosen one of a group does nothing when it is touched
+    bne     touch
+    ldr     r1, [r0, #0x14]
+    cmp     r1, #CHOSEN
+    movne   r1, #PRESSED
+    strne   r1, [r11, #4]
+touch:
     bl      centre
     cmp     r0, #0
     beq     mask
     mov     r4, r1, asr #1            @ the touch: raw halfwords
     mov     r5, r2, asr #1
-    mov     r0, #0
-    str     r0, [r11, #4]             @ the game's own looks take over; the lit one comes back after the release
     b       mask
 lit:
-    ldr     r1, [r11, #4]
-    cmp     r1, #0
-    bne     mask
-    ldr     r0, [r11]
-    bl      can_light                 @ not in the middle of a press or release
-    cmp     r0, #0
+    ldr     r2, [r11, #4]
+    cmp     r2, #LIT
     beq     mask
     ldr     r0, [r11]
+    ldr     r1, [r0, #0x14]           @ not in the middle of a press or release: idle, or the chosen one of its group
+    cmp     r1, #0
+    cmpne   r1, #CHOSEN
+    bne     mask
+    cmp     r2, #PRESSED              @ a frame more after a press: a key back at rest is given its idle look once more in
+    moveq   r2, #0                    @ its next update (its byte +0xF0), over any other
+    streq   r2, [r11, #4]
+    beq     mask
     mov     r1, #0
     bl      set_look
-    mov     r1, #1
+    mov     r1, #LIT
     str     r1, [r11, #4]
 mask:
     ldr     r0, =0x000F60F8           @ A, B, START, D-pad (0xF0) and circle pad (0xF0000)
@@ -174,10 +190,12 @@ nav_across:
     .word   0
 nav_centre:
     .word   0
-@ The hovered mode tab's colour (0xAABBGGRR), and the names of the controls the finger never rests on (skip_count of
+@ The hovered mode tab's colour (0xAABBGGRR), the selected one's while it is hovered, and the names of the controls the finger never rests on (skip_count of
 @ the 16-byte names in skip_names).
     .global tab_colour
 tab_colour:
+    .word   0
+tab_selected_colour:
     .word   0
     .global skip_count
 skip_count:
@@ -496,31 +514,14 @@ skip_no:
     mov     r0, #0
     bx      lr
 
-@ r0 = a control -> r0 = 1 if the hover look may be put on it: its state is idle (0, or 4 on a mode tab: the selected one),
-@ not in the middle of a press or release. Clobbers r1-r3.
-can_light:
-    ldr     r1, [r0, #0x14]
-    cmp     r1, #0
-    moveq   r0, #1
-    bxeq    lr
-    cmp     r1, #4
-    bne     light_no
-    ldr     r2, [r0]
-    ldr     r2, [r2, #0x18]
-    ldr     r3, =keyboard_tab_update
-    cmp     r2, r3
-    moveq   r0, #1
-    bxeq    lr
-light_no:
-    mov     r0, #0
-    bx      lr
-
 @ r0 = a control, r1 = 0 the pressed look / 1 the released look. By the control's class (its update, vtable slot 0x18):
-@  * the keys, buttons and text area: what a touch-down (FUN_006702e4) or a release (FUN_006703ac) does to a key,
-@    without the state change, the sound or the callback;
+@  * the keys, buttons and text area, without the state change, the sound or the callback: look 0 as a touch-down gives
+@    it (FUN_0067942c) and look 1 as a finger that slides off (FUN_006798bc, FUN_0067427c), or look 2 with its own
+@    colours for the chosen key of a group. Look 2 on any other is a button's "decided" one, or a second chosen key;
 @  * the mode tabs (FUN_00670a40): they keep other fields where the keys' look pointers are, which crashed the keys'
-@    look, and one colour pane: the pressed colour is the selected tab's too, so the hover is the curated colour, and
-@    the release puts back what the tab's state wears (idle +0x44, selected +0x98, greyed +0x3C);
+@    look, and one colour pane: the pressed colour is the selected tab's too, so the hover is a curated colour, another
+@    on the selected tab, whose own picture is light, and the release puts back what the tab's state wears (idle +0x44,
+@    selected +0x98, greyed +0x3C);
 @  * the arrows and the suggestion words (FUN_0067381c, FUN_00678724): the press animation the class plays at a
 @    touch-down (control + 0x5C, FUN_00678dc4) and the rewind it does at the release (FUN_0066a124), both null-safe;
 @  * any other class: none.
@@ -553,12 +554,16 @@ anim_back:
     bl      keyboard_anim_rewind
     b       look_done
 look_tab:
-    cmp     r6, #0
-    ldreq   r1, tab_colour
-    beq     tab_paint
     ldr     r0, [r4, #0x14]
+    cmp     r6, #0
+    bne     tab_back
+    cmp     r0, #CHOSEN
+    ldrne   r1, tab_colour
+    ldreq   r1, tab_selected_colour
+    b       tab_paint
+tab_back:
     mov     r2, #0x44
-    cmp     r0, #4
+    cmp     r0, #CHOSEN
     moveq   r2, #0x98
     cmp     r0, #5
     moveq   r2, #0x3C
@@ -571,10 +576,16 @@ tab_paint:
 look_key:
     cmp     r6, #0
     moveq   r5, #0x4C                 @ the pressed colours at control + 0x4C
-    movne   r5, #0x44                 @ the idle ones at control + 0x44
-    mov     r0, r4
     moveq   r1, #0
-    movne   r1, #2
+    beq     key_paint
+    ldr     r0, [r4, #0x14]
+    cmp     r0, #CHOSEN
+    movne   r5, #0x44                 @ the idle ones at control + 0x44
+    movne   r1, #1
+    moveq   r5, #0x198                @ the chosen ones of a key of a group (RadioButtonEx)
+    moveq   r1, #2
+key_paint:
+    mov     r0, r4
     bl      keyboard_look
     ldr     r1, [r4, r5]
     add     r2, r4, r5

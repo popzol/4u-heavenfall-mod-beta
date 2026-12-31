@@ -30,6 +30,8 @@ OLD_PROFILES = 119
 def _placed(code: bytes, layout: Layout, name: str) -> int | None:
     """The file offset of block `name` when `code` holds it (the extension reaches its end), or when it is a block of
     the town's pack the run has an image of (packs.read_at), else None."""
+    if name not in layout.blocks:  # an edition without the ported gear
+        return None
     block = layout.block(name)
     start = block.address - BASE_ADDRESS
     if pack_of(block.address) is not None:
@@ -111,11 +113,11 @@ def _armor(tables, code: bytes, layout: Layout) -> None:
 
 
 def _recipes(tables, code: bytes, layout: Layout) -> None:
-    for runs_name, records_name, target in (
-            ("gear_armor_runs", "gear_armor_recipes", tables.armor_recipes),
-            ("gear_weapon_runs", "gear_weapon_recipes", tables.weapon_recipes)):
+    for runs_name, target in (
+            ("gear_armor_runs", tables.armor_recipes),
+            ("gear_weapon_runs", tables.weapon_recipes)):
         runs = _placed(code, layout, runs_name)
-        if runs is None or _placed(code, layout, records_name) is None:
+        if runs is None:
             continue
         table = read_at(code, runs, len(layout.block(runs_name).data))     # (the town's pack's: read_at)
         for at in range(0, len(table) - 7, 8):

@@ -1,6 +1,18 @@
 {
  "description": "Every arbitrary probability and parameter of the randomizer. Each entry is {\"value\": ..., \"description\": ...}; edit the value, keep the description up to date. Loaded and checked by core/game/data/tuning.py.",
  "memory": {
+  "letters": {
+   "value": {
+    "size_kb": 1200,
+    "reserve_kb": 1024,
+    "always_from_kb": 53248,
+    "quiet_frames": 30,
+    "again_frames": 300,
+    "dictionary_kb": 1700,
+    "dictionary_rest_kb": 512
+   },
+   "description": "MH4G's letters in MH4U's memory (interface/japanese_text/letters.py). size_kb: what their font takes of Resource, at least what the built archive holds. reserve_kb: they come in when one free block holds them and this much more, room for the archive while it is read; what needs more later takes theirs. always_from_kb: a Resource heap this large (a New 3DS, a recompiled game) keeps them through scenes and films. quiet_frames: frames without anything loading before they come in. again_frames: the same after a block took their room, so that they come back when the keyboard closes. dictionary_kb: with the usual dictionary out of memory, the free block from which the Japanese keyboard takes its own (kanji): its largest file, 1672 KB, and a margin. dictionary_rest_kb: room for its other files and the kana's page, which take the first free block that holds them, before or after that one. Whole numbers above 0."
+  },
   "boot_heaps": {
    "value": {
     "80": {
@@ -12,6 +24,15 @@
      "resource_min_kb": 46080,
      "resource_max_kb": 48128
     },
+    "96": {
+     "global_kb": 768,
+     "command_cache_kb": 768,
+     "unit_area_kb": 7168,
+     "develop_kb": 100,
+     "root_margin_kb": 4096,
+     "resource_min_kb": 48128,
+     "resource_max_kb": 65536
+    },
     "124": {
      "global_kb": 768,
      "command_cache_kb": 768,
@@ -20,9 +41,18 @@
      "root_margin_kb": 8192,
      "resource_min_kb": 53248,
      "resource_max_kb": 73728
+    },
+    "178": {
+     "global_kb": 768,
+     "command_cache_kb": 768,
+     "unit_area_kb": 7168,
+     "develop_kb": 100,
+     "root_margin_kb": 8192,
+     "resource_min_kb": 73728,
+     "resource_max_kb": 122880
     }
    },
-   "description": "The heap sizes at boot for each application memory size in MB (80 on an Old 3DS, 124 on a New 3DS; game/executable/memory_boot.py), in KB, whole 4 KB pages. Global, CommandCache, Unit/Area and Develop: those heaps' sizes (the game's: 768, 768, 7168, 100; their highest use over 186 save states, 'Measured: M1': Global 410 online, CommandCache 430, Unit/Area 6001 online and 5775 offline, Develop 0; on 80 MB M1's sizes: Global 0.625 MB, CommandCache 0.5, Unit/Area 6.75). CommandCache never goes under the game's 768: the GUI's cached lists come from it unchecked, and at 512 the quest list and its preview flickered or vanished (the loader refuses less). root_margin_kb: what the root heap keeps free after the boot, above what the game takes from it then (the ported monsters' objects in a hunt, and what that measure may have missed). Resource (the game's 48128 on an Old 3DS, 53248 on a New 3DS) gets everything left, up to resource_max_kb; a build whose executable leaves it under resource_min_kb stops (on 80 MB: the size at which the 1.36 MB buffer Gogmazios' event unpacks on re-entry fits). The packs' budget is no number here: each build keeps its run's packs out of the root heap, uncommitted (on 80 MB the most its packs' loader commits at once, game/executable/pack_loader.py run_need; on 124 MB, where the packs' manager does not exist, every pack, read at boot and kept: resident_need). On 124 MB this row is all that stays of the manager: sizing the heaps at boot costs no loading time, and with the game's 52 MB of Resource some ported monsters' pairs and randomized quests would not fit. Every built executable gets them; any other memory size keeps the game's numbers."
+   "description": "The heap sizes at boot for each application memory size in MB (80 on an Old 3DS, 124 on a New 3DS, 178 in a game recompiled for Android or PC, with 96 as its fallback; game/executable/memory_boot.py), in KB, whole 4 KB pages. Global, CommandCache, Unit/Area and Develop: those heaps' sizes (the game's: 768, 768, 7168, 100; their highest use over 186 save states, 'Measured: M1': Global 410 online, CommandCache 430, Unit/Area 6001 online and 5775 offline, Develop 0; on 80 MB M1's sizes: Global 0.625 MB, CommandCache 0.5, Unit/Area 6.75). CommandCache never goes under the game's 768: the GUI's cached lists come from it unchecked, and at 512 the quest list and its preview flickered or vanished (the loader refuses less). root_margin_kb: what the root heap keeps free after the boot, above what the game takes from it then (the ported monsters' objects in a hunt, and what that measure may have missed). Resource (the game's 48128 on an Old 3DS, 53248 on a New 3DS) gets everything left, up to resource_max_kb; a build whose executable leaves it under resource_min_kb stops (on 80 MB: the size at which the 1.36 MB buffer Gogmazios' event unpacks on re-entry fits). The packs' budget is no number here: each build keeps its run's packs out of the root heap, uncommitted (on 80 MB the most its packs' loader commits at once, game/executable/pack_loader.py run_need; on 124 and 178 MB, where the packs' manager does not exist, every pack, read at boot and kept: resident_need). On 124 MB this row is all that stays of the manager: sizing the heaps at boot costs no loading time, and with the game's 52 MB of Resource some ported monsters' pairs and randomized quests would not fit. 96 MB takes the Old 3DS's place in a recompiled game, with every heap at the game's own size or over it: a wide picture there takes up to 2 MB of the video memory, which the game then asks of Resource, and a town's film no longer fits in the 80 MB of a console. On a port, 178 MB replaces the console's 124 MB row and leaves the device heaps below 128 MB."
   },
   "ext_margin_pages": {
    "value": 8,
@@ -38,6 +68,14 @@
     "rows_per_write": 128
    },
    "description": "The Debug tab's RAM log (diagnostics/memory_diag.c): timer_frames, a memory row every this many frames presented (150: 5 seconds at the game's 30), each followed by a write of the new rows to the SD card's file; rows_per_write, the most rows (64 bytes each) one write takes, so a write never holds the frame long (a quest load's hundred rows go in one). Whole numbers above 0."
+  },
+  "movie_buffers": {
+   "value": {
+    "video_kb": 448,
+    "sound_kb": 64,
+    "linear_kb": 65
+   },
+   "description": "Movie packet buffer guard (game/executable/movie_guard.py; docs/bugs/B1001-B1050.md B1023), in KB: video ring (0x70000), sound ring (0x10000), and linear wrap buffer (0x10400). Reserved once in Resource so slow decoding cannot repeatedly grow 1 KB at a time and trigger the demuxer's unchecked error 9 allocation failure. Whole numbers >= 8."
   }
  },
  "interface": {

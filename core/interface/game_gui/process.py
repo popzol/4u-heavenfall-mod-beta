@@ -26,6 +26,13 @@ ENTRIES = 1 << 20               # the page table's host pointers (PAGE_TABLE_NUM
 CODE = 0x00100000               # the game's code starts here; nothing is mapped below
 SEARCH = 0x10000                # the table starts in its allocation's first 64 KB (the heap's header, make_shared's)
 _LOW = CODE // PAGE             # null entries before the code's
+# Linear memory (memory.h, NEW_LINEAR_HEAP_VADDR and LINEAR_HEAP_VADDR): each area is FCRAM from its first byte on.
+LINEAR = ((0x30000000, 0x40000000), (0x14000000, 0x1C000000))
+# Where the page attributes start in the page table: one byte a page, 0 unmapped, 1 memory, 2 held by the GPU's cache
+# (4: also watched by a debugger). None: not known. tools/inspect/refused_pages.py finds the value on a running
+# emulator; Azahar 2126.2's source gives 0x3000000 (8-byte pointers, then 40-byte references).
+ATTRIBUTES: int | None = 0x3000000
+NEAR = 4096                     # pages looked at on each side of an empty one, where the attributes are not known
 
 _COMMIT, _PRIVATE, _READ_WRITE = 0x1000, 0x20000, 0x04
 RIGHTS = 0x0400 | 0x0010        # PROCESS_QUERY_INFORMATION | PROCESS_VM_READ: never PROCESS_VM_WRITE
@@ -153,9 +160,37 @@ class ProcessMemory:
             if not host:
                 if not self._code_mapped():
                     raise LinkError("the page table no longer maps the game: it booted again or a state was loaded")
-                raise LinkRefused(f"the game maps nothing at {page:#x}")
+                host = self._cached_page(page)
+                if not host:
+                    raise LinkRefused(f"the game maps nothing at {page:#x}")
             out.append((host + start - page, start - address, end - start))
         return out
+
+    def _cached_page(self, page: int) -> int | None:
+        """The host address of a linear page the game maps but the table gives no pointer for, or None. While the
+        GPU's cache holds a page, the emulator nulls its pointer and reads it in FCRAM (memory.cpp,
+        `RasterizerMarkRegionCached` and `GetPointerForRasterizerCache`): as far from any other page of its area there
+        as in linear memory. The page's attribute says whether the cache holds it. The attributes are trusted only
+        while they say what is known of page 0 and the code. In an emulator that keeps them elsewhere, the nearest
+        mapped pages on both sides have to agree."""
+        area = next((area for area in LINEAR if area[0] <= page < area[1]), None)
+        if area is None:
+            return None
+        nothing, code, kind = (ATTRIBUTES and self._host_read(self.table + ATTRIBUTES + at // PAGE, 1, quiet=True)
+                               for at in (0, CODE, page))
+        known = nothing == b"\0" and code == b"\1"
+        if known and kind not in (b"\1", b"\2", b"\4"):   # 1: given back just now
+            return None
+        here = page // PAGE
+        for reach in (256, ENTRIES if known else NEAR):     # the pages near it first: nearly always enough
+            first, last = max(area[0] // PAGE, here - reach), min(area[1] // PAGE, here + reach)
+            entries = struct.unpack(f"<{last - first}Q", self._host_read(self.table + 8 * first, 8 * (last - first)))
+            sides = [next((entries[i - first] - i * PAGE for i in side if entries[i - first]), None)
+                     for side in (range(here - 1, first - 1, -1), range(here + 1, last))]
+            found = [side for side in sides if side is not None]
+            if found and (known or len(found) == 2):
+                return found[0] + page if known or found[0] == found[1] else None
+        return None
 
     def _code_mapped(self) -> bool:
         """Whether the table still maps the code's first page, as it always does while its game runs. A table the

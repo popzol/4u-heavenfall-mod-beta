@@ -15,6 +15,7 @@
   "hf_horn_GSM_NOMIP": "plain white, tinted by the layout: the same at any size",
   "lby_paper_BM_MQ_NOMIP": "the single-screen world map's parchment: a photo no larger than the texture",
   "cmn_icon_GSM_NOMIP": "the ported leviathans' minimap mark, drawn into the icon sheet: MH XX's own 12 x 12 art read from the player's XX, so no picture can ship; the installer's repaint enlarges it smoothly",
+  "font_jpn_0[012]_AM_NOMIP": "Japanese glyphs (bundled or imported) and recut accents stay at game resolution. HD packs only replace the original pages. Each base game keeps its own font textures.",
   "cmn_micon_BM_MQ_NOMIP": "the new and ported monsters' icons but Gogmazios' (cell 80, listed in pictures with its region): 36 px art (MH World's, MH XX's); enlarged smoothly",
   "qst_icon_BM_MQ_NOMIP": "Bubbleblight's and the confusion's icons: MH Generations' or XX's 12 x 16 art, read from the player's game; enlarged smoothly",
   "m2[89]a\\d+_ID": "Misty Peaks' area maps: MH XX's art",

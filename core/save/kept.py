@@ -28,6 +28,8 @@ def default_root() -> Path:
 
 def slot_of(name: str) -> int:
     """The slot (1-3) of a sidecar's (or a Layered Sets file's) name."""
+    if name in files.RECOVERY_NAMES:
+        return int(name[-3])
     return int(name[-2]) if name[-1] in "ab" else int(name[-1])
 
 
@@ -53,6 +55,8 @@ def keep(store, root: Path | None = None) -> BackupSet | None:
     store.require()
     present = [(files.MH4U_EXTDATA, name, store.path(files.MH4U_EXTDATA, name))
                for name in files.sidecar_names() + files.set_names() if store.exists(files.MH4U_EXTDATA, name)]
+    present.extend((files.MH4U_EXTDATA, name, store.path(files.MH4U_EXTDATA, name))
+                   for name in store.list(files.MH4U_EXTDATA) if name in files.RECOVERY_NAMES)
     if not present:
         return None
     kept = BackupStore(root or default_root())

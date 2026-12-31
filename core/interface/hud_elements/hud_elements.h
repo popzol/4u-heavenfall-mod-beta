@@ -36,10 +36,8 @@ struct hud_element_data {
     unsigned char pad;
 };
 
-struct hud_data {                   /* the block hud_elements_data (hud_elements.py data_block), 424 bytes */
-    unsigned int wrappers[HUD_WRAPPERS];    /* the name hashes of the minimap's wrapper nulls (a layout's names are
-                                               its own: a map layout's k-th root group's is the k-th, ui250's
-                                               k-th the (HUD_MAP_WRAPPERS + k)-th) */
+struct hud_data {                   /* the block hud_elements_data (hud_elements.py data_block), 616 bytes */
+    unsigned int wrappers[64];      /* full name hashes by the same bucket as wrapper_index */
     float left, right, top, bottom; /* the top screen's visible pixels at the installed ratio */
     unsigned char sizes[HUD_SIZES]; /* the sizes the player chooses from, percent, smallest first */
     unsigned char size_count;
@@ -50,6 +48,7 @@ struct hud_data {                   /* the block hud_elements_data (hud_elements
     unsigned char max_speed;        /* up to this many pixels a frame (frames at 30 per second, in the game's time) */
     unsigned short help;            /* the editor's description: a message of the menu's file, the size in its slot */
     struct hud_element_data element[HUD_ELEMENTS];
+    unsigned char wrapper_index[64]; /* low six hash bits to wrapper number plus one, zero if absent */
 };
 
 struct hud_state {                  /* the variable hud_elements_state, 116 bytes */

@@ -1,0 +1,151 @@
+{
+ "description": "Edit Character and Edit Palico: messages appended to the lobby's ItemBox and to CharMake, in each language. item_box: the two lines of Change Appearance's list (row_hunter, row_palico), their help and the help of a closed line by its reason. char_make: what the character creation shows during an edit in place of the game's message (gameplay/edit_character/texts.py SWAPS); finish, finish_armor, finish_name and finish_armor_name are the hunter's last question, alone, with armor the new sex may not wear, with a new name, and with both.",
+ "item_box": {
+  "row_hunter": {
+   "eng": "Edit Character",
+   "fre": "Modifier personnage",
+   "ger": "Charakter ändern",
+   "ita": "Modifica cacciatore",
+   "spa": "Editar personaje",
+   "jpn": "キャラクター編集"
+  },
+  "row_palico": {
+   "eng": "Edit Palico",
+   "fre": "Modifier camarade",
+   "ger": "Kameraden ändern",
+   "ita": "Modifica compagno",
+   "spa": "Editar camarada",
+   "jpn": "オトモ編集"
+  },
+  "help_hunter": {
+   "eng": "Change your hunter's name,\ngender, looks and voice.",
+   "fre": "Changez le nom, le sexe, l'aspect\net la voix de votre chasseur.",
+   "ger": "Ändere Name, Geschlecht, Aussehen\nund Stimme deines Jägers.",
+   "ita": "Cambia nome, sesso, aspetto e\nvoce del tuo cacciatore.",
+   "spa": "Cambia el nombre, el sexo, el\naspecto y la voz de tu cazador.",
+   "jpn": "ハンターの名前、性別、\n見た目、ボイスを変更します。"
+  },
+  "help_palico": {
+   "eng": "Change your Palico's name,\nlooks and voice.",
+   "fre": "Changez le nom, l'aspect et la\nvoix de votre camarade.",
+   "ger": "Ändere Name, Aussehen und\nStimme deines Kameraden.",
+   "ita": "Cambia nome, aspetto e voce\ndel tuo compagno.",
+   "spa": "Cambia el nombre, el aspecto\ny la voz de tu camarada.",
+   "jpn": "オトモの名前、見た目、\nボイスを変更します。"
+  },
+  "closed_online": {
+   "eng": "This cannot be used in a\nmultiplayer session.",
+   "fre": "Indisponible pendant une\nsession multijoueur.",
+   "ger": "Nicht verfügbar im\nMehrspieler-Modus.",
+   "ita": "Non disponibile in una\nsessione multigiocatore.",
+   "spa": "No disponible en una sesión\nmultijugador.",
+   "jpn": "マルチプレイ中は使えません。"
+  },
+  "closed_quest": {
+   "eng": "This cannot be used with a\nquest accepted.",
+   "fre": "Indisponible si une quête\nest acceptée.",
+   "ger": "Nicht verfügbar, während eine\nQuest angenommen ist.",
+   "ita": "Non disponibile con una\nmissione accettata.",
+   "spa": "No disponible con una misión\naceptada.",
+   "jpn": "クエスト受注中は使えません。"
+  },
+  "closed_palico": {
+   "eng": "Your Main Palico is absent.",
+   "fre": "Le camarade principal est absent.",
+   "ger": "Dein Hauptkamerad ist abwesend.",
+   "ita": "Primocompagno assente.",
+   "spa": "Camarada principal ausente.",
+   "jpn": "メインオトモが不在です。"
+  }
+ },
+ "char_make": {
+  "heading_hunter": {
+   "eng": "Edit Character",
+   "fre": "Modifier personnage",
+   "ger": "Charakter ändern",
+   "ita": "Modifica cacciatore",
+   "spa": "Editar personaje",
+   "jpn": "キャラクターの編集"
+  },
+  "heading_palico": {
+   "eng": "Edit Palico",
+   "fre": "Modifier camarade",
+   "ger": "Kameraden ändern",
+   "ita": "Modifica compagno",
+   "spa": "Editar camarada",
+   "jpn": "オトモの編集"
+  },
+  "discard": {
+   "eng": "Discard your changes and\nreturn?",
+   "fre": "Abandonner les modifications\net revenir ?",
+   "ger": "Änderungen verwerfen und\nzurückkehren?",
+   "ita": "Vuoi annullare le modifiche\ne tornare indietro?",
+   "spa": "¿Quieres descartar los cambios\ny volver?",
+   "jpn": "変更を破棄して戻ります。\nよろしいですか？"
+  },
+  "confirm_hunter": {
+   "eng": "Keep the changes to your hunter.",
+   "fre": "Valider les modifications\ndu chasseur.",
+   "ger": "Änderungen am Jäger behalten.",
+   "ita": "Mantieni le modifiche.",
+   "spa": "Aplica los cambios al cazador.",
+   "jpn": "この内容でハンターを変更します。"
+  },
+  "leave_hunter": {
+   "eng": "Leave your hunter as before.",
+   "fre": "Laisser le chasseur\ncomme avant.",
+   "ger": "Jäger wie zuvor lassen.",
+   "ita": "Lascia tutto com'era.",
+   "spa": "Deja al cazador como estaba.",
+   "jpn": "ハンターを変更せずに戻ります。"
+  },
+  "confirm_palico": {
+   "eng": "Keep the changes to your Palico.",
+   "fre": "Valider les modifications\ndu camarade.",
+   "ger": "Änderungen übernehmen.",
+   "ita": "Mantieni le modifiche.",
+   "spa": "Aplica los cambios al camarada.",
+   "jpn": "この内容でオトモを変更します。"
+  },
+  "leave_palico": {
+   "eng": "Leave your Palico as before.",
+   "fre": "Laisser le camarade\ncomme avant.",
+   "ger": "Kameraden wie zuvor lassen.",
+   "ita": "Lascia tutto com'era.",
+   "spa": "Deja al camarada como estaba.",
+   "jpn": "オトモを変更せずに戻ります。"
+  },
+  "finish": {
+   "eng": "Finalize your hunter?",
+   "fre": "Terminer la modification de\nvotre chasseur ?",
+   "ger": "Änderung des Jägers abschließen?",
+   "ita": "Confermare il cacciatore?",
+   "spa": "¿Quieres terminar de\npersonalizar a tu cazador?",
+   "jpn": "ハンターの編集を完了します。\nよろしいですか？"
+  },
+  "finish_armor": {
+   "eng": "Armor your hunter cannot wear goes\nto the Equipment Box.\nFinalize your hunter?",
+   "fre": "L'armure impossible à porter\nretourne au coffre d'équipement.\nTerminer la modification ?",
+   "ger": "Nicht tragbare Rüstung kommt\nin die Ausrüstungsbox.\nÄnderung abschließen?",
+   "ita": "L'armatura che non puoi usare va\nnella cassa equipaggiamento.\nConfermare il cacciatore?",
+   "spa": "La armadura que no puedas llevar\nirá a la caja de equipo.\n¿Terminar de personalizar?",
+   "jpn": "装備できない防具は\n装備ＢＯＸに戻ります。\nハンターの編集を完了しますか？"
+  },
+  "finish_name": {
+   "eng": "Friends will get a second Guild Card;\nthe old one keeps your joint hunts.\nFinalize your hunter?",
+   "fre": "Vos amis recevront une 2e carte de\nguilde ; l'ancienne garde vos chasses.\nTerminer la modification ?",
+   "ger": "Freunde erhalten eine 2. Gildenkarte;\ndie alte behält eure Jagden.\nÄnderung abschließen?",
+   "ita": "Gli amici avranno un'altra tessera;\nla vecchia conserva le vostre cacce.\nConfermare il cacciatore?",
+   "spa": "Tus amigos recibirán otra tarjeta;\nla anterior guarda vuestras cacerías.\n¿Terminar de personalizar?",
+   "jpn": "フレンドに２枚目のギルドカードが届き、\n一緒に狩った記録は前のカードに残ります。\nハンターの編集を完了しますか？"
+  },
+  "finish_armor_name": {
+   "eng": "Some armor returns to your box.\nFriends will get a second Guild Card;\nthe old one keeps your joint hunts.\nFinalize your hunter?",
+   "fre": "De l'armure va au coffre d'équipement.\nVos amis recevront une 2e carte de\nguilde ; l'ancienne garde vos chasses.\nTerminer la modification ?",
+   "ger": "Rüstung kommt in die Ausrüstungsbox.\nFreunde erhalten eine 2. Gildenkarte;\ndie alte behält eure Jagden.\nÄnderung abschließen?",
+   "ita": "Parte dell'armatura va nella cassa.\nGli amici avranno un'altra tessera;\nla vecchia conserva le vostre cacce.\nConfermare il cacciatore?",
+   "spa": "Alguna pieza irá a la caja de equipo.\nTus amigos recibirán otra tarjeta;\nla anterior guarda vuestras cacerías.\n¿Terminar de personalizar?",
+   "jpn": "一部の防具は装備ＢＯＸに戻ります。\nフレンドに２枚目のギルドカードが届き、\n一緒に狩った記録は前のカードに残ります。\nハンターの編集を完了しますか？"
+  }
+ }
+}

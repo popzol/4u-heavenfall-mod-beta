@@ -15,7 +15,7 @@
 @     read; the first reads the scene without a null test, hence the order. Anything else is 0: shown nowhere else;
 @  2. the group is found afresh every frame, never kept: the GUI manager's list (*(*(gui + 0x100) + 0x154), 0x600
 @     pointers) is scanned for the first group whose name hash (group + 0) is hint_hash. A null gui, manager or list,
-@     a hash of 0 or no such group: nothing is done. No other group is read past its hash, none is written;
+@     a hash of 0 or no such group: nothing is done. In a hunt a complete draw list can rule out a shown hint;
 @  3. the group is on the top screen (bits 14-17 of group + 0x44 are *(gui + 0x245)): otherwise it is never shown;
 @  4. only when its shown bit (0x400 of group + 0x44) differs from WANTED, FUN_00ae53e0(group, WANTED) shows or hides it
 @     (the game's own show / hide: the draw list's link and the bit), as the name boards' block does.
@@ -101,6 +101,15 @@ find:
     ldr     r0, [r5, #0x100]
     cmp     r0, #0
     beq     out
+    cmp     r4, #0
+    bne     lookup
+    mov     r6, r0
+    bl      gui_hint_hidden           @ (manager, hint_hash), after world_map_pad
+    cmp     r0, #0
+    bne     out
+    mov     r0, r6
+    ldr     r1, hint_hash
+lookup:                               @ an earlier hidden duplicate takes precedence
     ldr     r0, [r0, #0x154]
     cmp     r0, #0
     beq     out

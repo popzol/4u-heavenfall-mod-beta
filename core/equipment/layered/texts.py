@@ -96,20 +96,23 @@ def _texts(common_arc: bytes) -> dict[str, bytes]:
             if entry.type_hash == LMD_TYPE_HASH}
 
 
+def _messages(text: bytes) -> dict[int, str]:
+    """Message -> its text. Never by the file's strings: one a run renamed is a new string at their end."""
+    lmd = parse_lmd(text)
+    return {i: lmd.message(i) for i in range(lmd.message_count)}
+
+
 def piece_names(common_arc: bytes, lang: str) -> dict[str, dict[int, str]]:
     """Part -> armor piece index -> name, from a language's core_common.arc."""
     texts = _texts(common_arc)
-    return {part: dict(enumerate(parse_lmd(texts[f"{NAME_FILES[part]}_{lang}"]).strings)) for part in NAME_PARTS}
+    return {part: _messages(texts[f"{NAME_FILES[part]}_{lang}"]) for part in NAME_PARTS}
 
 
 def weapon_names(common_arc: bytes, lang: str) -> dict[str, dict[int, str]]:
     """Weapon class -> weapon index -> name (the message a weapon row shows), from a language's core_common.arc."""
     texts = _texts(common_arc)
-    names = {}
-    for key in STATE_WEAPONS:
-        lmd = parse_lmd(texts[f"{WEAPON_NAME_FILES[key]}_{lang}"])
-        names[key] = {i: lmd.message(i).strip() for i in range(lmd.message_count)}
-    return names
+    return {key: {i: name.strip() for i, name in _messages(texts[f"{WEAPON_NAME_FILES[key]}_{lang}"]).items()}
+            for key in STATE_WEAPONS}
 
 
 def look_names(looks: Looks, lang: str, names: Mapping[str, Mapping[int, str]]) -> list[str]:
@@ -170,8 +173,7 @@ def felyne_row_base(looks: Looks, gen: "GenLooks | None") -> int:
 def felyne_piece_names(common_arc: bytes, lang: str) -> dict[str, dict[int, str]]:
     """Part -> Felyne piece -> name, from a language's core_common.arc."""
     texts = _texts(common_arc)
-    return {part: dict(enumerate(parse_lmd(texts[f"{name}_{lang}"]).strings))
-            for part, name in FELYNE_NAME_FILES.items()}
+    return {part: _messages(texts[f"{name}_{lang}"]) for part, name in FELYNE_NAME_FILES.items()}
 
 
 def felyne_row_labels(felynes: "FelyneLooks", lang: str,

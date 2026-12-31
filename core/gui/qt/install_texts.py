@@ -11,14 +11,33 @@ TITLE = T("Instalar", "Install")
 # ---- texts ----------------------------------------------------------------------------------------------------------
 
 # The page's steps: a short line under each title, the rest in its tooltip
-T_FILES = T("Juego", "Game")
-T_FILES_HELP = T("Monster Hunter 4 Ultimate, europeo o americano, o 4G 1.2 (Rev 1), ya descifrado. Solo se lee.",
-                 "Monster Hunter 4 Ultimate, European or American, or 4G 1.2 (Rev 1), already decrypted. Only read.")
+T_FILES = T("Juego base", "Base game")
+T_PC_GAME_STEP = T("Juego y actualización", "Game and update")
+T_FILES_HELP = T("Elige MH4U europeo o americano, o MH4G 1.2 (Rev 1), descifrado.",
+                 "Choose decrypted MH4U (Europe or USA) or MH4G 1.2 (Rev 1).")
 T_FILES_MORE = T("Vale el .3ds, el .cia o los comprimidos de Azahar. El juego no se modifica, y el mod se instala para "
                  "su región.",
                  "A .3ds, a .cia or Azahar's compressed files will do. The game is never changed, and the mod is "
                  "installed for its region.")
 T_MH4G = T("Monster Hunter 4G 1.2 (Rev 1)", "Monster Hunter 4G 1.2 (Rev 1)")
+T_OTHER_ADD = T("Añadir", "Add")
+T_OTHER_FOUND = T("Encontrado, sin añadir.", "Found, not added.")
+T_OTHER_HELP = (T("Opcional. Añade aspectos de equipo superpuesto, objetos y misiones de evento.",
+                  "Optional. Adds Layered Gear looks, items and event quests.") if edition().own_save else
+                T("Añade aspectos, objetos y eventos. Para conseguir el equipo, activa Equipo exclusivo en Trucos.",
+                  "Adds looks, items and event quests. Turn on Exclusive Gear under Cheats to get the equipment."))
+T_OTHER_REMOVE_MORE = T("Desactiva los exclusivos. Lo que hayas forjado sigue en tu partida, sin poder usarse hasta "
+                        "que vuelvas a añadir el otro juego.",
+                        "Turns the exclusives off. What you have forged stays in your save, unusable until you add the "
+                        "other game again.")
+T_OTHER_MH4U = T("Monster Hunter 4 Ultimate (Europa o América)", "Monster Hunter 4 Ultimate (Europe or USA)")
+T_OTHER_FIRST = {
+    "mh4u": T("Para los exclusivos, elige MH4U (Europa o América) en Instalar.",
+              "For the exclusives, choose MH4U (Europe or USA) on the Install page."),
+    "mh4g": T("Para los exclusivos, elige Monster Hunter 4G 1.2 (Rev 1) en Instalar.",
+              "For the exclusives, choose Monster Hunter 4G 1.2 (Rev 1) on the Install page."),
+}
+T_OTHER_BAD = T("Cambia o quita el archivo del paso 3.", "Replace or remove the file in step 3.")
 T_MH4G_LANGUAGE = T("Idioma del juego", "Game language")
 T_MH4G_LANGUAGE_HELP = T("Monster Hunter 4G está en japonés. En inglés lleva la traducción de Klark231.",
                          "Monster Hunter 4G is in Japanese. In English it carries Klark231's translation.")
@@ -28,8 +47,8 @@ T_XX_HELP = T("Hace falta con monstruos de otros juegos o con los modelos extra 
               "Needed with the extra monsters or the extra models (Options page).")
 T_XX_HELP_MORE = T("La versión japonesa de Monster Hunter XX, ya descifrada.",
                    "The Japanese version of Monster Hunter XX, already decrypted.")
-T_XX_OPTIONAL = T("Opcional: añade al equipo superpuesto los aspectos de sus armas y armaduras.",
-                  "Optional: adds the looks of its weapons and armor to Layered Gear.")
+T_XX_OPTIONAL = T("Opcional. Añade aspectos al equipo superpuesto y su diccionario japonés a MH4U.",
+                  "Optional. Adds Layered Gear looks and its Japanese dictionary to MH4U.")
 T_XX_OPTIONAL_MORE = T("Con él, el Wyporio canjea también los materiales raros nuevos que esos aspectos piden. Sin él, "
                        "solo los de Monster Hunter 4 Ultimate. La versión japonesa, ya descifrada.",
                        "With it, the Wyporium also trades the new rare materials those looks ask for. Without it, only "
@@ -59,9 +78,10 @@ T_FOUND = {
 T_OTHERS = T("Otros archivos encontrados", "Other files found")
 
 # Why Install is disabled (one sentence per cause, shown beside the button)
-T_WHY_NO_MH4U = T("Falta el archivo de Monster Hunter 4 Ultimate.", "The Monster Hunter 4 Ultimate file is missing.")
-T_WHY_BAD_MH4U = T("El archivo de Monster Hunter 4 Ultimate no sirve (mira el motivo arriba).",
-                   "The Monster Hunter 4 Ultimate file cannot be used (see the reason above).")
+T_WHY_NO_MH4U = T("Elige Monster Hunter 4 Ultimate o Monster Hunter 4G 1.2 (Rev 1).",
+                  "Choose Monster Hunter 4 Ultimate or Monster Hunter 4G 1.2 (Rev 1).")
+T_WHY_BAD_MH4U = T("El juego base no sirve (mira el motivo arriba).",
+                   "The base game cannot be used (see the reason above).")
 T_WHY_NO_MHXX = T("Falta el archivo de Monster Hunter XX (tus opciones lo necesitan).",
                   "The Monster Hunter XX file is missing (your options need it).")
 T_WHY_BAD_MHXX = T("El archivo de Monster Hunter XX no sirve (mira el motivo arriba).",
@@ -170,14 +190,18 @@ T_PC_UPDATE = by_region("Actualización 1.1 {f}", "{en} 1.1 update")
 T_PC_UPDATE_MORE = {
     "usa": T("Algunos programas la llaman 1.3.0.", "Some programs call it 1.3.0."),
     "eur": T("Algunos programas la llaman 1.1.0.", "Some programs call it 1.1.0.")}
+T_PC_PAIR = T("MH4U (Europa o América) y su actualización 1.1, ambos descifrados.",
+              "Decrypted MH4U (Europe or USA) and its matching 1.1 update.")
+T_WHY_PC_PAIR = T("Elige el juego y su actualización.", "Choose the game and its update.")
+T_PC_UPDATE_ANY = T("Actualización 1.1", "1.1 update")
 T_PC_FILES_HELP = by_region(
-    "El port juega con el juego {m} y su actualización 1.1, los dos descifrados. Solo se leen.",
-    "The port plays the {en} game and its 1.1 update, both decrypted. They are only read.")
+    "Necesitas el juego {m} y su actualización 1.1, ambos descifrados.",
+    "You need the {en} game and its 1.1 update, both decrypted.")
 T_PC_FILES_MORE = T("Valen .3ds, .cci, .cxi o .cia, o los juegos instalados en Azahar y Citra.",
                     "A .3ds, .cci, .cxi or .cia will do, or the games installed in Azahar and Citra.")
 T_PC_EXTRAS = T("Extras", "Extras")
-T_PC_EXTRAS_HELP = T("Las opciones de la página Opciones (las que tiene el port) se escriben al instalar.",
-                     "The Options page's options (the ones the port has) are written when you install.")
+T_PC_EXTRAS_HELP = T("Puedes usar las texturas y la partida del emulador.",
+                     "You can use your emulator’s textures and save.")
 T_PC_HD = T("Usar mi pack de texturas HD", "Use my HD texture pack")
 T_PC_HD_NONE = T("No hay uno del juego europeo ni del americano en tus emuladores.",
                  "There is none of the European or the American game in your emulators.")
@@ -209,8 +233,8 @@ T_PC_ASK_SAVE_MORE = T(
     "no, the install goes ahead without touching the port's save.")
 T_PC_SAVE_NONE = T("No hay una partida con cazadores en tus emuladores.",
                    "There is no save with hunters in your emulators.")
-T_PC_INSTALLED = T("El port ya tiene el mod: instalar de nuevo solo cambia sus opciones. El mod se actualiza solo.",
-                   "The port has the mod already: installing again only changes its options. The mod updates itself.")
+T_PC_INSTALLED = T("El mod ya está instalado. Actualiza para aplicar tus cambios.",
+                   "The mod is installed. Update to apply your changes.")
 T_WHY_NO_PORT = T("Elige la carpeta del port de PC.", "Choose the PC port's folder.")
 T_WHY_BAD_PORT = T("La carpeta del port no sirve (mira el motivo arriba).",
                    "The port's folder cannot be used (see the reason above).")

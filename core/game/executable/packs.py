@@ -267,8 +267,9 @@ def pack_table(layout: Layout, plans: Mapping[str, PackPlan], id_packs: Mapping[
         out[TABLE_HEAD + monster_id - first_id] = PACK_SLOTS[pack]
     heads = TABLE_HEAD + -(-ids // 4) * 4
     for pack, plan in plans.items():
-        if plan.size != layout.pack_size(pack):
-            raise CodeSpaceError(f"pack {pack}: {plan.size} bytes, the layout's is {layout.pack_size(pack)}")
+        size = layout.pack_size(pack)       # (the town's side ends at the run's last block: pack_loader.run_size)
+        if plan.size != size and (table_side(pack) == SIDES["quest"] or not 0 < plan.size < size):
+            raise CodeSpaceError(f"pack {pack}: {plan.size} bytes, the layout's is {size}")
     variables = pack_variables(layout)
     for pack, slot in PACK_SLOTS.items():
         region, plan = PACK_REGIONS[pack], plans.get(pack)

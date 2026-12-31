@@ -131,8 +131,8 @@ class AndroidRelease:
     read by the app, so the app's editions table lists it. `variants`: the names of the variants of the mod the app lets
     the player choose (HUD size, Single Screen off: `curated/android_settings.json`, `variants`); the release holds,
     besides the sets above (the default variant), a set for each variant, region and MH XX or not, each only the
-    difference from the default set of the same kind (format 5: core/install/title/patchset.py), named `patch` + the
-    variant."""
+    difference from the default set of the same kind (format 5 in core/install/title/patchset.py). The optional
+    MH4G sets (format 6) use that same base for both the default and the variants."""
     patch_eur: str
     patch_usa: str
     patch_eur_xx: str
@@ -145,12 +145,15 @@ class AndroidRelease:
     public: bool
     variants: tuple[str, ...] = ()
 
-    def patch(self, xx: bool = False, variant: str | None = None, region: str = "usa") -> str:
+    def patch(self, xx: bool = False, variant: str | None = None, region: str = "usa",
+              other: bool = False) -> str:
         """The set's name for `region`'s game: the default variant's (None) keeps the names the first apps read (the
-        American ones), a variant's is the same with `-<variant>` before the extension."""
+        American ones). MH4G adds `-4G` before the optional `-<variant>` suffix."""
         if region not in ANDROID_REGIONS:
             raise KeyError(region)
         name = getattr(self, f"patch_{region}{'_xx' if xx else ''}")
+        if other:
+            name = name.removesuffix(".hfpatch") + "-4G.hfpatch"
         if variant is None:
             return name
         if variant not in self.variants:
@@ -170,11 +173,10 @@ class AndroidRelease:
         release's)."""
         return tuple(self.patch(xx, None, region) for xx in (False, True) for region in ANDROID_REGIONS)
 
-    def patches(self) -> tuple[str, ...]:
-        """Every patch set's name: the default variant's, then each variant's, each plain then with MH XX, of each
-        region."""
-        return (*self.base_patches(), *(self.patch(xx, v, region) for v in self.variants for xx in (False, True)
-                                        for region in ANDROID_REGIONS))
+    def patches(self, other: bool = True) -> tuple[str, ...]:
+        """All existing names in order, then their MH4G deltas in the same order."""
+        return tuple(self.patch(xx, variant, region, use_4g) for use_4g in ((False, True) if other else (False,))
+                     for variant in (None, *self.variants) for xx in (False, True) for region in ANDROID_REGIONS)
 
 
 ANDROID_REGIONS = ("eur", "usa")
@@ -250,6 +252,7 @@ class Edition:
     legacy_build_markers: tuple[str, ...] = ()      # so do build folders (install/build.py)
     xx_optional: bool = False   # MH XX is never required; the Install page offers its file (state.offers_xx)
     new_maps: bool = False      # the product builds the maps ported from XX whenever XX's file is given
+    both_games: bool = False    # the run can add the exclusives of MH4G or MH4U from the player's other game
     own_save: bool = False      # the game plays on Heavenfall's own save; the program brings hunters in
     # the hunters of the main edition's earlier save system (`hfuserN` in MH4U's extdata) move into this edition's own
     # save (core/save/bring.py migrate_legacy): the main edition's only
@@ -262,6 +265,13 @@ class Edition:
     ultimate_moves: bool = False    # the Ultimate Move: its Mod Settings row, L + R, its ring (gameplay/ultimate/)
     feigned_death: bool = False     # Gypceros' feigned death with the clear's tune and camera (gameplay/feigned_death/)
     tail_meal: bool = False     # a tired Deviljho eats his own severed tail (gameplay/tail_meal/)
+    taloncharms: bool = False   # the charms and talons combined into one item (gameplay/taloncharms/)
+    shiny_monsters: bool = False    # shiny monsters: the bit, the look and the looks' files (gameplay/shiny/)
+    # a hunted shiny monster gives a Guild Quest of that monster alone (gameplay/guild_quests/)
+    guild_quest_award: bool = False
+    # the Quest Pool of 400 Guild Quests with its own file per hunter and the list's shiny filter
+    # (gameplay/guild_pool/, core/save/guild_pool_file.py)
+    guild_pool: bool = False
     console_title: ConsoleTitle | None = None       # required with the "console" platform
     # the application id whose unique id (bits 8-27) names the edition's own extdata on MH4G (core/save/files.py
     # own_titles; emulator only, no title is installed with it)

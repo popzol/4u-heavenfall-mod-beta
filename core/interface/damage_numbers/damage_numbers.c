@@ -25,8 +25,8 @@
  *   - it pops in, rises and fades over the chosen duration; the game's pause stops its clock;
  *   - numbers that land on one spot one after another stack upwards;
  *   - with Show All Damage, the health a monster loses that no hit or status damage explains shows at the monster.
- * The group shows only in a quest with the HUD on (the health bar's group shown) and while the option is on; it is
- * not cached (its flag 0x100 cleared), so the GUI walks its panes every frame and plain writes show at once.
+ * The group shows while numbers are alive in a quest with the HUD and the option on. It is uncached
+ * (its flag 0x100 cleared), so plain writes show at once.
  *
  * Build: tools/build/build_code_space.py (arm-none-eabi-gcc, ARM; damage_numbers.ld).
  */
@@ -269,6 +269,11 @@ void dmg_hit(u32 enemy, u32 region, s32 dealt, u32 hit, u32 hunter, u32 frame)
     if (em == 0 || hit == 0 || dealt <= 0)
         return;
     account(em, dealt);         /* counted whoever made it: it never comes back as damage no hit explains */
+    /* a frenzied large monster's hit on a small one is 10,000 to the game, a sure kill: the number is the health left */
+    if (hit_owner(hit, hunter) == HIT_NO_PLAYER && dealt > *(volatile s32 *)(em + EM_HP)) {
+        dealt = *(volatile s32 *)(em + EM_HP);
+        dealt = dealt > 0 ? dealt : 1;
+    }
     show_hit(em, dealt, hit, hunter, frame);
 }
 
@@ -629,21 +634,27 @@ void dmg_frame(void)
     struct dmg_state *state = &damage_numbers_state;
     u32 group = find_group(), null;
     float dt, life, size;
-    int i, style, on = option(data->option_on) != 0;
+    int i, style, active, on = option(data->option_on) != 0;
 
     if (group != state->group) {        /* a new quest's group, or none */
         state->group = group;
         state->shown = 0;
         for (i = 0; i < SLOTS; i++)
             state->slot[i].live = 0;
-        if (group != 0)
+        if (group != 0) {
             W(group, 0x44) &= ~CACHED;
+            if (W(group, 0x44) & SHOWN)
+                gui_group_show(group, 0);
+        }
     }
     other_damage(on && option(data->option_other) != 0);
     if (group == 0 || !on || !in_quest()) {
         clear(state);
         return;
     }
+    /* A remote hit can wake the group too, so check only after other_damage. */
+    if (!state->shown && !state->events)
+        return;
     style = option(data->option_style);
     if (style < 0 || style >= STYLES)
         style = 0;
@@ -652,9 +663,14 @@ void dmg_frame(void)
     if (life <= 0.0f)
         life = 0.9f;
     dt = paused() || game_main == 0 ? 0.0f : F(game_main, DELTA) * data->frame_seconds;
+    active = state->events;
     for (i = 0; i < SLOTS; i++)
-        if (state->slot[i].live && (state->slot[i].age += dt) >= life)
-            state->slot[i].live = 0;
+        if (state->slot[i].live) {
+            if ((state->slot[i].age += dt) >= life)
+                state->slot[i].live = 0;
+            else
+                active = 1;
+        }
     for (i = 0; i < state->events; i++)
         spawn(&state->event[i], style);
     state->events = 0;
@@ -665,4 +681,8 @@ void dmg_frame(void)
     }
     for (i = 0, null = W(group, 8); i < SLOTS && null != 0; i++, null = W(null, 0x14))
         draw_slot(null, &state->slot[i], life, size);
+    if (!active) {
+        gui_group_show(group, 0);
+        state->shown = 0;
+    }
 }

@@ -8,6 +8,8 @@ The game's START menu has two pages of eight lines each. These functions change,
 - FUN_005e8050, which fills the page's lines each frame: on a page past the second it calls mod_menu_page (`strhne` at
   PAGE_FILL becomes a `blne`), which sets the row count, the line table and the enable bytes, and its last test lets the
   third page reach the redraw (PAGE_TEST, three instructions);
+- FUN_005fbd4c, which draws a page: its call of FUN_0061611c (at PAGE_DRAW), the frame for 6, 7 or 8 rows, goes to
+  mod_menu_draw, which runs it and gives a third page of fewer rows a frame of ours of as many (ten_rows.py);
 - FUN_00600658, the action of the line under the cursor: where it would return 0xFF (`mov r0,#0xFF` at LINE_ACTION) it
   asks mod_line_action, which gives ACTION for the page's first row;
 - FUN_005f6c8c, the list's frame: the jump past its table of actions (at PICK) goes through the stub, which on ACTION
@@ -81,6 +83,7 @@ PAGE_COUNT = 0x60CD64           # FUN_0060cd50: mov r2,#2
 PAGE_FILL = 0x5E80EC            # FUN_005e8050: strhne r9,[r5,#0xC], only reached on a page past the second
 PAGE_TEST = 0x5E810C            # FUN_005e8050: cmp r0,#0; cmpne r0,#1; bne PAGE_EXIT
 PAGE_EXIT = 0x5E8470
+PAGE_DRAW = 0x5FBD88            # FUN_005fbd4c: bl FUN_0061611c
 LINE_ACTION = 0x6006C0          # FUN_00600658: mov r0,#0xFF
 PICK = 0x5F6E80                 # FUN_005f6c8c: b 0x5F746C, the decide sound of an action past the table
 DESCRIPTION = 0x60FC2C          # FUN_0060fc2c: str lr,[sp,#-4]!
@@ -92,6 +95,7 @@ SITES = {
     PAGE_TEST: 0xE3500000,
     PAGE_TEST + 4: 0x13500001,
     PAGE_TEST + 8: 0x1A0000D5,
+    PAGE_DRAW: 0xEB0068E3,
     LINE_ACTION: 0xE3A000FF,
     PICK: 0xEA000179,
     DESCRIPTION: 0xE52DE004,
@@ -332,10 +336,10 @@ def settings_data(settings: dict | None = None, single_screen: bool = False) -> 
     file, u16 message), the first the line's and the rest the placeholder; the line's help, the placeholder and the file
     (u16 each); the pager's place (s16 x, y); MAX_LISTS of (u8 first row, rows, parent list, its row); MAX_TABLE of (u16
     name, help, title, u8 list, screen, option, launcher); then, 4-aligned, the name hashes of ten_rows.hashes() (u32
-    each: the named panes, then each size's frame of ours in the small and the big list, 0 for the game's) and how far
-    up a small list goes by its first page's rows (u8 each: list_raises of the curated `ten_row_raise` in single-screen
-    mode, else 0), the top list's last rows shown only while the cheats are allowed (u8, "cheats_rows": 0 but in a 3DS
-    title) and a pad. What is unused stays zero."""
+    each: the named panes, then each size's frame of ours in the small and the big list, 0 for the game's, and in the
+    menu's page) and how far up a small list goes by its first page's rows (u8 each: list_raises of the curated
+    `ten_row_raise` in single-screen mode, else 0), the top list's last rows shown only while the cheats are allowed
+    (u8, "cheats_rows": 0 but in a 3DS title) and a pad. What is unused stays zero."""
     from core.interface.mod_settings import ten_rows
 
     settings = settings or load_settings()
@@ -399,6 +403,8 @@ def patch_mod_settings(code: bytes, layout: Layout | None = None, settings: dict
     out[at:at + 4] = encode_branch(PAGE_TEST + 8, PAGE_EXIT, cond=COND_HI)
     at = PAGE_FILL - BASE_ADDRESS
     out[at:at + 4] = encode_branch(PAGE_FILL, layout.symbol(STUB, "stub_page"), link=True, cond=COND_NE)
+    at = PAGE_DRAW - BASE_ADDRESS
+    out[at:at + 4] = encode_branch(PAGE_DRAW, layout.symbol(CODE, "mod_menu_draw"), link=True)
     for at, label, link in ((LINE_ACTION, "stub_action", False), (PICK, "stub_pick", False),
                             (DESCRIPTION, "stub_desc", False), (SUBSCREEN, "stub_frame", True),
                             (CLOSE, "stub_close", True)):
