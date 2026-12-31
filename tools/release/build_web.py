@@ -7,7 +7,7 @@
     python tools/release/build_web.py --download-only             # only fetch and check Pyodide's files
     python tools/release/build_web.py --pin VERSION               # move web/pyodide.json to another Pyodide version
 
-Only the standard library. The site holds:
+It needs zstandard (requirements.txt), which the program's own modules import. The site holds:
 
     index.html, page.js, watch.js, worker.js, engine.js, style.css, logo.png     the page (web/)
     songs.js, song_worker.js, song_kernel.js        its part for the player's own songs, loaded when it is opened

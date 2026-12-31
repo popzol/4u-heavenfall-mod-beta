@@ -130,7 +130,7 @@ The songs' zip holds only `<title>/romfs/sound/bgm/custom/`: a `.mca` per song a
 It is also the library: opened again in the page, each song keeps its slot, which is what the game's saved choices name.
 The zip's comment holds what the index does not say (the whole titles and the slots freed).
 
-The workflow in `.github/workflows/pages.yml` publishes the site on GitHub Pages for every tag, or by hand (Actions >
+The workflow in `.github/workflows/pages.yml` publishes the site on GitHub Pages for every tag, when it changes on `main`, or by hand (Actions >
 Web page > Run workflow, on `main`). The repository's Settings > Pages > Source must be "GitHub Actions", and
 Settings > Environments > github-pages must allow the tags `v*`: without that rule GitHub refuses a tag's deploy.
 
