@@ -253,6 +253,8 @@ class Edition:
     xx_optional: bool = False   # MH XX is never required; the Install page offers its file (state.offers_xx)
     new_maps: bool = False      # the product builds the maps ported from XX whenever XX's file is given
     both_games: bool = False    # the run can add the exclusives of MH4G or MH4U from the player's other game
+    # MH4U's keyboard types kana and kanji (interface/japanese_text/keyboard.py); reading them needs no switch
+    japanese_keyboard: bool = False
     own_save: bool = False      # the game plays on Heavenfall's own save; the program brings hunters in
     # the hunters of the main edition's earlier save system (`hfuserN` in MH4U's extdata) move into this edition's own
     # save (core/save/bring.py migrate_legacy): the main edition's only

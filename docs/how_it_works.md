@@ -311,12 +311,8 @@ index their tool writes (`music/custom/custom_songs.c`); a song's file is checke
 
 Every MH4U build reads Japanese names, chat and Guild Cards. A small page of kana stays in memory.
 The kanji in `loc/letters.arc` can leave memory before a scene change or a film on an Old 3DS.
-The book key opens 日本語 for kana and romaji.
-The keyboard uses the dictionary from Monster Hunter XX if available.
-The dictionary replaces the usual one only while Japanese is selected and there is room for it.
-Without that game, a small index based on SudachiDict Small adds up to six suggestions for an exact reading.
-The original kana choices follow them. Conversion needs the extra font in memory.
-MH4G keeps its own keyboard. With Monster Hunter 4G as the base, `--mh4g-language jpn` keeps Japanese and
+Names and chat are typed with the game's own keyboard. `japanese_keyboard` of `edition.json` is off here, so a mod
+carries neither `keyboard.c` nor its index `kanji.bin`. With Monster Hunter 4G as the base, `--mh4g-language jpn` keeps Japanese and
 `--mh4g-language eng` selects Klark231's English translation (the default).
 
 To reproduce the two files in `core/interface/japanese_text/`, first run

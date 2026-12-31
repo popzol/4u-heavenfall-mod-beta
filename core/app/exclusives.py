@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from functools import cached_property, wraps
 from pathlib import Path
 
+from core.app.edition import edition
 from core.equipment.exclusives import model_tables, models, online, palicos, pieces, records, texts, voices
 from core.equipment.exclusives.other_game import LAYOUTS, OTHER, REQUIRED, OtherGame
 from core.equipment.mhgen.xx_sources import read_sources
@@ -138,8 +139,9 @@ class Exclusives:
 
 
 def xx_keyboard(xx_rom, exclusives):
-    """Only MH4U without MH4G borrows a dictionary from XX."""
-    return RomFS(xx_rom) if xx_rom and not exclusives and game_layout.current().western else None
+    """Only MH4U without MH4G borrows a dictionary from XX, for the Japanese keyboard."""
+    wanted = edition().japanese_keyboard and xx_rom and not exclusives and game_layout.current().western
+    return RomFS(xx_rom) if wanted else None
 
 
 def xx_keyboard_sources():
@@ -158,16 +160,20 @@ def add_letters(written, rom, exclusives, xx=None):
             written.update(keyboard_files.keyboard_files(read, other))
     elif game_layout.current().western:
         written.update(display.font_files(read))
+        if not edition().japanese_keyboard:
+            return
         written.update(keyboard_files.keyboard_files(read, None, xx))
         if xx is None:
             written.update({path: source.read_bytes() for path, source in keyboard_files.CONVERTER.items()})
 
 
 def patch_letters(code, player, exclusives, layout=None, *, xx=None):
-    """Only MH4U needs the additional keyboard and the font's lifetime hooks."""
+    """Only MH4U needs the font's lifetime hooks and the additional keyboard, which an edition may leave out."""
     if base_game(player) == "mh4g":
         return code
     code = letters.patch_letters(code, layout)
+    if not (exclusives or edition().japanese_keyboard):
+        return code
     return keyboard.patch_japanese_keyboard(code, layout, menu=not exclusives, xx=xx is not None)
 
 
@@ -204,6 +210,8 @@ def letters_digest(folder: Path, region: str, other: RomFS | None, xx: RomFS | N
 
     if other is None and region == titles.JPN:
         return ""
+    typing = bool(other) or edition().japanese_keyboard
+    xx = xx if typing else None
     add(titles.file_title(other.path).encode("ascii") if other else display.BANK.read_bytes())
     romfs = folder / "romfs"
     if other and region == titles.JPN:
@@ -213,7 +221,7 @@ def letters_digest(folder: Path, region: str, other: RomFS | None, xx: RomFS | N
     else:
         common = game_layout.MH4U.lang_arcs("core_common.arc")
         language_files = LETTER_FILES if other or xx else (letters.ARCHIVE,)
-        keys = keyboard_files.archives("_eu" if region == titles.EUR else "_us")
+        keys = keyboard_files.archives("_eu" if region == titles.EUR else "_us") if typing else ()
         if other:
             add(other.read_base(game_layout.MH4G.lang_arcs("core_common.arc")[0]))
             add(other.read_base(keyboard_files.COMMON.format(region="")))
@@ -221,7 +229,7 @@ def letters_digest(folder: Path, region: str, other: RomFS | None, xx: RomFS | N
         if donor:
             for path in keyboard_files.dictionary_sources(xx=not other).values():
                 add(donor.read_base(path))
-        else:
+        elif typing:
             for path, source in keyboard_files.CONVERTER.items():
                 add(source.read_bytes())
                 add((romfs / path).read_bytes())
@@ -269,7 +277,7 @@ def _sources(exclusives: Exclusives) -> dict[str, tuple[str, ...]]:
 
 def refresh_archives(mod_dir):
     """Retire only managed paths, before either pack can reuse one of the model numbers."""
-    for path in keyboard_files.CONVERTER:
+    for path in (*keyboard_files.CONVERTER, *(path for paths in KEYBOARDS for path in paths)):
         (mod_dir / "romfs" / path).unlink(missing_ok=True)
     for path in xx_keyboard_sources().keys() & read_sources(mod_dir).keys():
         (mod_dir / path).unlink(missing_ok=True)

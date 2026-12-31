@@ -28,17 +28,13 @@ The destination already contains mod files that weren't installed by Heavenfall 
 
 Yes, with custom firmware: the Heavenfall Launcher app installs it as a game of its own ([installing on a real 3DS](install/3ds.md)). Single Screen Mode is not available there.
 
-### Why can I type kana but no kanji?
+### Why does a Japanese name show question marks?
 
-Turn on suggestions, tap the book and choose 日本語. Type かり and press 変換 for 狩り.
-Without Monster Hunter XX the built-in vocabulary covers exact readings.
-If a phrase is missing, try one word at a time. Kanji need enough free memory for the extra letters.
-On an Old 3DS, try a Gathering Hall if only kana appear in Dundorma.
-A name in kanji can also show question marks while an area loads or a film plays.
+Its kanji need free memory. They can be missing while an area loads or a film plays, most of all on an Old 3DS.
 
 ### Can I go back to Heavenfall Beta 0.5.0?
 
-Copy your save and its extra files somewhere safe first, and put that copy back when you return to 0.5.1.
+Copy your save and its extra files somewhere safe first, and put that copy back when you return to this version.
 Saving in 0.5.0 can overwrite the files that hold the items only Heavenfall has.
 
 **I can't go online on my 3DS, but Monster Hunter 4 Ultimate can.**

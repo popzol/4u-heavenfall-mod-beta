@@ -61,10 +61,7 @@ With an emulator (Azahar or Citra, through the program or the web installer), **
 - **A smaller HUD**, from 90% to 50%.
 - **Layered Gear** at the Smithy: wear the look of any armor, weapon or Felyne gear over your own, with Monster Hunter XX's looks too, and the Wyporium's Rare Materials Exchange. Every item box puts on the looks you own, and its Sets line holds the game's Equipment Sets, Layered Sets and Combined Sets (an equipment set with a Layered Set, put on together). Your Guild Card shows your looks. Mod Settings can hide it for a character.
 - **Edit Character** and **Edit Palico**, in Change Appearance at any item box: the character creation again, to change your hunter's name, gender, looks and voice, or your main Palico's, for free.
-- You can read Japanese players’ names, chat and Guild Cards in every build. In MH4U, tap the keyboard’s book key and choose **日本語** to type kana. If the book is grey, turn suggestions on.
-  - **かな** and **カナ** convert romaji. **ABC** types Latin letters. To leave Japanese, tap the book marked **JP** on the ABC tab and choose a language. Reopening starts on the ordinary keyboard.
-  - Type a word in kana and press **変換** to choose kanji. Try **かり** for **狩り**. If a long phrase is missing, convert one word at a time.
-  - With enough memory, the keyboard uses the dictionary of your Monster Hunter XX if you added it. Without that game, it offers common words, names, places and hunting phrases.
+- You can read Japanese players’ names, chat and Guild Cards in every build.
 - **Display options**: 3D, glow and blur off, frame rate, field of view and more.
 - **Cheats**, off unless you tick **Enable cheats** when installing (on a 3DS: the launcher's More > Cheats): damage multipliers (dealt and taken), faster gathering, Capture Guru and Autotracker always on, quicker flex, sharpening and quest end, and more. Never play in multiplayer with cheats without telling the other hunters.
 

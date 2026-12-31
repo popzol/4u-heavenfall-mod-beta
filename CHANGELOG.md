@@ -2,6 +2,11 @@
 
 What Heavenfall Beta gives you. The program's own changes are under "The program".
 
+## 0.5.2
+
+### Fixes
+- Names and chat use Monster Hunter 4 Ultimate's own keyboard, with every key and label in its place.
+
 ## 0.5.1
 
 ### Your hunter and your Palico
@@ -10,8 +15,6 @@ What Heavenfall Beta gives you. The program's own changes are under "The program
 
 ### Interface
 - You can read Japanese players’ names, chat and Guild Cards in every build.
-- Choose 日本語 in MH4U’s keyboard language menu to type kana. Each language shows its own name.
-- With enough memory, you can convert kana to kanji in MH4U.
 - Mod Settings can stop every screen shake: heavy hits, monsters' steps and cutscenes alike.
 - Highlighting Mod Settings in the START menu shows the installed Heavenfall Beta version in its description.
 

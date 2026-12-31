@@ -2,11 +2,10 @@
 
 [Back to the README](../README.md)
 
-**Japanese text and keyboard in MH4U**
+**Japanese text in MH4U**
 
 - You can read Japanese players' names, chat and Guild Cards.
-- Tap the book and choose 日本語 for kana and romaji. Press 変換 to see kanji for a word.
-  On an Old 3DS, [kanji need free memory](faq.md#why-can-i-type-kana-but-no-kanji).
+  On an Old 3DS, [kanji need free memory](faq.md#why-does-a-japanese-name-show-question-marks).
 
 **Playing on a single screen** (not on a 3DS)
 
